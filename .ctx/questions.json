@@ -1,0 +1,10 @@
+[
+  {
+    "n": 1,
+    "asked_at": "2026-12-17T15:42:47.919Z",
+    "task": "001-resident-sessions",
+    "text": "Review the resident session path and budgets before starting implementation.",
+    "status": "open",
+    "stage": "plan"
+  }
+]

@@ -1,0 +1,17 @@
+.DS_Store
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcresult
+*.trace
+node_modules/
+.ctx/index.json
+.ctx/current.json
+.ctx/local/
+.ctx/gate-log.jsonl
+adopt-report.md
+.env
+.env.*
+!.env.example

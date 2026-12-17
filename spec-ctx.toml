@@ -1,0 +1,34 @@
+[scan]
+specs = ["openspec/specs/**/*.md"]
+changes = ["openspec/changes/**/*.md"]
+decisions = ["decisions/*.md"]
+code = ["Sources/**/*.swift", "Benchmarks/**/*.swift"]
+tests = ["Tests/**/*.swift"]
+ignore = ["Tests/Fixtures/**", ".build/**"]
+
+[ids]
+caps = ["RES", "SES", "UI"]
+
+[ids.paths]
+RES = "resident-runtime"
+SES = "sessions"
+UI = "panel"
+
+[bundle]
+budget = 8000
+depth = 1
+
+[verify]
+timeout_s = 600
+
+[gate]
+markdown = ["*.md", "docs/**/*.md", "decisions/*.md", "openspec/**/*.md"]
+base = "origin/main"
+
+[cli]
+run = "npx -y spec-ctx@0.8.0"
+
+[loop]
+max_attempts = 3
+commit = "off"
+archive = "ask"

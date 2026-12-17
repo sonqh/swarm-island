@@ -1,0 +1,18 @@
+# Working on TurnPerch
+
+Read [the contributor guide](CONTRIBUTING.md) once. Use `npx -y spec-ctx@0.8.0 next --json` to find the active step. A request for design ends at the plan. Respect the recorded approval state.
+
+1. State the user outcome, failure case and observable pass condition. Load the current task with `context <task>`. Read only the linked decisions and relevant symbols. If a block is missing, request that ID.
+2. Work in one checkout per independent change. Give a shared file one writer. Keep each task small enough to verify in isolation.
+3. For a behavior change, reproduce the failure first. Keep the fixture. Run the narrow check after the edit and inspect the behavior at its real boundary.
+4. Use `task start` and `task done` for the active task. Never tick checkboxes by hand. Keep a failing check visible. Record the cause, the next check and any missing machine evidence.
+5. Review the actual diff. Run `handoff write` at a session boundary. Report observed results, assumptions and remaining gaps.
+
+## Resident app rules
+
+- Idle means no app polling, repeating timers, display links, redraw loops, file scans, heartbeats or routine system probes. Subscribe once and cancel on teardown.
+- For every resource, identify an owner, a cap, a release event and a test. Enforce the [budgets](docs/performance.md).
+- Keep device profiling outside the shipped app. Measure the helper as well as the application.
+- Preserve keyboard focus and private content. Never grant permission as a side effect of observing an event.
+- Write original implementation and UI. Record the license and required notices for any dependency.
+- Keep runtime code in Swift. Add a dependency or change a budget through a decision record.

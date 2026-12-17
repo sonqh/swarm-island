@@ -1,0 +1,15 @@
+schema: spec-driven
+context: |
+  TurnPerch is a resident Swift app for Apple silicon and macOS 27.
+  Use native events, bounded memory and a quiet idle state.
+  Read AGENTS.md and follow docs/writing.md.
+rules:
+  proposal:
+    - Name the user outcome, metric and exclusions.
+  specs:
+    - Give every requirement and scenario a stable ID.
+    - Include an observable failure or boundary case.
+  design:
+    - Identify owners, bounds, cancellation, recovery and decision IDs.
+  tasks:
+    - Cite requirement IDs and give a runnable Verify command for each task.
