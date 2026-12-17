@@ -1,12 +1,12 @@
 ## Purpose
 
-Show the next action without taking focus or drawing continuously.
+Display the next action without taking focus or drawing continuously.
 
 ## ADDED Requirements
 
 ### Requirement: REQ-UI-001 Presentation
 
-The panel SHALL show only a static symbol and counts when collapsed. A 180 ms dwell opens a summary without taking key focus. Click or the configured shortcut opens the list. Escape closes it and restores prior focus.
+The panel SHALL display only a static symbol and counts when collapsed. A 180 ms dwell opens a summary without taking key focus. Click or the configured shortcut opens the list. Escape closes it and restores prior focus.
 
 #### Scenario: SCN-UI-001-1 Brief hover
 
@@ -20,7 +20,7 @@ The panel SHALL show only a static symbol and counts when collapsed. A 180 ms dw
 
 ### Requirement: REQ-UI-002 Safe selection
 
-The panel SHALL keep the selected identity during new arrivals. Open a unique target only on explicit user action. Show resume instructions on an ambiguous match. Use text labels with status symbols.
+The panel SHALL keep the selected identity during new arrivals. Open a unique target only on explicit user action. Display resume instructions on an ambiguous match. Use text labels with status symbols.
 
 #### Scenario: SCN-UI-002-1 New arrival
 

@@ -23,9 +23,15 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Check Markdown with ste-humanize
+        uses: sonqh/ste-humanize-skill@16e30f7831ce2b14b702e59cc6bfebf02f83c035
+        with:
+          files: "**/*.md .github/**/*.md"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Test local feedback drafts
+        run: node --test scripts/feedback.test.mjs
       - name: Check IDs, evidence and writing
         run: npx -y spec-ctx@0.8.0 gate --strict
       - name: Check upstream grammar

@@ -22,7 +22,7 @@ npx -y spec-ctx@0.8.0 gate --strict
 npx -y @fission-ai/openspec@2.2.0 validate --all --strict
 ```
 
-The [design workflow](.github/workflows/specs.yml) runs both validators on pull requests and pushes to main. Open tasks defer the coverage check for their change. See [verification](docs/verification.md) for the distinction between a valid plan and evidence from a running build.
+The [design workflow](.github/workflows/specs.yml) runs the validators, [Markdown checks](docs/writing.md) and [feedback](docs/feedback.md) tests on pull requests and pushes to main. Open tasks defer the coverage check for their change. See [verification](docs/verification.md) for the distinction between a valid plan and evidence from a running build.
 
 ## License
 

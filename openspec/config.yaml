@@ -2,7 +2,7 @@ schema: spec-driven
 context: |
   TurnPerch is a resident Swift app for Apple silicon and macOS 27.
   Use native events, bounded memory and a quiet idle state.
-  Read AGENTS.md and follow docs/writing.md.
+  Read AGENTS.md. Use ste-humanize for Markdown as described in docs/writing.md.
 rules:
   proposal:
     - Name the user outcome, metric and exclusions.

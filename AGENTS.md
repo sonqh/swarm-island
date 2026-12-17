@@ -3,10 +3,18 @@
 Read [the contributor guide](CONTRIBUTING.md) once. Use `npx -y spec-ctx@0.8.0 next --json` to find the active step. A request for design ends at the plan. Respect the recorded approval state.
 
 1. State the user outcome, failure case and observable pass condition. Load the current task with `context <task>`. Read only the linked decisions and relevant symbols. If a block is missing, request that ID.
-2. Work in one checkout per independent change. Give a shared file one writer. Keep each task small enough to verify in isolation.
+2. Work in one checkout per independent change. Give a shared file one writer. Keep each task small enough to test in isolation.
 3. For a behavior change, reproduce the failure first. Keep the fixture. Run the narrow check after the edit and inspect the behavior at its real boundary.
 4. Use `task start` and `task done` for the active task. Never tick checkboxes by hand. Keep a failing check visible. Record the cause, the next check and any missing machine evidence.
 5. Review the actual diff. Run `handoff write` at a session boundary. Report observed results, assumptions and remaining gaps.
+
+## Writing and improvements
+
+Use `ste-humanize` for every Markdown draft, edit and review. Follow the [writing guide](docs/writing.md) before you write.
+
+Propose a [workflow improvement](docs/feedback.md) when a correction, missing check or repeated step reveals a better way. Give the evidence, effect, smallest change and pass condition. Keep unrelated work separate.
+
+Record a suspected `spec-ctx` bug or improvement in a local draft when you observe it. Use `node scripts/feedback.mjs list` to find prior drafts. At handoff, report open findings and the next check. Get approval before publishing an issue or changing shared rules.
 
 ## Resident app rules
 

@@ -19,7 +19,7 @@ Introduce `Package.swift` in the first task. Use Swift 6 concurrency checks and 
 
 ## Event path
 
-1. Read a length prefixed UTF8 JSON envelope. Use a local Unix socket in a user owned directory with mode 0700. Require a socket with mode 0600 and a matching peer UID. Avoid following links. Reject oversized lengths before allocation. Use a 250 ms end to end deadline and close on partial input. A failed observation exits without replying to any permission prompt.
+1. Read a length prefixed UTF8 JSON envelope from a local Unix socket in a user owned directory with mode 0700. Require a socket with mode 0600 and a matching peer UID. Avoid following links. Reject oversized lengths before allocation. Use a 250 ms end to end deadline and close on partial input. A failed observation exits without replying to any permission prompt.
 2. Require version 1, provider, workspace, session, epoch, turn, event ID, sequence and kind. Treat identifiers as opaque bounded tokens. Allow a configured display alias. Drop unknown payload fields. Exclude prompts, command output, secrets and raw file paths from state and diagnostics.
 3. An actor serializes the reducer. Use the tuple of provider, workspace and session for identity. Order a session epoch by a provider supplied monotonic sequence. A new epoch needs an explicit start. If order cannot be established, mark the state unknown until an authoritative event or manual refresh arrives. Wall time does not define causality.
 4. Keep a bounded recent ID ring with a set for membership. Reject duplicate IDs and sequence numbers at or below the high water mark. A late stop for one turn cannot close a newer turn. A missing start or gap invalidates control actions. Keep terminal high water marks within the session cap. After eviction only a fresh start can recreate the session.
@@ -31,12 +31,12 @@ Introduce `Package.swift` in the first task. Use Swift 6 concurrency checks and 
 | --- | --- | --- |
 | Pending messages | Transport actor | 128 envelopes. Reject excess with an explicit busy response. The helper never retries in a loop. |
 | Dedupe state | Session actor | 512 recent event IDs globally. Release on clear and quit. |
-| Session metadata | Session actor | 64 rows. Evict the oldest terminal row first. If all rows are active, refuse the new start and show overload. |
+| Session metadata | Session actor | 64 rows. Evict the oldest terminal row first. If all rows are active, refuse the new start and display an overload warning. |
 | Display subscriptions | System coordinator | One observer per enabled event source. Revoke on teardown and replace on display change. |
 | Panel | App coordinator | One visible panel. Cancel hover work and release large content on close, lock or disconnect. |
 | Delayed work | Interaction owner | One cancellable deadline for an actual interaction. No recurring schedule. |
 
-The first change keeps metadata in memory. Restart begins empty. If durable history earns a separate requirement, persist only the approved projection with a byte limit and a retention rule. No history scan belongs on the launch path.
+The first change keeps metadata in memory. The app starts with no session data after a restart. If durable history earns a separate requirement, persist only the approved projection with a byte limit and a retention rule. Do not scan history at startup.
 
 ## State and effects
 
@@ -49,4 +49,4 @@ The first change keeps metadata in memory. Restart begins empty. If durable hist
 | Transport loss or sequence gap | Live | Unknown | Remove actions and keep a compact status. |
 | User clears data | Any | Absent | Release rows, tokens and view state. |
 
-Provide a clock, transport, event source and session opener as injected boundaries. A valid user action with one matched terminal may open it. If the mapping is missing or ambiguous, keep the selection and show the provider's resume instructions. Never run a command assembled from a payload.
+Provide a clock, transport, event source and session opener as injected boundaries. A valid user action with one matched terminal may open it. If the mapping is missing or ambiguous, keep the selection and display the provider's resume instructions. Never run a command assembled from a payload.

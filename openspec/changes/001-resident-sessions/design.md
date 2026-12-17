@@ -13,7 +13,9 @@ A Mac may stay awake for hours while the developer reads or attends a meeting. T
 
 ## Wire contract
 
-Use a four byte unsigned big endian length followed by one UTF8 JSON object. Max payload is 16384 bytes. Reject a second frame, invalid text, unknown versions, absent required fields and identifiers over 128 UTF8 bytes. Require a positive integer sequence. Require a request token for wait and resume. Echo only one status code for the sender. A transport receipt records local ingestion. Only a later explicit action can open a terminal.
+Use a four byte unsigned big endian length followed by one UTF8 JSON object. Max payload is 16384 bytes. Reject a second frame, invalid text, unknown versions, absent required fields and identifiers over 128 UTF8 bytes. Require a positive integer sequence. Require a request token for wait and resume.
+
+Echo only one status code for the sender. A transport receipt records local ingestion. Only a later explicit action can open a terminal.
 
 ```json
 {
@@ -30,7 +32,9 @@ Use a four byte unsigned big endian length followed by one UTF8 JSON object. Max
 }
 ```
 
-Start a synthetic epoch at sequence 1 with `start`. Use `needsInput`, `needsApproval`, `resume`, `completed`, `failed` and `interrupted` for the following events. Start the next turn explicitly. Scope event IDs to the session epoch. A missing sequence triggers unknown. A new authoritative start replaces the old epoch and invalidates its controls. Transport replies are `accepted`, `duplicate`, `invalid` or `busy`. A dropped transport gives the helper no receipt. Never translate a receipt into an approval.
+Start a synthetic epoch at sequence 1 with `start`. Use `needsInput`, `needsApproval`, `resume`, `completed`, `failed` and `interrupted` for the following events. Start the next turn explicitly. Scope event IDs to the session epoch. A missing sequence triggers unknown. A new authoritative start replaces the old epoch and invalidates its controls.
+
+Transport replies are `accepted`, `duplicate`, `invalid` or `busy`. A dropped transport gives the helper no receipt. Never translate a receipt into an approval.
 
 ## Integration
 
@@ -38,4 +42,4 @@ Read the [target map](../../../docs/architecture.md) and the [device protocol](.
 
 ## Risks / Trade-offs
 
-The bounded registry may reject a new start. Show an overload indicator and allow the user to clear terminal rows. A disconnected provider can leave status unknown. Expose a manual recovery action when a future adapter can provide an authoritative snapshot. A polling fallback would violate ADR-001. The release evidence needs an actual Mac.
+The bounded registry may reject a new start. Display an overload indicator and allow the user to clear terminal rows. A disconnected provider can leave status unknown. Expose a manual recovery action when a future adapter can provide an authoritative snapshot. A polling fallback would violate ADR-001. The release evidence needs an actual Mac.
