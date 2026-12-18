@@ -20,7 +20,7 @@ While idle the app SHALL issue zero recurring polls, helper launches, system pro
 
 ### Requirement: REQ-RES-002 Resource bounds
 
-The app SHALL bound pending envelopes at 128, session rows at 64 and recent event IDs at 512. Each input payload must fit in 16 KiB. Reject overflow explicitly. Keep every live request until its matching transition or a clear action.
+The app SHALL bound pending envelopes at 128, session rows at 64 and recent event IDs at 512. Each normalized frame body must fit in 16 KiB. Reject overflow explicitly. Keep every live request until its matching transition or a clear action.
 
 #### Scenario: SCN-RES-002-1 Full state
 
@@ -45,3 +45,41 @@ The release build SHALL meet every threshold in the device protocol in `docs/per
 
 - **WHEN** a replay consumes less CPU because it lost an accepted request
 - **THEN** the report fails the run and identifies the missing request
+
+### Requirement: REQ-RES-004 Bounded admission
+
+The transport SHALL reserve capacity before reading a body or creating a task. Enforce the global resource limits in `docs/architecture.md`.
+
+#### Scenario: SCN-RES-004-1 Partial connections
+
+- **WHEN** 16 incomplete reads occupy the transport and another peer arrives
+- **THEN** the transport creates no additional read task and the original slots expire at their deadlines
+
+#### Scenario: SCN-RES-004-2 Reserved capacity
+
+- **WHEN** 120 ordinary envelopes wait and a closure arrives
+- **THEN** the closure can use one of eight reserved slots without dropping an accepted request
+
+#### Scenario: SCN-RES-004-3 Oversized stdin
+
+- **WHEN** a hook supplies more than 1 MiB on stdin
+- **THEN** the helper stops reading without forwarding partial data or issuing a provider decision
+
+#### Scenario: SCN-RES-004-4 State saturation
+
+- **WHEN** a live request or closure marker would exceed its global cap
+- **THEN** the registry reports overload or invalidates the affected generation without reviving stale actions
+
+### Requirement: REQ-RES-005 Provider overhead
+
+The release report SHALL compare provider work with and without the integration across the five configurations in `docs/performance.md`.
+
+#### Scenario: SCN-RES-005-1 Observer absent
+
+- **WHEN** a configured hook fires after the app exits
+- **THEN** the report includes provider latency and helper cost with no hidden retry
+
+#### Scenario: SCN-RES-005-2 Inconsistent work
+
+- **WHEN** a comparison omits a source request or counts an uncertain receipt as a confirmed delivery
+- **THEN** the report rejects the comparison and identifies the discrepancy

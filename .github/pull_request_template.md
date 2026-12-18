@@ -8,6 +8,8 @@ Describe the action and what the user sees. Link the change, requirement and sce
 - Command, actual result and regression coverage
 - Release build and device measurements for changes to resident work
 - Keyboard, privacy and display checks for UI changes
+- Provider versions, missing fields, capability limits and rollback for integrations
+- Wrong targets, fallback count and native comparison for navigation changes
 
 ## Resource ownership
 

@@ -1,52 +1,79 @@
 # Architecture
 
-The application owns its event loop. A short lived helper forwards a bounded envelope from an explicitly configured hook. The first change exercises the same boundary with synthetic data. An envelope changes session state, which may change a small presentation value. Nothing schedules a periodic refresh.
+SwarmIsland will run as one native macOS app with a small helper for command hooks. Swift 6 isolation keeps mutable session state in one actor. A hook may report a signal. Only a trusted destination binding and an explicit user action can move focus.
 
-## Target map
+## Ownership
 
-| Path | Owns | May import |
+| Target | Responsibility | Dependencies |
 | --- | --- | --- |
-| `Sources/TurnPerchCore/` | Value types, reducer, queue and resource limits | Swift standard library and Foundation |
-| `Sources/TurnPerchAgents/` | Event validation, provider mapping and local transport | Core, Foundation, Darwin |
-| `Sources/TurnPerchSystem/` | Display, power, wake and lock notifications | Core and native macOS frameworks |
-| `Sources/TurnPerchApp/` | App entry, NSPanel, menu bar and SwiftUI views | Core, Agents, System |
-| `Sources/TurnPerchHook/` | Read one bounded message, send and exit | Thin wire types, Darwin and Foundation |
-| `Tests/` | Tests by target and integration tests | Targets under test |
-| `Benchmarks/` | Replay, latency and trace readers | Public test boundaries |
-| `Tests/Fixtures/` | Small synthetic examples | Data only |
+| `Sources/SwarmIslandCore/` | Value types, reducer, attention order and resource limits | Swift and Foundation |
+| `Sources/SwarmIslandAgents/` | Local ingress, provider adapters, capability policy and normalization | Core, Foundation and Darwin |
+| `Sources/SwarmIslandSystem/` | Navigation, screen, lock, power and wake events | Core and native macOS frameworks |
+| `Sources/SwarmIslandApp/` | Composition, menu bar, NSPanel, SwiftUI and action routing | Core, Agents and System |
+| `Sources/SwarmIslandHook/` | Read one input, filter metadata, send one frame and exit | Minimal wire types, Darwin and Foundation |
+| `Tests/` and `Benchmarks/` | Isolated tests, synthetic fixtures and external measurement | Targets under test |
 
-Introduce `Package.swift` in the first task. Use Swift 6 concurrency checks and an app bundle for Mac verification. Compile only the targets that have sources. Keep the helper free of UI, database and inference code. Add a separate wire target only if a measured dependency requires it.
+Keep provider details outside the reducer and views. Inject clocks, transports, target lookup and system event sources. The helper needs no UI, inference engine or database. Add a shared wire target only if a measured dependency warrants it.
 
-## Event path
+## Event and action paths
 
-1. Read a length prefixed UTF8 JSON envelope from a local Unix socket in a user owned directory with mode 0700. Require a socket with mode 0600 and a matching peer UID. Avoid following links. Reject oversized lengths before allocation. Use a 250 ms end to end deadline and close on partial input. A failed observation exits without replying to any permission prompt.
-2. Require version 1, provider, workspace, session, epoch, turn, event ID, sequence and kind. Treat identifiers as opaque bounded tokens. Allow a configured display alias. Drop unknown payload fields. Exclude prompts, command output, secrets and raw file paths from state and diagnostics.
-3. An actor serializes the reducer. Use the tuple of provider, workspace and session for identity. Order a session epoch by a provider supplied monotonic sequence. A new epoch needs an explicit start. If order cannot be established, mark the state unknown until an authoritative event or manual refresh arrives. Wall time does not define causality.
-4. Keep a bounded recent ID ring with a set for membership. Reject duplicate IDs and sequence numbers at or below the high water mark. A late stop for one turn cannot close a newer turn. A missing start or gap invalidates control actions. Keep terminal high water marks within the session cap. After eviction only a fresh start can recreate the session.
-5. Publish an immutable display value on the main actor only when the visible fields change. Coalesce superseded progress values per session within one run loop turn. Process terminal states and waiting requests in order. Preserve every accepted decision. Compare the next compact value before invalidating a view.
+1. A hook filters the input before IPC. A connected adapter may instead supply a discriminated snapshot or stream event. The [wire proposal](../openspec/changes/001-resident-sessions/design.md) defines the boundary.
+2. Reserve capacity before allocating a frame or dispatching work. An adapter inspects the origin and the meaning of each field. A peer UID alone cannot grant control.
+3. Apply one transition inside the session actor without suspension. Emit immutable state and effect values. Execute effects outside the transition.
+4. Compare the next visible value with the last one. Send only changed values to MainActor. Coalesce intermediate progress within one run loop turn after reducing all transitions.
+5. Recheck the selected key, current grant and destination generation at the action boundary. Refuse a stale binding. Do not execute an instruction supplied by a hook.
 
-## Failure and ownership
+## Data model
 
-| Resource | Owner | Bound and release |
+| Value | Identity and lifetime |
+| --- | --- |
+| Source | Provider plus a local instance for account, machine or endpoint. An adapter owns each connection generation. |
+| Session | Source, stable workspace scope and session ID. Use a source scope only when the provider guarantees unique IDs there. Never key by current directory or title. |
+| Turn and branch | Optional turn, agent and parent IDs within a session. A prompt ID is a correlation clue unless the adapter proves stronger semantics. |
+| Observation | Kind, origin, receipt time on a monotonic clock and optional source ordering data. A local receipt counter orders processing only. |
+| Request | Source, generation, session, branch and turn when required, plus a unique provider request ID. Preserve its first observed wait time. |
+| Destination | Trusted registration of an opaque handle, target type and generation. Separate this handle from the data the hook sends. |
+
+The ingress allowlist includes the version, provider, configured instance alias, stable workspace token, session token and kind. Permit only the optional correlation fields from the wire proposal. Never accept executable paths, shell input, arbitrary URLs or provider text as destinations. Keep prompt text, tool input, transcripts, raw paths, secrets and command output out of IPC, diagnostics and state.
+
+## Three independent state dimensions
+
+- Execution tracks running, completed, interrupted, failed or unknown for each turn and branch.
+- Attention holds a possible wait and a set of confirmed requests. A reminder cannot increase the confirmed count.
+- Confidence records observed, confirmed or out of sync. It applies to the source and facts it supports.
+
+A parent can run while a child waits. Closing one request preserves every other wait. A confirmed terminal transition retires only matching work. A tool result and a permission decision are separate facts.
+
+## Ordering and recovery
+
+| Evidence | Reducer behavior |
+| --- | --- |
+| Unordered hook | Record a hint. Never invent source order or a unique request from text. Late hints cannot reopen closed requests. |
+| Monotonic counter | Ignore an equal or older counter within its documented scope. A jump alone need not mean loss. |
+| Contiguous stream | A gap makes dependent rows uncertain. Disable live actions until a trusted snapshot or explicit source reset. |
+| Authoritative snapshot | Inspect scope, generation and freshness. Replace only covered state. A delayed response cannot overwrite a newer observation. |
+| Normal helper EOF | Release that connection. Preserve the observation. |
+| Unexpected stream loss | Revoke only dependent grants. Keep unresolved metadata and label it uncertain. |
+| Resume, fork or compact | Use the adapter's documented semantics. A new start event alone cannot discard a live wait. |
+| Clear or quit | Release state, subscriptions and buffers. Invalidate registrations and discard late effects from the old generation. |
+
+Keep an ID ring and membership set for recent duplicates. Retain closed request IDs separately until a trusted boundary makes replay impossible. At capacity, invalidate the affected generation before dropping those markers. Require a new trusted baseline before it can confirm requests again. Never revive evicted state from an unverified late event.
+
+Use dictionaries for identity and a bounded scan for the oldest wait across 64 rows. Prefer a stable ordering key on ties. Use a heap only if measurement justifies the extra state.
+
+## Proposed resource limits
+
+These are design limits to test in M0 and M1. Each global limit applies across providers. A connection slot includes its read task and partial buffer.
+
+| Owner | Limit | Release or refusal |
 | --- | --- | --- |
-| Pending messages | Transport actor | 128 envelopes. Reject excess with an explicit busy response. The helper never retries in a loop. |
-| Dedupe state | Session actor | 512 recent event IDs globally. Release on clear and quit. |
-| Session metadata | Session actor | 64 rows. Evict the oldest terminal row first. If all rows are active, refuse the new start and display an overload warning. |
-| Display subscriptions | System coordinator | One observer per enabled event source. Revoke on teardown and replace on display change. |
-| Panel | App coordinator | One visible panel. Cancel hover work and release large content on close, lock or disconnect. |
-| Delayed work | Interaction owner | One cancellable deadline for an actual interaction. No recurring schedule. |
+| Hook reader | 1 MiB of raw stdin per invocation | Stop at overflow or the deadline. Emit no raw data. |
+| Transport | 16 simultaneous reads, 16 KiB per normalized frame | Close on completion, invalid length, partial timeout or teardown. Refuse excess before creating a task. |
+| Ingress | 128 total pending frames, including 8 reserved for closures and recovery | Release on reduction or refusal. Return busy when the applicable slots fill. Do not retry in a loop. |
+| Registry | 64 session rows, one destination per row | Evict the oldest terminal row without outstanding work. Otherwise reject a new session. |
+| Registry | 128 live requests and 128 live branch records globally | Release only matching work, explicit clear or shutdown. On overflow signal overload and require reconciliation. |
+| Registry | 512 recent event IDs and 512 closed request markers separately | Rotate recent IDs. Expire closure markers only at a safe boundary or after invalidating the affected generation. |
+| System | One observer per enabled event source and one visible panel | Cancel on disable or teardown. Drop expanded content on dismissal, lock or disconnect. |
+| Interaction | One deadline per pending interaction or in-flight operation | Cancel on exit or completion. A deadline cannot renew itself. |
 
-The first change keeps metadata in memory. The app starts with no session data after a restart. If durable history earns a separate requirement, persist only the approved projection with a byte limit and a retention rule. Do not scan history at startup.
-
-## State and effects
-
-| Event | Prior state | New state | Effect |
-| --- | --- | --- | --- |
-| Start | Absent or terminal | Running | Establish a new epoch. |
-| Needs input or approval | Running | Waiting | Add one item with request identity. |
-| Resume | Waiting, matching turn and request | Running | Remove only the matching item. |
-| Completed, failed or interrupted | Live, matching turn | Terminal | Remove any request for that turn. |
-| Transport loss or sequence gap | Live | Unknown | Remove actions and keep a compact status. |
-| User clears data | Any | Absent | Release rows, tokens and view state. |
-
-Provide a clock, transport, event source and session opener as injected boundaries. A valid user action with one matched terminal may open it. If the mapping is missing or ambiguous, keep the selection and display the provider's resume instructions. Never run a command assembled from a payload.
+Keep current metadata in memory. After restart, display only fresh observations or an explicit snapshot. Never scan history. If the app misses an event, report uncertainty instead of fetching on an interval. See [device thresholds](performance.md) and [integration policy](integrations.md).

@@ -1,7 +1,10 @@
 schema: spec-driven
 context: |
-  TurnPerch is a resident Swift app for Apple silicon and macOS 27.
+  SwarmIsland is a resident Swift app for Apple silicon and macOS 27.
   Use native events, bounded memory and a quiet idle state.
+  Start with M0 live trials for Claude Code, Codex and tmux.
+  Treat missing IDs and unordered events as normal inputs.
+  Limit change 001 to observation and explicit navigation.
   Read AGENTS.md. Use ste-humanize for Markdown as described in docs/writing.md.
 rules:
   proposal:

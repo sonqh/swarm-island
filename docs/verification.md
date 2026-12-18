@@ -4,6 +4,16 @@
 
 Run the README checks. Inspect the diff and open every linked scenario for the changed behavior. The structure check covers links and format. Task verification and device results are separate evidence.
 
+## Before M1
+
+Follow [M0](feasibility.md). Record missing provider coverage and review the wire proposal before freezing it. Planned test commands in [the tasks](../openspec/changes/001-resident-sessions/tasks.md) will become available with the corresponding work. Application tests remain pending.
+
+## Request replay
+
+Use two independent IDs with one open and one closure each. Replay all 24 permutations of those four messages. The final pending set must always be empty. For the six orders where each open precedes its closure, compare each intermediate set with an independent oracle.
+
+Replay a closure before its open across eviction of more than 512 unrelated event IDs. Repeat with a new generation that reuses the same request ID. The new request must remain valid. Test hooks without IDs separately. They can produce a hint but cannot increase the count of requests with known IDs.
+
 ## Implementation
 
 Start with a failing example and a fixed input. Check that the first failure reflects the intended rule. Implement one transition and rerun it. Use Swift Testing for parameterized pure tests. Check that the filtered command ran at least one test and that the expected case names appear. Treat a zero test run as missing evidence.

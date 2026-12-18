@@ -1,28 +1,40 @@
-# TurnPerch
+# SwarmIsland
 
-TurnPerch is a native macOS app for people who run several coding sessions. See who needs an answer, return to the right window and get back to work. The panel stays quiet when nothing needs your attention.
+A Dynamic Island for the MacBook notch, designed for developers who run Claude Code and Codex side by side.
 
-**Design stage.** This repository defines the first release for Apple silicon on macOS 27. The first change covers a local event path, a small session list and a measurable idle state. The source folders mark planned targets. The application build starts with task 1.1.
+SwarmIsland will tell you which coding sessions need attention and take you back to the right terminal pane. A menu bar shortcut will work on displays without a notch.
 
-## Read the plan
+**Design stage.** There is no app to install yet. The [first milestone](docs/feasibility.md) will test both CLIs and tmux on a Mac before we settle the event format.
 
-- [Product and interaction](docs/product.md) covers the path from an event to the next action.
-- [Architecture](docs/architecture.md) defines module boundaries, event ordering and failure handling.
-- [Resource budgets](docs/performance.md) defines the workloads and evidence required before release.
-- [First change](openspec/changes/001-resident-sessions/proposal.md) links the requirements to the implementation plan.
-- [Contributing](CONTRIBUTING.md) explains the branch, review and writing conventions.
+## What the first release will do
+
+- Group requests by session. Distinguish a possible wait from a request with proof from the provider.
+- Keep your selection stable while other agents finish. Press Return to open a known pane. If the link is uncertain, read the instructions instead.
+- Keep session metadata in memory. Leave permission decisions in the original tool.
+- Stay idle between events. The app will use no background polling, continuous animation or model calls.
+
+## Explore the design
+
+| Start here | What to look for |
+| --- | --- |
+| [Product](docs/product.md) and [roadmap](docs/roadmap.md) | The first workflow and the conditions for adding controls |
+| [Architecture](docs/architecture.md) and [integrations](docs/integrations.md) | How to connect a provider without granting it authority |
+| [Resource budgets](docs/performance.md) | How to measure the app and its effect on the CLI |
+| [Change 001](openspec/changes/001-resident-sessions/proposal.md) | Requirements, scenarios and planned work for M0 through M3 |
+| [Contributing](CONTRIBUTING.md) | How to write, review and test a change |
 
 ## Check the design
 
-Use Node 22 or later for the development tools. Run the commands in the repository root. The Mac app will have no dependency on these tools.
+Use Node 22 or later for these development tools. Run the commands from the repository root.
 
 ```sh
+npx -y spec-ctx@0.8.0 next --json
 npx -y spec-ctx@0.8.0 context 001/1.1
 npx -y spec-ctx@0.8.0 gate --strict
 npx -y @fission-ai/openspec@2.2.0 validate --all --strict
 ```
 
-The [design workflow](.github/workflows/specs.yml) runs the validators, [Markdown checks](docs/writing.md) and [feedback](docs/feedback.md) tests on pull requests and pushes to main. Open tasks defer the coverage check for their change. See [verification](docs/verification.md) for the distinction between a valid plan and evidence from a running build.
+The [workflow](.github/workflows/specs.yml) checks Markdown, feedback drafts and the plan. Open tasks defer coverage. See [verification](docs/verification.md) for the evidence a release needs.
 
 ## License
 

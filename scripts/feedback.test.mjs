@@ -22,7 +22,7 @@ test('list and invalid input write nothing', t => {
   assert.equal(run('list').stdout, '')
   for (const args of [
     ['spec-ctx', 'bug', '../escape'], ['elsewhere', 'bug', 'case'],
-    ['turn-perch', 'post', 'report'], ['spec-ctx', 'bug'], ['list', 'extra']
+    ['swarm-island', 'post', 'report'], ['spec-ctx', 'bug'], ['list', 'extra']
   ]) assert.equal(run(...args).status, 2)
   assert.equal(existsSync(join(root, '.ctx')), false)
 })
@@ -39,9 +39,9 @@ test('drafts stay separate by repository and never replace notes', t => {
   writeFileSync(path, 'original notes')
   assert.equal(run('spec-ctx', 'improvement', 'missing-step').status, 1)
   assert.equal(readFileSync(path, 'utf8'), 'original notes')
-  assert.equal(run('turn-perch', 'improvement', 'missing-step').status, 0)
+  assert.equal(run('swarm-island', 'improvement', 'missing-step').status, 0)
   assert.deepEqual(run('list').stdout.trim().split('\n'), [
     '.ctx/local/feedback/spec-ctx-missing-step.md',
-    '.ctx/local/feedback/turn-perch-missing-step.md'
+    '.ctx/local/feedback/swarm-island-missing-step.md'
   ])
 })

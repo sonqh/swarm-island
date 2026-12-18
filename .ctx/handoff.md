@@ -8,5 +8,5 @@ reopened:
 open_questions:
 - Q1 Review the resident session path and budgets before starting implementation. (task 001-resident-sessions, 2026-12-17)
 resolved:
-next: 001/1.1  Create `Package.swift` and the core target. Test the event lifecycle with a fake clock and counting event source in `Tests/TurnPerchCoreTests/IdleTests.swift`.
+next: 001/1.1  Run an isolated live probe with Claude Code, Codex and tmux. Add a matrix checker and redacted results in `docs/verification/001-providers.md`.
 evidence: 0 task(s), 0 command, 0 manual

@@ -1,4 +1,4 @@
-# Working on TurnPerch
+# Working on SwarmIsland
 
 Read [the contributor guide](CONTRIBUTING.md) once. Use `npx -y spec-ctx@0.8.0 next --json` to find the active step. A request for design ends at the plan. Respect the recorded approval state.
 
@@ -7,6 +7,8 @@ Read [the contributor guide](CONTRIBUTING.md) once. Use `npx -y spec-ctx@0.8.0 n
 3. For a behavior change, reproduce the failure first. Keep the fixture. Run the narrow check after the edit and inspect the behavior at its real boundary.
 4. Use `task start` and `task done` for the active task. Never tick checkboxes by hand. Keep a failing check visible. Record the cause, the next check and any missing machine evidence.
 5. Review the actual diff. Run `handoff write` at a session boundary. Report observed results, assumptions and remaining gaps.
+
+Read the [roadmap](docs/roadmap.md) for milestone boundaries. The first planned work is [provider feasibility](docs/feasibility.md). Leave the plan question open until the owner authorizes implementation. Use real evidence before freezing the wire contract. Never turn a hook hint into a permission grant.
 
 ## Writing and improvements
 

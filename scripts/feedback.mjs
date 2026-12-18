@@ -41,12 +41,12 @@ const [target, kind, slug, ...extra] = process.argv.slice(2)
 if (target === 'list' && kind === undefined) {
   list()
 } else if (
-  ['turn-perch', 'spec-ctx'].includes(target) &&
+  ['swarm-island', 'spec-ctx'].includes(target) &&
   ['bug', 'improvement'].includes(kind) &&
   slug && slug.length <= 80 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) && !extra.length
 ) {
   create(target, kind, slug)
 } else {
-  console.error('Usage: node scripts/feedback.mjs list | <turn-perch|spec-ctx> <bug|improvement> <short-slug>')
+  console.error('Usage: node scripts/feedback.mjs list | <swarm-island|spec-ctx> <bug|improvement> <short-slug>')
   process.exitCode = 2
 }

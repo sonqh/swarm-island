@@ -8,7 +8,7 @@ Use [ste-humanize](https://github.com/sonqh/ste-humanize-skill/blob/16e30f7831ce
 4. Compare the result with the source. Preserve conditions, uncertainty, units and exceptions. Keep commands, IDs, link targets, front matter and OpenSpec keywords intact.
 5. Run the linter on the draft and again after edits. Review advisory findings. Check the meaning yourself.
 
-Use Python 3 and a separate checkout of the skill. Run these commands from the TurnPerch root. Replace the example path with the files you edited.
+Use Python 3 and a separate checkout of the skill. Run these commands from the SwarmIsland root. Replace the example path with the files you edited.
 
 ```sh
 git clone https://github.com/sonqh/ste-humanize-skill.git ../ste-humanize-skill
@@ -38,7 +38,7 @@ Use relative links, explicit code fence languages and dates in YYYY-MM-DD form. 
 
 ## IDs and examples
 
-Get the next IDs from the CLI. Capability codes are `RES` for resident work, `SES` for sessions and `UI` for interaction. Add a new code to `spec-ctx.toml` with the change that introduces it. Use `REQ-CAP-001` and `SCN-CAP-001-1` as patterns. Use `Refs:` for explicit links. Link code with `// Implements: REQ-CAP-001` and tests with `// Covers: REQ-CAP-001` and their scenario IDs.
+Get the next IDs from the CLI. Capability codes are `RES` for resident work, `SES` for sessions, `UI` for interaction and `INT` for integrations. Add a new code to `spec-ctx.toml` with the change that introduces it. Use `REQ-CAP-001` and `SCN-CAP-001-1` as patterns. Use `Refs:` for explicit links. Link code with `// Implements: REQ-CAP-001` and tests with `// Covers: REQ-CAP-001` and their scenario IDs.
 
 Write `WHEN` for the trigger and `THEN` for a result a test can observe. Include quantity, unit, workload, percentile and scope when specifying a bound. Replace words like “fast” with a measurable threshold. Use the [session delta](../openspec/changes/001-resident-sessions/specs/sessions/spec.md) and [tasks](../openspec/changes/001-resident-sessions/tasks.md) as working examples.
 

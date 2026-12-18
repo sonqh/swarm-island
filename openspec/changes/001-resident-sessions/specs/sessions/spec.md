@@ -1,40 +1,55 @@
 ## Purpose
 
-Show exactly which session needs attention and preserve its identity through concurrent activity.
+Keep turn execution, pending attention and confidence independent across concurrent sessions.
 
 ## ADDED Requirements
 
 ### Requirement: REQ-SES-001 Distinct sessions
 
-The reducer SHALL identify each session by provider, workspace and session ID. A terminal event applies only to its own turn. Ignore duplicate IDs and older sequence numbers within the same epoch.
+The reducer SHALL scope each session to the provider instance, stable workspace scope and session ID. A turn or branch can end only its own work.
 
 #### Scenario: SCN-SES-001-1 Overlapping IDs
 
 - **WHEN** two workspaces report the same session ID and one sends a stop twice
-- **THEN** only its own row closes and only one completion appears
+- **THEN** only its own turn ends and only one completion appears
 
 #### Scenario: SCN-SES-001-2 Late event
 
 - **WHEN** a stop for turn A arrives after turn B started
 - **THEN** turn B remains active
 
+#### Scenario: SCN-SES-001-3 Child completion
+
+- **WHEN** a child stops while its parent runs in the same session
+- **THEN** the parent stays active and unrelated waits remain
+
+#### Scenario: SCN-SES-001-4 Compact and fork
+
+- **WHEN** a source reports compaction during a turn and later forks a session
+- **THEN** compaction retains the current wait and the fork gets a separate identity
+
 ### Requirement: REQ-SES-002 Waiting order
 
-The queue SHALL select the oldest pending request with a stable key as the tie breaker. Clear only a matching request. An ambiguous order or lost connection makes affected rows unknown until an authoritative update.
+The queue SHALL select the oldest confirmed wait with a stable tie breaker. Keep the original wait time for each unresolved request. Use possible waits only after confirmed ones.
 
 #### Scenario: SCN-SES-002-1 Two questions
 
 - **WHEN** the earlier of two waiting sessions resumes with a matching request
-- **THEN** the second becomes the next action and its wait time is preserved
+- **THEN** the other request becomes the next action and retains its original wait time
 
 #### Scenario: SCN-SES-002-2 Gap
 
-- **WHEN** a producer skips a sequence number during a turn
-- **THEN** the app marks the row unknown and disables any stale action
+- **WHEN** a producer skips a number in a stream that guarantees consecutive values
+- **THEN** the affected row becomes uncertain and loses stale actions
+
+#### Scenario: SCN-SES-002-3 Concurrent requests
+
+- **WHEN** a single turn opens A and B before resolving A
+- **THEN** B remains pending with its original wait time
 
 ### Requirement: REQ-SES-003 Observation boundary
 
-The helper SHALL accept one synthetic message through a local user scoped endpoint and exit within 250 ms of entry under the smoke workload. It cannot grant permission or send a tool response. The app retains metadata only.
+The helper SHALL forward at most one filtered frame and exit within 250 ms of entry under the smoke workload. Never return a provider decision.
 
 #### Scenario: SCN-SES-003-1 No listener
 
@@ -43,5 +58,48 @@ The helper SHALL accept one synthetic message through a local user scoped endpoi
 
 #### Scenario: SCN-SES-003-2 Private payload
 
-- **WHEN** an envelope includes raw prompt text and a secret test value
-- **THEN** neither value occurs in the session store, presentation model or diagnostic output
+- **WHEN** a hook includes raw prompt text, a path and a secret test value
+- **THEN** no marked value crosses IPC or reaches state, UI, diagnostics or the report
+
+### Requirement: REQ-SES-004 Source ordering
+
+The reducer SHALL respect the documented ordering scope and treat absent correlation as uncertainty. Never infer causality from delivery time.
+
+#### Scenario: SCN-SES-004-1 Unordered signals
+
+- **WHEN** two identical hints arrive without a sequence or request ID
+- **THEN** one session indicates a possible wait with no confirmed count or reply action
+
+#### Scenario: SCN-SES-004-2 Sparse sequence
+
+- **WHEN** a monotonic source that permits gaps reports 2 and then 9
+- **THEN** the jump alone causes no loss warning
+
+#### Scenario: SCN-SES-004-3 Delayed open
+
+- **WHEN** a trusted closure precedes its matching open and more than 512 unrelated event IDs arrive
+- **THEN** the old request never becomes actionable again
+
+### Requirement: REQ-SES-005 Recovery
+
+The registry SHALL distinguish a complete helper exchange from loss of a live stream. Reconcile only from a fresh authoritative source.
+
+#### Scenario: SCN-SES-005-1 Orderly EOF
+
+- **WHEN** a helper exits after receiving its receipt
+- **THEN** the row retains its observation and the transport releases its slot
+
+#### Scenario: SCN-SES-005-2 Stream loss
+
+- **WHEN** a live stream disconnects while another source remains connected
+- **THEN** only the affected state loses confidence and its grants expire without polling
+
+#### Scenario: SCN-SES-005-3 Late snapshot
+
+- **WHEN** a snapshot returns after newer evidence or a user clear
+- **THEN** it cannot overwrite newer state or restore cleared rows
+
+#### Scenario: SCN-SES-005-4 Missing start
+
+- **WHEN** the observer starts during a turn or wakes without a provider baseline
+- **THEN** the row stays unconfirmed until sufficient evidence arrives or a requested snapshot establishes state

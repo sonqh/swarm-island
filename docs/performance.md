@@ -4,7 +4,7 @@ The shipped app observes changes. Measurement happens in a separate harness. Thi
 
 ## Idle contract
 
-After the final event and any short transition, app code must stop initiating work. No interval checks, heartbeat, log tail scan, process enumeration, periodic screen inspection, repeating animation, usage refresh or timer based reconciliation. Use native callbacks or an explicit user action. A lost connection changes the affected rows to unknown. Reconnect on a new producer event or explicit request.
+After the final event and any short transition, app code must stop initiating work. No interval checks, heartbeat, log tail scan, process enumeration, periodic screen inspection, repeating animation, usage refresh or timer based reconciliation. Use native callbacks or an explicit user action. Unexpected stream loss marks only its dependent facts uncertain. Normal helper exit preserves the observation. Reconnect on a new producer event or explicit request.
 
 Associate every one shot deadline with a pending user action or an in flight operation. Cancel it on teardown. Never renew a deadline merely because time passed. Inactive features hold no observers. Use Instruments outside the app to inspect CPU, wakeups, file activity, allocations and rendering.
 
@@ -30,6 +30,34 @@ Associate every one shot deadline with a pending user action or an in flight ope
 | Soak | Eight hours idle after warm up. Compare median footprint over the first and last five minutes. Growth must stay at or below 5 MiB. Repeat a real interaction at the end. |
 
 Test on battery and external power. Include sleep and wake, lock and unlock, two displays becoming one and the top screen edge. Correlate the trace with event counts. A low CPU reading alone cannot prove that polling stopped.
+
+## Provider cost
+
+Use five configurations with the same workload, power settings and provider versions. Compare three interleaved runs of each. Separate cold and warm starts. Report wall time, provider blocking time, CPU seconds, process starts, simultaneous helpers, wakeups, I/O and physical footprint.
+
+| Run | Configuration | Comparison |
+| --- | --- | --- |
+| A | Native CLI without integration | Reference workflow |
+| B | Resident app without hooks | Fixed cost relative to A |
+| C | Hooks installed with the app closed | Cost of a failed delivery relative to A |
+| D | Hooks active and panel collapsed | Incremental cost during real work |
+| E | Hooks active and panel expanded | Cost of rendering and navigation relative to D |
+
+Report provider emission to visible frame separately from helper entry to visible frame. Use p50, p95, maximum and p99 when the sample supports it. Record unavailable source timestamps explicitly. Never treat a receipt timestamp as provider emission. Include the provider's incremental cost separately from app and helper totals.
+
+Run the burst at the reducer, IPC and actual process boundary separately. At one invocation per event, the workload could start 10000 helpers in one minute. The 128 full frame bodies alone could occupy 2 MiB. Measure buffers, tasks and decoder allocations as well. Test a peer that never finishes its frame.
+
+Count source events, attempts, admissions, duplicates, refusals, applied transitions and visible state changes. Explain every difference by event identity in synthetic runs. Separate a lost receipt from a rejected message. Compare visible state after coalescing to an independent oracle. Unexplained loss fails the run. Require zero model calls and zero extra model tokens from observation.
+
+## Navigation trial
+
+Compare A against E with the same operator on the same Mac. Alternate the order. Run 30 attempts per configuration, ten each with 2, 5 and 10 sessions. Include both providers, identical workspace names, an ambiguous destination and an external display. Match the difficulty of each pair.
+
+Start at the attention event and stop when the intended pane receives focus. Include any manual time after fallback. Record an unfinished attempt as a failure. Report the full denominator, paired completions, false alerts, missed waits, unavailable routes, fallback frequency and unwanted focus changes.
+
+Require zero wrong targets and zero unsolicited focus changes. Require all scripted supported routes to finish. For deliberately ambiguous cases, require refusal and instructions. Report these cases separately from timing.
+
+Target at least 30 percent lower median time across matched supported routes relative to A. If the baseline is zero or a supported pair is incomplete, withhold a pass. This is a pilot target for one user.
 
 ## Harness interface
 

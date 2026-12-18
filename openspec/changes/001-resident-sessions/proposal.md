@@ -1,25 +1,26 @@
-# See waiting sessions without idle work
+# Return to the right coding session
 
 ## Why
 
-A developer must find the right terminal when two sessions need attention. Checking each window interrupts work. A resident panel can identify the next session while keeping the Mac quiet between events.
+When Claude Code and Codex run side by side, a developer must find the pane that needs attention. Similar workspace names, late notifications and child agents make the wrong pane easy to select.
 
 ## What Changes
 
-Add a native panel, a small local helper, session ordering and a repeatable resource test. Prove the path with synthetic events before enabling a live provider. See the [design](design.md) and [task list](tasks.md).
+Start with a [live trial](../../../docs/feasibility.md) on a Mac. Use both providers to test the proposed identity and event rules. Then build a native observer, bounded local transport, menu bar and notch panel. Include opt in, reversible setup and a comparison against the original tools.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `resident-runtime` governs idle work and memory.
-- `sessions` tracks events and pending questions.
-- `panel` presents the next action on the selected display.
+- `integrations` maps provider evidence to permitted actions and trusted destinations.
+- `resident-runtime` bounds idle work, memory, ingress and device cost.
+- `sessions` separates turns, pending requests and source confidence.
+- `panel` preserves focus, selection and privacy across screens.
 
 ## Success
 
-One event must reach the correct row within the p95 latency budget. A quiet app must pass the full idle protocol. A return action must target exactly one session.
+Reach a uniquely registered pane or give safe instructions. Require zero wrong destinations. Target a 30 percent reduction in median navigation time against the native workflow. Meet the [device thresholds](../../../docs/performance.md) without losing accepted requests. Missing hardware evidence keeps the release open.
 
 ## Out of scope
 
-Provider configuration, approval, persistence, media controls, plug-ins and cloud services belong to later changes.
+Change 001 covers M0 through M3. Direct replies, approval, interruption, agent dispatch, plugin distribution and public automation interfaces need later proposals. No transcript store, polling, cloud service or model invocation belongs to observation. See the [roadmap](../../../docs/roadmap.md).

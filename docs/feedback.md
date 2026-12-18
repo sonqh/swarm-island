@@ -23,7 +23,7 @@ Use Node 22 or later. From the repository root, list the drafts before you creat
 node scripts/feedback.mjs list
 node scripts/feedback.mjs spec-ctx bug empty-context
 node scripts/feedback.mjs spec-ctx improvement explain-missing-id
-node scripts/feedback.mjs turn-perch improvement reject-empty-suite
+node scripts/feedback.mjs swarm-island improvement reject-empty-suite
 ```
 
 Complete the [template](feedback-template.md) in the path the command prints. Use a short, descriptive slug with lowercase letters, digits and single hyphens. The same repository and slug always identify the same draft. A second attempt exits with code 1 and preserves your notes.
@@ -37,7 +37,7 @@ See the [sample proposal for a report filter](examples/spec-ctx-report.md). It s
 1. Record the failing command and the actual CLI version. Compare the result with the version in `spec-ctx.toml`.
 2. Reproduce the symptom with a small synthetic project. Check the local configuration before assigning the cause to the CLI.
 3. For a bug, cite the behavior you expected. For an improvement, give a concrete example of the desired output.
-4. Keep the original failure visible. Continue independent TurnPerch work. If a required check fails, leave that task open.
+4. Keep the original failure visible. Continue independent SwarmIsland work. If a required check fails, leave that task open.
 
 Use these commands to inspect the project version and, if useful, the local run history.
 
@@ -50,10 +50,10 @@ The report may include unrelated runs. Copy only the details needed to reproduce
 
 ## Share the finding and test the fix
 
-1. Search [spec-ctx issues](https://github.com/sonqh/spec-ctx/issues?q=is%3Aissue) or [TurnPerch issues](https://github.com/sonqh/turn-perch/issues?q=is%3Aissue), including closed issues. Link a match instead of filing a duplicate.
+1. Search [spec-ctx issues](https://github.com/sonqh/spec-ctx/issues?q=is%3Aissue) or the Issues tab of this repository. Include closed issues. Link a match instead of filing a duplicate.
 2. At handoff, include the sanitized finding, the next check and any issue link in the session summary or PR. Do this before discarding a checkout. Another contributor cannot access your local draft.
 3. Show the proposed title, body and destination to the maintainer. Publish or comment only with authorization. Include the issue URL in the handoff after publication.
 4. Record whether the maintainer accepted, deferred or declined the proposal. Give the reason or the next decision. Keep changes to shared rules or tooling in a separate review unless already in scope.
-5. After a fix, rerun the original example and the affected TurnPerch check. Record both results and the version. Keep the finding open if TurnPerch still uses an affected version.
+5. After a fix, rerun the original example and the affected SwarmIsland check. Record both results and the version. Keep the finding open if SwarmIsland still uses an affected version.
 
 If there is no useful finding, omit the follow-up. Never add a timer or background process to collect feedback.

@@ -1,45 +1,53 @@
-# Deliver one observable session path
+# Observe two providers and return to one pane
 
 ## Context
 
-A Mac may stay awake for hours while the developer reads or attends a meeting. The first release must prove it can go idle and still identify the next request on arrival. Exercise the wire format with two synthetic producers. Keep fixture mode explicit and separate from any future provider installation.
+A hook may deliver a partial observation. A connected source can provide stronger evidence. Test both CLI mappings in [M0](../../../docs/feasibility.md) before treating this proposed version as stable.
 
 ## Decisions
 
-- D1 Follow ADR-001. A single Swift actor owns the registry. Feed it typed events and release every observer with its owner.
-- D2 Follow ADR-002. A synthetic helper sends one observation to a local endpoint. A session opener resolves explicit selections. It never executes a payload.
-- D3 Follow ADR-001. Compute a compact display value before crossing to the main actor. Create one panel for the active display and release expanded content at dismissal.
-- D4 Follow ADR-001. Use a fake clock and counting adapters for deterministic tests. Run a separate Release trace on the target hardware.
+- D1 Follow ADR-001. Keep one actor for state. Reduce each event without suspension. Use a bounded queue before dispatch.
+- D2 Follow ADR-002. Register destinations separately. A matching UID, hook or transport response cannot authorize control.
+- D3 Follow ADR-003. Distinguish observed signals from confirmed requests. Require only evidence the adapter can supply.
+- D4 Publish only changed values to MainActor. Test core transitions with a fake clock and profile the Release build separately.
 
-## Wire contract
+## Proposed wire contract
 
-Use a four byte unsigned big endian length followed by one UTF8 JSON object. Max payload is 16384 bytes. Reject a second frame, invalid text, unknown versions, absent required fields and identifiers over 128 UTF8 bytes. Require a positive integer sequence. Require a request token for wait and resume.
+Read one unsigned four byte big endian length followed by one UTF8 JSON object. Limit the object to 16384 bytes and each identifier to 128 UTF8 bytes. Reject unknown versions, invalid encoding, missing required fields and additional frames. Reject excess length before allocating the body. Discard unknown optional fields.
 
-Echo only one status code for the sender. A transport receipt records local ingestion. Only a later explicit action can open a terminal.
+A private Unix socket lives in a directory with mode 0700. Require mode 0600 on the socket and match the peer UID to the current user. Avoid links. Apply one deadline of 250 ms from helper entry, including stdin, connection, write and receipt. Close partial input at the deadline. No background retry.
+
+A version 1 hook frame requires `version`, `provider`, `instance`, `session` and `kind`. Include `workspace` if the instance does not guarantee unique session IDs. Use configured opaque tokens. Reject an ambiguous scope. A minimal signal can look like this.
 
 ```json
 {
   "version": 1,
   "provider": "fixture",
-  "workspace": "demo",
-  "session": "one",
-  "epoch": "a",
-  "turn": "t1",
-  "eventID": "e2",
-  "sequence": 2,
-  "kind": "needsInput",
-  "request": "r1"
+  "instance": "local-a",
+  "workspace": "w1",
+  "session": "s1",
+  "kind": "needsInput"
 }
 ```
 
-Start a synthetic epoch at sequence 1 with `start`. Use `needsInput`, `needsApproval`, `resume`, `completed`, `failed` and `interrupted` for the following events. Start the next turn explicitly. Scope event IDs to the session epoch. A missing sequence triggers unknown. A new authoritative start replaces the old epoch and invalidates its controls.
+Optional fields are `turn`, `agent`, `parentAgent`, `promptID`, `epoch`, `sequence`, `eventID` and `request`. Never transmit prompt text. If present, a sequence must be a positive integer in a documented scope. A hook cannot declare itself authoritative.
 
-Transport replies are `accepted`, `duplicate`, `invalid` or `busy`. A dropped transport gives the helper no receipt. Never translate a receipt into an approval.
+The receiver assigns origin, generation and receipt time. Source capabilities determine whether any field has ordering or correlation semantics. Ignore untrusted claims of authority. An exact request needs a trusted request ID within a known generation. Only a trusted mapping can close one.
+
+| Normalized kind | Effect |
+| --- | --- |
+| `start` | Establish a known turn or branch. Preserve unrelated work. |
+| `needsInput` or `needsApproval` | Add a signal or a confirmed request. Repeated hints never multiply a request. |
+| `resume` or `resolved` | Close only the matching request with sufficient evidence. |
+| `completed`, `failed` or `interrupted` | End the identified turn or branch. Do not end another turn or the whole session. |
+| `sessionEnded` | Retire matching state only when the source proves the session ended. |
+
+The helper receives `accepted`, `duplicate`, `invalid` or `busy`. Acceptance means local admission only. A lost receipt leaves admission uncertain. An orderly EOF releases just the helper connection. See [ordering and recovery](../../../docs/architecture.md) for stream loss, gaps and capacity limits.
 
 ## Integration
 
-Read the [target map](../../../docs/architecture.md) and the [device protocol](../../../docs/performance.md). The first tests link counts to the state of the reducer. The final journey starts two sessions, waits on both, resumes the first and returns to the second by keyboard. Reproduce with the app locked, on an external display and with accessibility settings enabled.
+First test a live route and a refusal. Replay unordered events, overlapping child requests and incomplete snapshots. Run the UI journey by keyboard with two worktrees and an external display. Then compare the five [device configurations](../../../docs/performance.md).
 
 ## Risks / Trade-offs
 
-The bounded registry may reject a new start. Display an overload indicator and allow the user to clear terminal rows. A disconnected provider can leave status unknown. Expose a manual recovery action when a future adapter can provide an authoritative snapshot. A polling fallback would violate ADR-001. The release evidence needs an actual Mac.
+When identity is uncertain, the user must finish navigation manually. A bounded queue may return busy. Surface uncertainty and preserve accepted waits. Disable a faulty adapter and restore only its owned configuration. Never switch to polling. Stop before M1 if the [provider matrix](../../../docs/integrations.md) contradicts this proposal.
