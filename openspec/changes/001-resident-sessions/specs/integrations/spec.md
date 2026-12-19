@@ -11,12 +11,22 @@ Before M1 the team SHALL record a live trial with Claude Code CLI, Codex CLI and
 #### Scenario: SCN-INT-001-1 Both sources
 
 - **WHEN** the trial covers two worktrees with the same final name
-- **THEN** each provider contributes a live signal and the record identifies the version, missing fields and routing result
+- **THEN** each CLI contributes a live attention signal and the record identifies its version, missing fields, binding and routing result
 
 #### Scenario: SCN-INT-001-2 Missing evidence
 
 - **WHEN** only a synthetic fixture exists for one provider
 - **THEN** the report marks the live trial incomplete and keeps the contract provisional
+
+#### Scenario: SCN-INT-001-3 Incomplete route evidence
+
+- **WHEN** a claimed binding lacks an exact return or any required live refusal
+- **THEN** the checker rejects the matrix and names the missing trial for that binding
+
+#### Scenario: SCN-INT-001-4 Invalid trial
+
+- **WHEN** a report substitutes a start for an attention signal, records a wrong focus change or reports failed cleanup
+- **THEN** the checker rejects the report and identifies the affected provider and trial
 
 ### Requirement: REQ-INT-002 Capabilities
 
@@ -34,7 +44,7 @@ The adapter SHALL offer only tested actions that the release, user, policy, conn
 
 ### Requirement: REQ-INT-003 Destination binding
 
-The router SHALL recheck the registered terminal, server generation, client and pane on explicit navigation. Never use a payload command as a destination.
+On explicit navigation the router SHALL recheck the live session, terminal window, server generation, client, tmux window and pane. Never use a payload command as a destination.
 
 #### Scenario: SCN-INT-003-1 Real route
 
@@ -45,6 +55,16 @@ The router SHALL recheck the registered terminal, server generation, client and 
 
 - **WHEN** a server restarts with the same pane ID or two clients match
 - **THEN** SwarmIsland refuses to move focus and provides instructions
+
+#### Scenario: SCN-INT-003-3 New session in the same pane
+
+- **WHEN** session A ends, B starts in the same shell and the user selects the old binding for A
+- **THEN** focus stays unchanged and the user sees instructions until a new selection with a valid binding
+
+#### Scenario: SCN-INT-003-4 Missing request ID
+
+- **WHEN** a hint lacks a request ID and the user selects a session with a separate trusted binding
+- **THEN** only the bound destination receives focus and the hint adds no confirmed request or permission action
 
 ### Requirement: REQ-INT-004 Reversible configuration
 

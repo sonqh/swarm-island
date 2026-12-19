@@ -17,6 +17,8 @@ Treat `observe`, `snapshot`, `focus`, `reply`, `approve`, `interrupt`, `resume` 
 
 Filter at the source. Avoid per-token and routine per-tool subscriptions. An observation helper must never return a provider permission decision, blocking directive or model context. Keep normal prompts available when SwarmIsland is absent. Local hooks provide no general coverage of sessions running in the cloud.
 
+A provider can lack a scoped request ID and still support navigation. Keep the signal unconfirmed. Require a separate binding to the live session before offering focus. Invalidate that binding when the session ends or changes, even if the shell stays open. See the [M0 focus checks](feasibility.md#what-counts-as-a-successful-return).
+
 ## Installation and removal
 
 1. Read existing configuration only when the user starts setup. Respect managed restrictions and the provider's trust flow.

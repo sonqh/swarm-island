@@ -6,7 +6,7 @@ M0 awaits approval. [Change 001](../openspec/changes/001-resident-sessions/tasks
 
 | Stage | User outcome | Evidence to proceed |
 | --- | --- | --- |
-| M0 · Integration feasibility | Locate a live Claude Code or Codex session in tmux. | [Two real CLIs](feasibility.md), one exact target, one safe refusal, versioned fixtures and a reviewed mapping for each adapter. |
+| M0 · Integration feasibility | Locate a live Claude Code or Codex session in tmux. | [Two real CLIs](feasibility.md), a live attention signal from each, an exact return and safe refusals per supported binding, versioned fixtures and reviewed mappings. |
 | M1 · Core runtime | Concurrent requests retain their owners through late events and disconnects. | Replays, socket tests, pressure tests and a quiet fake clock meet the [contract](architecture.md). |
 | M2 · Native experience | Return to the selected pane from the menu bar, keyboard or notch. | Check keyboard navigation first. Then test dwell, screen removal, accessibility, privacy and focus on a Mac. |
 | M3 · Daily use | Keep the app running on battery without slowing normal work. | Meet [resource and navigation targets](performance.md) with both providers. Demonstrate opt in, removal and recovery. |

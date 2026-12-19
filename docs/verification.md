@@ -8,6 +8,14 @@ Run the README checks. Inspect the diff and open every linked scenario for the c
 
 Follow [M0](feasibility.md). Record missing provider coverage and review the wire proposal before freezing it. Planned test commands in [the tasks](../openspec/changes/001-resident-sessions/tasks.md) will become available with the corresponding work. Application tests remain pending.
 
+## Transport checks for M1
+
+1. Fill 120 ordinary slots. Use a peer with the same UID as the app. Send a false closure for a pending request through the hook socket. Check that it cannot close the request, register a target or take a reserved slot.
+2. Admit eight trusted closures or recovery events. Refuse the next trusted closure at 128. Check the rejection and uncertainty state before draining the queue.
+3. Hold 16 partial reads open. Refuse the next connection before creating a task. Repeat with a silent peer, a partial header and a stalled body.
+4. Trigger timeout, explicit cancellation and teardown in separate runs. Check that descriptors, buffers, read tasks and deadlines return to baseline. Reuse each slot and deliver a late callback from the prior generation.
+5. Block helper input and then stall the receipt in a separate run. Check exit within 250 ms of entry. Require no retry, model context or provider decision.
+
 ## Request replay
 
 Use two independent IDs with one open and one closure each. Replay all 24 permutations of those four messages. The final pending set must always be empty. For the six orders where each open precedes its closure, compare each intermediate set with an independent oracle.

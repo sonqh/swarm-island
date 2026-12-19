@@ -61,6 +61,16 @@ The helper SHALL forward at most one filtered frame and exit within 250 ms of en
 - **WHEN** a hook includes raw prompt text, a path and a secret test value
 - **THEN** no marked value crosses IPC or reaches state, UI, diagnostics or the report
 
+#### Scenario: SCN-SES-003-3 Untrusted peer
+
+- **WHEN** a peer with the same UID claims a trusted source and submits a closure or a destination through the hook socket
+- **THEN** the request stays pending, the binding stays unchanged and no reserved queue slot or control grant goes to the peer
+
+#### Scenario: SCN-SES-003-4 Stalled exchange
+
+- **WHEN** stdin stalls or the listener withholds a receipt under the smoke workload
+- **THEN** the helper exits within 250 ms of entry without retrying or returning model context or a permission decision
+
 ### Requirement: REQ-SES-004 Source ordering
 
 The reducer SHALL respect the documented ordering scope and treat absent correlation as uncertainty. Never infer causality from delivery time.

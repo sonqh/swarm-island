@@ -18,10 +18,10 @@ Keep provider details outside the reducer and views. Inject clocks, transports, 
 ## Event and action paths
 
 1. A hook filters the input before IPC. A connected adapter may instead supply a discriminated snapshot or stream event. The [wire proposal](../openspec/changes/001-resident-sessions/design.md) defines the boundary.
-2. Reserve capacity before allocating a frame or dispatching work. An adapter inspects the origin and the meaning of each field. A peer UID alone cannot grant control.
+2. Reserve a transport slot before reading a body or creating a task. Establish the source and classify the frame before queue admission.
 3. Apply one transition inside the session actor without suspension. Emit immutable state and effect values. Execute effects outside the transition.
 4. Compare the next visible value with the last one. Send only changed values to MainActor. Coalesce intermediate progress within one run loop turn after reducing all transitions.
-5. Recheck the selected key, current grant and destination generation at the action boundary. Refuse a stale binding. Do not execute an instruction supplied by a hook.
+5. Recheck the selected key, grant, registration generation and live session at the action boundary. Refuse a stale or ambiguous binding. Do not execute an instruction supplied by a hook.
 
 ## Data model
 
@@ -35,6 +35,17 @@ Keep provider details outside the reducer and views. Inject clocks, transports, 
 | Destination | Trusted registration of an opaque handle, target type and generation. Separate this handle from the data the hook sends. |
 
 The ingress allowlist includes the version, provider, configured instance alias, stable workspace token, session token and kind. Permit only the optional correlation fields from the wire proposal. Never accept executable paths, shell input, arbitrary URLs or provider text as destinations. Keep prompt text, tool input, transcripts, raw paths, secrets and command output out of IPC, diagnostics and state.
+
+## Trust and admission
+
+The receiver assigns the channel and its generation. Treat every hook socket connection as a source of hints, even when the peer UID matches. A hook cannot register a destination, close a confirmed request or establish a trusted baseline. Only a trusted adapter can supply authoritative evidence within its own scope.
+
+1. Claim one of 16 transport slots before creating a read task. Reject an excessive length before allocating the body.
+2. Decode the frame and reject malformed input within that slot. Keep partial reads out of the queue. Classify each event from the trusted channel and its evidence, independent of the claimed kind.
+3. Reserve a queue slot and transfer the frame in one operation. Allow at most 120 ordinary frames and 128 frames in total. Only trusted closures and recovery events may use the eight reserved slots.
+4. Return `busy` when no eligible slot remains. Never displace an accepted wait. Mark affected state uncertain if a trusted transition cannot enter the queue.
+
+Each transport slot owns its descriptor, buffer, read task and deadline through the exchange. On expiry, cancellation or shutdown, interrupt pending I/O and cancel the deadline. Release the descriptor and slot exactly once when the operation ends. A late callback cannot affect a reused slot. Queue ownership ends separately on reduction or refusal.
 
 ## Three independent state dimensions
 

@@ -17,6 +17,8 @@ Read one unsigned four byte big endian length followed by one UTF8 JSON object. 
 
 A private Unix socket lives in a directory with mode 0700. Require mode 0600 on the socket and match the peer UID to the current user. Avoid links. Apply one deadline of 250 ms from helper entry, including stdin, connection, write and receipt. Close partial input at the deadline. No background retry.
 
+Use the [two admission steps](../../../docs/architecture.md#trust-and-admission) for transport and queue capacity. The proposed receiver deadline is 250 ms from socket acceptance. Release the slot on timeout even if the peer supplies no header. This limit never extends the helper deadline.
+
 A version 1 hook frame requires `version`, `provider`, `instance`, `session` and `kind`. Include `workspace` if the instance does not guarantee unique session IDs. Use configured opaque tokens. Reject an ambiguous scope. A minimal signal can look like this.
 
 ```json
@@ -34,6 +36,8 @@ Optional fields are `turn`, `agent`, `parentAgent`, `promptID`, `epoch`, `sequen
 
 The receiver assigns origin, generation and receipt time. Source capabilities determine whether any field has ordering or correlation semantics. Ignore untrusted claims of authority. An exact request needs a trusted request ID within a known generation. Only a trusted mapping can close one.
 
+The table describes normalized events across channels. A hook can supply a hint only. Reject attempts to register a destination or claim a trusted channel through a payload. Never use a hook claim to retire confirmed work or consume reserved capacity.
+
 | Normalized kind | Effect |
 | --- | --- |
 | `start` | Establish a known turn or branch. Preserve unrelated work. |
@@ -46,7 +50,7 @@ The helper receives `accepted`, `duplicate`, `invalid` or `busy`. Acceptance mea
 
 ## Integration
 
-First test a live route and a refusal. Replay unordered events, overlapping child requests and incomplete snapshots. Run the UI journey by keyboard with two worktrees and an external display. Then compare the five [device configurations](../../../docs/performance.md).
+Test an explicit return and each [refusal case](../../../docs/feasibility.md) per supported binding. Recheck the session lifetime even if the pane survives. Replay unordered events, overlapping child requests and incomplete snapshots. Run the UI journey by keyboard with two worktrees and an external display. Then compare the five [device configurations](../../../docs/performance.md).
 
 ## Risks / Trade-offs
 

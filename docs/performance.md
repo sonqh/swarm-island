@@ -43,6 +43,12 @@ Use five configurations with the same workload, power settings and provider vers
 | D | Hooks active and panel collapsed | Incremental cost during real work |
 | E | Hooks active and panel expanded | Cost of rendering and navigation relative to D |
 
+For M0, compare the native CLI with two runs of the same hooks. Disable the listener in one run and enable it in the other. Record sample counts and distinguish cold from warm starts. These trials do not replace the five release configurations.
+
+Use external traces to measure process start to helper entry and entry to exit separately. Measure how long the CLI actually waits, including startup. The 250 ms helper deadline starts at entry. It excludes process startup.
+
+Count every helper process, including those that never obtain a socket slot. The 16 read slots bound receiver work. They cannot limit how many helpers a provider starts. Record peak concurrency and the provider's own limits when known. If startup costs disrupt the CLI, reduce subscriptions and repeat the same workload before claiming support.
+
 Report provider emission to visible frame separately from helper entry to visible frame. Use p50, p95, maximum and p99 when the sample supports it. Record unavailable source timestamps explicitly. Never treat a receipt timestamp as provider emission. Include the provider's incremental cost separately from app and helper totals.
 
 Run the burst at the reducer, IPC and actual process boundary separately. At one invocation per event, the workload could start 10000 helpers in one minute. The 128 full frame bodies alone could occupy 2 MiB. Measure buffers, tasks and decoder allocations as well. Test a peer that never finishes its frame.

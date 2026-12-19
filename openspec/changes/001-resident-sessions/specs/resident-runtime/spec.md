@@ -48,7 +48,7 @@ The release build SHALL meet every threshold in the device protocol in `docs/per
 
 ### Requirement: REQ-RES-004 Bounded admission
 
-The transport SHALL reserve capacity before reading a body or creating a task. Enforce the global resource limits in `docs/architecture.md`.
+The transport SHALL reserve a read slot before reading a body or creating a task. Apply the queue limits after decoding and source classification. Enforce the global resource limits in `docs/architecture.md`.
 
 #### Scenario: SCN-RES-004-1 Partial connections
 
@@ -57,7 +57,7 @@ The transport SHALL reserve capacity before reading a body or creating a task. E
 
 #### Scenario: SCN-RES-004-2 Reserved capacity
 
-- **WHEN** 120 ordinary envelopes wait and a closure arrives
+- **WHEN** 120 ordinary envelopes wait and a trusted closure arrives
 - **THEN** the closure can use one of eight reserved slots without dropping an accepted request
 
 #### Scenario: SCN-RES-004-3 Oversized stdin
@@ -69,6 +69,16 @@ The transport SHALL reserve capacity before reading a body or creating a task. E
 
 - **WHEN** a live request or closure marker would exceed its global cap
 - **THEN** the registry reports overload or invalidates the affected generation without reviving stale actions
+
+#### Scenario: SCN-RES-004-5 Full queue
+
+- **WHEN** 120 ordinary frames and eight trusted closures fill the queue and another trusted closure arrives
+- **THEN** admission reports overload, preserves all admitted frames and marks the affected state uncertain
+
+#### Scenario: SCN-RES-004-6 Cancelled read
+
+- **WHEN** a stalled read expires, its owner cancels it or the transport stops
+- **THEN** the read ends, its descriptor closes once and no buffer, deadline or task survives to affect the next slot owner
 
 ### Requirement: REQ-RES-005 Provider overhead
 
@@ -83,3 +93,8 @@ The release report SHALL compare provider work with and without the integration 
 
 - **WHEN** a comparison omits a source request or counts an uncertain receipt as a confirmed delivery
 - **THEN** the report rejects the comparison and identifies the discrepancy
+
+#### Scenario: SCN-RES-005-3 Process startup
+
+- **WHEN** a provider launches several helpers and some cannot obtain a read slot
+- **THEN** the report includes all launches, peak concurrency, startup time, time inside each helper and provider blocking time separately
