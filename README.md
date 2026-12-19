@@ -1,10 +1,10 @@
 # SwarmIsland
 
-A Dynamic Island for the MacBook notch that tells you when Claude Code or Codex may need you.
+SwarmIsland is a proposed native macOS AI Activity Companion. Its Dynamic Island at the MacBook notch will signal when Claude Code or Codex may need you.
 
 Keep working in your current app. When you choose a task, SwarmIsland will open the conversation if it can identify it safely. Otherwise you can open the app or follow instructions. The menu bar will work on screens without a notch.
 
-**Design stage.** There is no app to install yet. The [first milestone](docs/feasibility.md) will test desktop apps, both command line tools and optional tmux routes on a Mac. All versions await testing.
+**Design stage.** There is no app to install yet. The [first milestone](docs/feasibility.md) will test desktop apps and both command line tools on a Mac, with separate trials for tmux. Users can work without tmux. All versions await testing.
 
 ## What the first release will do
 

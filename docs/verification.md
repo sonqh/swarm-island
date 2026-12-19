@@ -37,6 +37,8 @@ For a changed resource owner, test enable, duplicate enable, disable, reenable, 
 
 ## Daily use trials
 
+For M3, record peak footprint separately for one, two and three active sessions. Omit the result for two sessions from a copy of a complete report. The release checker must reject the copy and identify the missing workload.
+
 Recruit at least ten people who use a supported desktop app without Terminal. Record prior experience, the host version and each attempt under a local alias. Start with the provider installed and signed in. Do not coach participants. Keep incomplete attempts in the denominator.
 
 1. From the first setup screen, connect one supported host and reach the connection check. At least 90 percent must succeed within 60 seconds unaided. Require a GUI path for every supported desktop version. No completed path may require a shell, config edit or broad system permission.

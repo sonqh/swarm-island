@@ -53,7 +53,7 @@ The release build SHALL meet every threshold in the device protocol in `docs/per
 
 #### Scenario: SCN-RES-003-3 Daily footprint
 
-- **WHEN** the combined footprint peaks above 65 MiB during either five minute daily workload
+- **WHEN** the combined footprint peaks above 65 MiB in any five minute trial with one, two or three active sessions
 - **THEN** the report fails that run even if idle and ten session workloads pass
 
 #### Scenario: SCN-RES-003-4 Time to interact

@@ -1,6 +1,6 @@
 # Architecture
 
-SwarmIsland will run as one native macOS app with a small helper for command hooks. Use SwiftUI for the list and AppKit for the panel, menu bar and window activation. Swift 6 isolation keeps mutable session state in one actor. A hook may report a signal. Only a trusted destination binding and an explicit user action can move focus.
+SwarmIsland will run as one native macOS app with a small helper for command hooks. Use SwiftUI for the list and AppKit for the panel, menu bar and window activation. Use Swift 6 and Swift Concurrency to isolate one bounded session registry in a single actor. A hook may report a signal. Only a trusted destination binding and an explicit user action can move focus.
 
 ## Ownership
 
@@ -21,7 +21,7 @@ Keep provider details outside the reducer and views. Inject clocks, transports, 
 2. Reserve a transport slot before reading a body or creating a task. Establish the source and classify the frame before queue admission.
 3. Apply one transition inside the session actor without suspension. Emit immutable state and effect values. Execute effects outside the transition.
 4. Compare the next visible value with the last one. Send only changed values to MainActor. Coalesce intermediate progress within one run loop turn after reducing all transitions.
-5. Recheck the selected key, grant, registration generation and live session at the action boundary. Refuse a stale or ambiguous binding. Do not execute an instruction supplied by a hook.
+5. Recheck the selection, grant and registration generation at dispatch. For an exact route, also recheck the live session. Refuse a stale or ambiguous binding. Do not execute an instruction supplied by a hook.
 
 ## Data model
 

@@ -2,7 +2,7 @@
 
 ## Context
 
-A hook may deliver a partial observation. A connected source can provide stronger evidence. Test desktop hosts and both CLIs with and without tmux in [M0](../../../docs/feasibility.md) before treating this proposed version as stable.
+A hook may deliver a partial observation. A connected source can provide stronger evidence. Test desktop hosts without Terminal in [M0](../../../docs/feasibility.md). Test both CLIs with and without tmux. Keep the contract provisional until the live trials support it.
 
 ## Decisions
 

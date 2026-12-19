@@ -1,6 +1,6 @@
 ## 1. M0 Integration feasibility
 
-- [ ] 1.1 After approval, run the planned desktop, plain CLI and tmux trials for Claude Code and Codex. Record live attention, keyboard focus, refusals, costs and cleanup on success or cancellation. Add a checker and redacted results in `docs/verification/001-providers.md`. [REQ-INT-001] [REQ-INT-003] [REQ-INT-004] [REQ-INT-005] Verify: `bash Benchmarks/probe.sh --check docs/verification/001-providers.md`
+- [ ] 1.1 After approval, run the planned desktop, plain CLI and tmux trials for Claude Code and Codex. Record live attention, keyboard focus, refusals, costs and cleanup on success, failure or cancellation. Add a checker and redacted results in `docs/verification/001-providers.md`. [REQ-INT-001] [REQ-INT-003] [REQ-INT-004] [REQ-INT-005] Verify: `bash Benchmarks/probe.sh --check docs/verification/001-providers.md`
 - [ ] 1.2 Derive synthetic fixtures for both providers and record the contract review. Cover missing IDs, late events and broken matrix copies. Require live evidence of an exact return and safe refusals for each claimed exact binding. [REQ-INT-001] [REQ-INT-002] [REQ-INT-003] Verify: `bash Benchmarks/probe.sh --check-fixtures Tests/Fixtures`
 
 ## 2. M1 Core runtime

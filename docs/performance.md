@@ -21,7 +21,7 @@ Associate every one shot deadline with a pending user action or an in flight ope
 | Workload | Measurement and proposed pass condition |
 | --- | --- |
 | Idle, 30 minutes | Each run averages at most 0.2 percent of one core. Combined steady footprint stays at or below 50 MiB. Require zero polls by the app, recurring timers, helper starts, display link ticks or redraw loops. |
-| Daily use | Replay one update per second for five minutes with one, then three active sessions. Keep the list collapsed. Peak combined footprint must stay at or below 65 MiB in each run. |
+| Daily use | Run separate trials with one, two and three active sessions. Replay one update per second for five minutes in each trial. Keep the list collapsed. Peak combined footprint must stay at or below 65 MiB in each run. |
 | Open the list | From click or shortcut to the first usable frame, require p95 at most 100 ms over 100 openings per input with three sessions. Include the first opening after teardown. Exclude intentional hover dwell. |
 | Ten sessions | Ten interleaved sessions update for five minutes. Peak combined footprint stays at or below 80 MiB while collapsed. |
 | Expanded | Open the list with ten sessions. Peak footprint stays at or below 120 MiB. A static panel emits no continuous rendering after transitions settle. |
