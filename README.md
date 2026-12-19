@@ -1,15 +1,16 @@
 # SwarmIsland
 
-A Dynamic Island for the MacBook notch, designed for developers who run Claude Code and Codex side by side.
+A Dynamic Island for the MacBook notch that tells you when Claude Code or Codex may need you.
 
-SwarmIsland will tell you which coding sessions need attention and take you back to the right terminal pane. A menu bar shortcut will work on displays without a notch.
+Keep working in your current app. When you choose a task, SwarmIsland will open the conversation if it can identify it safely. Otherwise you can open the app or follow instructions. The menu bar will work on screens without a notch.
 
-**Design stage.** There is no app to install yet. The [first milestone](docs/feasibility.md) will test both CLIs and tmux on a Mac before we settle the event format.
+**Design stage.** There is no app to install yet. The [first milestone](docs/feasibility.md) will test desktop apps, both command line tools and optional tmux routes on a Mac. All versions await testing.
 
 ## What the first release will do
 
+- Try a sample or connect a supported desktop app without Terminal. Review what changes and disconnect from Settings.
 - Group requests by session. Distinguish a possible wait from a request with proof from the provider.
-- Keep your selection stable while other agents finish. Press Return to open a known pane. If the link is uncertain, read the instructions instead.
+- Keep your selection stable while other agents finish. Press Return to open a verified destination. If the link is uncertain, read the instructions instead.
 - Keep session metadata in memory. Leave permission decisions in the original tool.
 - Stay idle between events. The app will use no background polling, continuous animation or model calls.
 
@@ -19,7 +20,7 @@ SwarmIsland will tell you which coding sessions need attention and take you back
 | --- | --- |
 | [Product](docs/product.md) and [roadmap](docs/roadmap.md) | The first workflow and the conditions for adding controls |
 | [Architecture](docs/architecture.md) and [integrations](docs/integrations.md) | How to connect a provider without granting it authority |
-| [Resource budgets](docs/performance.md) | How to measure the app and its effect on the CLI |
+| [Resource budgets](docs/performance.md) | How to measure the app and its effect on daily work |
 | [Change 001](openspec/changes/001-resident-sessions/proposal.md) | Requirements, scenarios and planned work for M0 through M3 |
 | [Contributing](CONTRIBUTING.md) | How to write, review and test a change |
 

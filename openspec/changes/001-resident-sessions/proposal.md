@@ -1,12 +1,12 @@
-# Return to the right coding session
+# Find the task that needs you
 
 ## Why
 
-When Claude Code and Codex run side by side, a developer must find the pane that needs attention. Similar workspace names, late notifications and child agents make the wrong pane easy to select.
+Someone working in a desktop app needs to find the conversation that may need an answer. A developer running Claude Code and Codex needs the same certainty across multiple windows. Similar workspace names, late notifications and child agents make the wrong pane easy to select.
 
 ## What Changes
 
-Start with a [live trial](../../../docs/feasibility.md) on a Mac. Use both providers to test the proposed identity and event rules. Then build a native observer, bounded local transport, menu bar and notch panel. Include opt in, reversible setup and a comparison against the original tools.
+Start with a [live trial](../../../docs/feasibility.md) on a Mac. Test desktop, plain terminal and tmux separately. Keep one accessible list with optional technical details. Then build a native observer, bounded local transport, menu bar and notch panel. Include opt in, reversible setup and a comparison against the original tools.
 
 ## Capabilities
 
@@ -19,7 +19,9 @@ Start with a [live trial](../../../docs/feasibility.md) on a Mac. Use both provi
 
 ## Success
 
-Reach a uniquely registered pane or give safe instructions. Require zero wrong destinations. Target a 30 percent reduction in median navigation time against the native workflow. Meet the [device thresholds](../../../docs/performance.md) without losing accepted requests. Missing hardware evidence keeps the release open.
+Meet the [first use trials](../../../docs/verification.md#daily-use-trials) without Terminal on supported desktop hosts. Label app activation separately from an exact return. Give instructions when in doubt. Require zero wrong destinations.
+
+Target a 30 percent reduction in median navigation time for each developer workflow against its native baseline. Meet the [device thresholds](../../../docs/performance.md) without losing accepted requests. Missing hardware evidence keeps the release open.
 
 ## Out of scope
 

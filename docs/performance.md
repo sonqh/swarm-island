@@ -21,6 +21,8 @@ Associate every one shot deadline with a pending user action or an in flight ope
 | Workload | Measurement and proposed pass condition |
 | --- | --- |
 | Idle, 30 minutes | Each run averages at most 0.2 percent of one core. Combined steady footprint stays at or below 50 MiB. Require zero polls by the app, recurring timers, helper starts, display link ticks or redraw loops. |
+| Daily use | Replay one update per second for five minutes with one, then three active sessions. Keep the list collapsed. Peak combined footprint must stay at or below 65 MiB in each run. |
+| Open the list | From click or shortcut to the first usable frame, require p95 at most 100 ms over 100 openings per input with three sessions. Include the first opening after teardown. Exclude intentional hover dwell. |
 | Ten sessions | Ten interleaved sessions update for five minutes. Peak combined footprint stays at or below 80 MiB while collapsed. |
 | Expanded | Open the list with ten sessions. Peak footprint stays at or below 120 MiB. A static panel emits no continuous rendering after transitions settle. |
 | GPU | Use the Core Animation and Metal traces to attribute work. Compare the stable 60 second windows before and after opening. The app must submit no recurring frames in the quiet windows. Record compositor activity separately. |
@@ -28,6 +30,8 @@ Associate every one shot deadline with a pending user action or an in flight ope
 | Burst | Replay 10000 events in 60 seconds through 20 sessions. Check the final state, queue high water mark, duplicate count and all rejected IDs. Reject silent loss or any missing accepted request. |
 | Panel lifecycle | Expand and dismiss 1000 times. After a 60 second cool down, retained footprint may grow by at most 5 MiB. Observer counts return to baseline. |
 | Soak | Eight hours idle after warm up. Compare median footprint over the first and last five minutes. Growth must stay at or below 5 MiB. Repeat a real interaction at the end. |
+
+Repeat idle, daily use and list opening for each supported desktop, plain CLI and tmux path. Run the idle check again with all integrations disabled. Require zero provider subscriptions in that run.
 
 Test on battery and external power. Include sleep and wake, lock and unlock, two displays becoming one and the top screen edge. Correlate the trace with event counts. A low CPU reading alone cannot prove that polling stopped.
 
@@ -45,6 +49,8 @@ Use five configurations with the same workload, power settings and provider vers
 
 For M0, compare the native CLI with two runs of the same hooks. Disable the listener in one run and enable it in the other. Record sample counts and distinguish cold from warm starts. These trials do not replace the five release configurations.
 
+Measure receiver acceptance through the final receipt write or cancellation separately. The proposed 250 ms receiver limit starts at acceptance. Record time to final resource release separately. Never add the two deadlines into a new allowance.
+
 Use external traces to measure process start to helper entry and entry to exit separately. Measure how long the CLI actually waits, including startup. The 250 ms helper deadline starts at entry. It excludes process startup.
 
 Count every helper process, including those that never obtain a socket slot. The 16 read slots bound receiver work. They cannot limit how many helpers a provider starts. Record peak concurrency and the provider's own limits when known. If startup costs disrupt the CLI, reduce subscriptions and repeat the same workload before claiming support.
@@ -57,13 +63,15 @@ Count source events, attempts, admissions, duplicates, refusals, applied transit
 
 ## Navigation trial
 
-Compare A against E with the same operator on the same Mac. Alternate the order. Run 30 attempts per configuration, ten each with 2, 5 and 10 sessions. Include both providers, identical workspace names, an ambiguous destination and an external display. Match the difficulty of each pair.
+Compare A against E separately for plain CLI and tmux with the same operator on the same Mac. For navigation only, start E collapsed so opening the list counts toward navigation time. Use the expanded panel for the E cost trace.
 
-Start at the attention event and stop when the intended pane receives focus. Include any manual time after fallback. Record an unfinished attempt as a failure. Report the full denominator, paired completions, false alerts, missed waits, unavailable routes, fallback frequency and unwanted focus changes.
+Alternate the order. Run 30 attempts per configuration, ten each with 2, 5 and 10 sessions. Include both providers, identical workspace names, an ambiguous destination and an external display. Match the difficulty of each pair.
+
+Start at the attention event and stop when the intended tab or pane receives keyboard focus. Include any manual time after fallback. Record an unfinished attempt as a failure. Report the full denominator, paired completions, false alerts, missed waits, unavailable routes, fallback frequency and unwanted focus changes.
 
 Require zero wrong targets and zero unsolicited focus changes. Require all scripted supported routes to finish. For deliberately ambiguous cases, require refusal and instructions. Report these cases separately from timing.
 
-Target at least 30 percent lower median time across matched supported routes relative to A. If the baseline is zero or a supported pair is incomplete, withhold a pass. This is a pilot target for one user.
+Target at least 30 percent lower median time across matched supported routes relative to A. If the baseline is zero or a supported pair is incomplete, withhold a pass. This is a pilot target per operator and route. Do not pool the two routes. See the [desktop and keyboard trials](verification.md#daily-use-trials).
 
 ## Harness interface
 

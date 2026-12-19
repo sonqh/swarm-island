@@ -1,6 +1,6 @@
 # Architecture
 
-SwarmIsland will run as one native macOS app with a small helper for command hooks. Swift 6 isolation keeps mutable session state in one actor. A hook may report a signal. Only a trusted destination binding and an explicit user action can move focus.
+SwarmIsland will run as one native macOS app with a small helper for command hooks. Use SwiftUI for the list and AppKit for the panel, menu bar and window activation. Swift 6 isolation keeps mutable session state in one actor. A hook may report a signal. Only a trusted destination binding and an explicit user action can move focus.
 
 ## Ownership
 
@@ -36,16 +36,36 @@ Keep provider details outside the reducer and views. Inject clocks, transports, 
 
 The ingress allowlist includes the version, provider, configured instance alias, stable workspace token, session token and kind. Permit only the optional correlation fields from the wire proposal. Never accept executable paths, shell input, arbitrary URLs or provider text as destinations. Keep prompt text, tool input, transcripts, raw paths, secrets and command output out of IPC, diagnostics and state.
 
+## One activity list
+
+Core derives a value for each session from execution, attention and confidence. Include the session key and lifetime, safe alias, source, count, uncertainty and eligible action. Keep at most one current projection per row. Retain only the current selection key and generation across updates. Drop the expanded view on dismissal. [ADR-004](../decisions/ADR-004-desktop-and-terminal.md) explains the tradeoff.
+
+System resolves one typed destination on demand. A conversation needs a verified local thread. An app needs a verified application identity and its own label.
+
+A terminal needs a unique window and tab. A tmux pane also needs the server generation, client, window and pane. Instructions cause no activation. A failed selection cannot silently switch to a weaker route.
+
+Bind each exact route to a trusted live session lifetime. Recheck the registration and current owner at dispatch. Refuse if ownership can change without detection during dispatch. An activation result alone cannot prove keyboard focus. See the [focus trial](feasibility.md#what-counts-as-a-successful-return).
+
 ## Trust and admission
 
 The receiver assigns the channel and its generation. Treat every hook socket connection as a source of hints, even when the peer UID matches. A hook cannot register a destination, close a confirmed request or establish a trusted baseline. Only a trusted adapter can supply authoritative evidence within its own scope.
 
-1. Claim one of 16 transport slots before creating a read task. Reject an excessive length before allocating the body.
-2. Decode the frame and reject malformed input within that slot. Keep partial reads out of the queue. Classify each event from the trusted channel and its evidence, independent of the claimed kind.
-3. Reserve a queue slot and transfer the frame in one operation. Allow at most 120 ordinary frames and 128 frames in total. Only trusted closures and recovery events may use the eight reserved slots.
-4. Return `busy` when no eligible slot remains. Never displace an accepted wait. Mark affected state uncertain if a trusted transition cannot enter the queue.
+The app creates a trusted adapter only for an enabled, approved source. Bind its private in-process handle to the verified endpoint, scope and current generation. Authenticate the peer independently of hook data or keep the source at hint level. Revoke the handle on disconnect, replacement or disable. No public socket accepts registration or control. Matching IDs cannot overwrite trusted state, advance its sequence or suppress its events through the duplicate cache.
 
-Each transport slot owns its descriptor, buffer, read task and deadline through the exchange. On expiry, cancellation or shutdown, interrupt pending I/O and cancel the deadline. Release the descriptor and slot exactly once when the operation ends. A late callback cannot affect a reused slot. Queue ownership ends separately on reduction or refusal.
+1. Claim one of 16 hook transport slots before creating a read task. Close an excess connection immediately without allocating a task or promising a receipt. Reject an excessive length before allocating the body.
+2. Decode the frame and reject malformed input within that slot. Keep partial reads out of the queue. Classify each event from the trusted channel and its evidence, independent of the claimed kind.
+3. Send trusted callbacks directly to the same admission rule. They never wait for a hook read slot. Reserve a queue slot and transfer the frame in one operation. Allow at most 120 ordinary frames and 128 frames in total. Only trusted closures and recovery events may use the eight reserved slots.
+4. Return `busy` when no eligible slot remains. Never displace an accepted wait. On a rejected trusted transition, invalidate that source generation in place before returning. Disable its actions even when no queue slot remains. Reject new traffic on that generation.
+
+Keep accepted waits visible as uncertain until reconciliation. Preserve admitted frames for reduction without restoring old grants.
+
+Only a trusted in-process adapter can present a closure or recovery event. Apply the same size bound to its normalized input. Inspect the grant, generation, ordinary count and total in one critical section. Use one drain task. Keep admission synchronous and bounded across all adapters. Never create a waiting task per producer.
+
+An admission receipt proves queue entry only. If the registry cannot retain a new request, report overload and require reconciliation. Never evict a live wait to make space.
+
+Each transport slot owns its descriptor, buffer, read task and deadline through the exchange. Use one absolute 250 ms deadline from acceptance through receipt write. On expiry, cancellation or shutdown, revoke the slot generation, interrupt pending I/O and cancel the deadline. Release the descriptor and slot exactly once when the operation ends. A late callback cannot affect a reused slot. Wait for I/O to end before reusing a slot.
+
+Queue ownership ends separately on reduction or refusal. Loss of a receipt cannot undo admission.
 
 ## Three independent state dimensions
 
@@ -79,11 +99,12 @@ These are design limits to test in M0 and M1. Each global limit applies across p
 | Owner | Limit | Release or refusal |
 | --- | --- | --- |
 | Hook reader | 1 MiB of raw stdin per invocation | Stop at overflow or the deadline. Emit no raw data. |
-| Transport | 16 simultaneous reads, 16 KiB per normalized frame | Close on completion, invalid length, partial timeout or teardown. Refuse excess before creating a task. |
+| Hook transport | 16 simultaneous reads, 16 KiB per normalized frame | Close on completion, invalid length, partial timeout or teardown. Refuse excess before creating a task. |
 | Ingress | 128 total pending frames, including 8 reserved for closures and recovery | Release on reduction or refusal. Return busy when the applicable slots fill. Do not retry in a loop. |
 | Registry | 64 session rows, one destination per row | Evict the oldest terminal row without outstanding work. Otherwise reject a new session. |
 | Registry | 128 live requests and 128 live branch records globally | Release only matching work, explicit clear or shutdown. On overflow signal overload and require reconciliation. |
 | Registry | 512 recent event IDs and 512 closed request markers separately | Rotate recent IDs. Expire closure markers only at a safe boundary or after invalidating the affected generation. |
+| Adapter | At most one subscription per enabled source, up to 64 sources and one outstanding snapshot per source | Cancel on replacement, disable or quit. Reject excess before connection. |
 | System | One observer per enabled event source and one visible panel | Cancel on disable or teardown. Drop expanded content on dismissal, lock or disconnect. |
 | Interaction | One deadline per pending interaction or in-flight operation | Cancel on exit or completion. A deadline cannot renew itself. |
 

@@ -20,7 +20,7 @@ While idle the app SHALL issue zero recurring polls, helper launches, system pro
 
 ### Requirement: REQ-RES-002 Resource bounds
 
-The app SHALL bound pending envelopes at 128, session rows at 64 and recent event IDs at 512. Each normalized frame body must fit in 16 KiB. Reject overflow explicitly. Keep every live request until its matching transition or a clear action.
+The app SHALL bound pending envelopes at 128, session rows at 64 and recent event IDs at 512. Each normalized frame body must fit in 16 KiB. Reject overflow explicitly. Keep every live request until its matching transition or a clear action. Limit subscriptions and snapshots to one each per enabled source across at most 64 sources.
 
 #### Scenario: SCN-RES-002-1 Full state
 
@@ -31,6 +31,11 @@ The app SHALL bound pending envelopes at 128, session rows at 64 and recent even
 
 - **WHEN** a peer announces a payload of 16385 bytes
 - **THEN** the transport refuses it before allocating the announced payload
+
+#### Scenario: SCN-RES-002-3 Subscription ownership
+
+- **WHEN** 64 enabled sources each have a pending snapshot and another source or duplicate request arrives
+- **THEN** the app refuses excess work before connection, holds one subscription and one snapshot per source at most and releases both on disable
 
 ### Requirement: REQ-RES-003 Device acceptance
 
@@ -45,6 +50,16 @@ The release build SHALL meet every threshold in the device protocol in `docs/per
 
 - **WHEN** a replay consumes less CPU because it lost an accepted request
 - **THEN** the report fails the run and identifies the missing request
+
+#### Scenario: SCN-RES-003-3 Daily footprint
+
+- **WHEN** the combined footprint peaks above 65 MiB during either five minute daily workload
+- **THEN** the report fails that run even if idle and ten session workloads pass
+
+#### Scenario: SCN-RES-003-4 Time to interact
+
+- **WHEN** 100 openings by click or shortcut yield a p95 above 100 ms to the first usable frame for either input
+- **THEN** the report fails that input separately from helper latency
 
 ### Requirement: REQ-RES-004 Bounded admission
 
@@ -79,6 +94,21 @@ The transport SHALL reserve a read slot before reading a body or creating a task
 
 - **WHEN** a stalled read expires, its owner cancels it or the transport stops
 - **THEN** the read ends, its descriptor closes once and no buffer, deadline or task survives to affect the next slot owner
+
+#### Scenario: SCN-RES-004-7 Simultaneous pressure
+
+- **WHEN** 16 partial hook reads and 120 ordinary frames remain while nine valid trusted closures race before reduction
+- **THEN** exactly eight enter through the private adapter path and one refusal invalidates affected actions without losing any accepted wait
+
+#### Scenario: SCN-RES-004-8 Receiver deadline
+
+- **WHEN** a peer stalls during header, body or receipt write and makes partial progress before expiry
+- **THEN** the receiver cancels at 250 ms from acceptance without renewal and withholds slot reuse until cleanup finishes
+
+#### Scenario: SCN-RES-004-9 Lost receipt
+
+- **WHEN** the receiver admits a frame and the helper exits before receiving the receipt
+- **THEN** the admission stands, the sender records uncertainty and no automatic retry occurs
 
 ### Requirement: REQ-RES-005 Provider overhead
 

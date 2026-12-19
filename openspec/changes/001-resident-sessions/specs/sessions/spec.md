@@ -71,6 +71,11 @@ The helper SHALL forward at most one filtered frame and exit within 250 ms of en
 - **WHEN** stdin stalls or the listener withholds a receipt under the smoke workload
 - **THEN** the helper exits within 250 ms of entry without retrying or returning model context or a permission decision
 
+#### Scenario: SCN-SES-003-5 Forged duplicate
+
+- **WHEN** a hook presents the ID and sequence of a later trusted closure
+- **THEN** the hint cannot suppress the trusted event, advance its counter or close the request
+
 ### Requirement: REQ-SES-004 Source ordering
 
 The reducer SHALL respect the documented ordering scope and treat absent correlation as uncertainty. Never infer causality from delivery time.
@@ -113,3 +118,13 @@ The registry SHALL distinguish a complete helper exchange from loss of a live st
 
 - **WHEN** the observer starts during a turn or wakes without a provider baseline
 - **THEN** the row stays unconfirmed until sufficient evidence arrives or a requested snapshot establishes state
+
+#### Scenario: SCN-SES-005-5 Revoked handle
+
+- **WHEN** a private adapter callback arrives after the app replaces its generation
+- **THEN** no request, binding, grant or reserved admission changes in the new generation
+
+#### Scenario: SCN-SES-005-6 Long silence
+
+- **WHEN** a running session produces no events for an hour
+- **THEN** no stall alert, periodic refresh, automatic restart or stop action occurs
