@@ -1,5 +1,7 @@
 # Contributing
 
+[Set up your Mac](docs/development.md) first.
+
 ## Work from a scenario
 
 Use a branch such as `feat/001-session-store` or `fix/001-duplicate-event`. Start with the smallest visible behavior and the failure that would change a user's decision. Link an issue when one exists.

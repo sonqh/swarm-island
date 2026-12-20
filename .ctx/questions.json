@@ -4,7 +4,10 @@
     "asked_at": "2026-12-17T15:42:47.919Z",
     "task": "001-resident-sessions",
     "text": "Review the resident session path and budgets before starting implementation.",
-    "status": "open",
-    "stage": "plan"
+    "status": "resolved",
+    "stage": "plan",
+    "verdict": "approved",
+    "answer": "Owner approved the resident session path and budgets on 2026-12-20. Provider versions, hook changes and usage budget for the M0 trial still need separate approval.",
+    "resolved_at": "2026-12-20T09:38:52.409Z"
   }
 ]

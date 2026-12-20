@@ -29,7 +29,7 @@ Replay a closure before its open across eviction of more than 512 unrelated even
 
 ## Implementation
 
-Start with a failing example and a fixed input. Check that the first failure reflects the intended rule. Implement one transition and rerun it. Use Swift Testing for parameterized pure tests. Check that the filtered command ran at least one test and that the expected case names appear. Treat a zero test run as missing evidence.
+Start with a failing example and a fixed input. Check that the first failure reflects the intended rule. Implement one transition and rerun it. Use Swift Testing for parameterized pure tests. Check that the filtered command ran at least one test and that the expected case names appear. Treat a zero test run as missing evidence. [`scripts/test.sh`](development.md#build-and-test) fails in that case.
 
 Keep an independent table of expected states. Replay permutations with a recorded seed and retain the shortest failure. Test the real socket with a temporary directory. Use XCTest and native accessibility queries for keyboard focus and the visible panel.
 
