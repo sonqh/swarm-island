@@ -2,7 +2,7 @@
 
 Determine which hosts can signal a wait and which can return the user to the right task. Test desktop apps and both CLIs separately on the same Mac. Keep the event format provisional. This plan contains no measurements.
 
-M0 awaits owner approval. Cloud checks can assess the plan and replay synthetic fixtures when available. Only live trials on the target Mac can establish provider support or prove focus.
+The owner approved the plan on 2026-12-20. The live trial still needs approval of the scope below. Cloud checks can assess the plan and replay synthetic fixtures when available. Only live trials on the target Mac can establish provider support or prove focus.
 
 ## Scope the run before making changes
 

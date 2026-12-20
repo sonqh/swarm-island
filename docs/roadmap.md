@@ -2,7 +2,7 @@
 
 Help people notice a wait and return to their work, whether they use a desktop app or a terminal. Expand permissions only after that workflow works on a MacBook.
 
-M0 awaits approval. [Change 001](../openspec/changes/001-resident-sessions/tasks.md) covers M0 through M3. Its plan question remains open. A design review grants no permission to start implementation.
+The owner approved the plan for [change 001](../openspec/changes/001-resident-sessions/tasks.md) on 2026-12-20. It covers M0 through M3. M0 comes first. Its live trial needs a [separate approval of the scope](feasibility.md#scope-the-run-before-making-changes).
 
 | Stage | User outcome | Evidence to proceed |
 | --- | --- | --- |
