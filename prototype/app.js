@@ -1,6 +1,6 @@
-/* SwarmIsland interactive prototype.
+/* SwarmIsland interactive prototype, V4.
    Disposable design work with synthetic data only. Not production code.
-   One deterministic reducer drives every direction, display and scenario. */
+   One reducer owns every state change. The notch and the menu bar show the same panel state. */
 {
 const {useReducer,useRef,useEffect,useLayoutEffect,useState,useCallback} = React;
 const html = htm.bind(React.createElement);
@@ -30,31 +30,45 @@ const LIB = [
 ];
 const CHILD_ALIASES = ['Check test results','Search the codebase','Draft a summary','Verify the build'];
 const PNAME = {claude:'Claude', codex:'Codex'};
-const T0 = 13*60;
 const fmt = m => Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
+const T0 = 13*60;
+const CAP = {log:40, sessions:40, inserted:8, captures:5, reminders:12, shelf:4};
 
 /* ---------- Initial state ---------- */
-const ENV0 = {dir:'D', appearance:'dark', display:'notch', locked:false, reduceMotion:false, reduceTransparency:false,
-  largerText:false, hideNames:false, hideWs:false, privateMode:false, controls:true, dock:true,
-  failFirst:false, concept:false, quiet:false, completion:'brief', fullscreen:'hide', shortcut:'⌥ Space',
-  launch:true, menuEntry:true, tmux:true, termInt:true, reqNotify:true, failNotify:true, outcome:'success', placement:'builtin'};
+const ENV0 = {appearance:'dark', display:'notch', locked:false, reduceMotion:false, reduceTransparency:false,
+  largerText:false, privateMode:false, controls:true, dock:true, quiet:false, shortcut:'⌥ Space',
+  launch:true, menuEntry:true, outcome:'success', slowPerm:false};
 function fresh(env){
-  return {seq:0, clock:T0, sessions:[], providers:{claude:{on:true,lost:null}, codex:{on:true,lost:null}},
-    ui:{surface:'collapsed', sel:null, frozen:null, details:null, notice:null, menu:false, filter:'all',
-        arrival:0, arrivalKind:null, completion:0, hud:null, hudKey:0, announce:'', view:'home', direct:false, ctx:null, capture:0, sheet:null},
-    focus:'Pages', prevFocus:null, windows:['Terminal','Pages'], target:null,
-    onboarding:null, settings:null, log:[], sample:false, scenario:'q2', count:null, env:env||ENV0, life:lifeDefault()};
+  return {ix:0, epoch:0, seq:0, clock:T0, sessions:[], providers:{claude:{on:true,lost:null}, codex:{on:true,lost:null}},
+    ui:{surface:'collapsed', view:'home', sheet:null, sel:null, frozen:null, details:null, notice:null, recent:false, say:null, go:null, meet:null},
+    focus:'Pages', windows:['Terminal','Pages'], target:null,
+    onboarding:null, settings:null, log:[], sample:false, scenario:'q2', env:env||ENV0, life:lifeDefault()};
 }
-const nid = st => 's'+(++st.seq);
 function mk(st,key,status,o){
-  const d = LIB.find(l=>l.key===key);
-  return Object.assign({id:nid(st), key, provider:d.provider, alias:d.alias, ws:d.ws, host:d.host, dest:d.dest,
+  const d = LIB.find(l=>l.key===key), n = ++st.seq;
+  return Object.assign({id:'s'+n, n, pane:'pane-'+n, key, provider:d.provider, alias:d.alias, ws:d.ws, host:d.host, dest:d.dest,
     status, requests:[], possible:null, startedAt:st.clock, endedAt:null, lastAt:st.clock, parent:null,
-    stale:false, ambiguous:false, destGone:false, sample:false}, o||{});
+    ambiguous:false, destGone:false, sample:false}, o||{});
 }
 function req(st,kind,at){ return {rid:'r'+(++st.seq), kind, at:at!=null?at:st.clock}; }
 function tick(st,n){ st.clock += (n||1); }
-function log(st,msg){ st.log = [fmt(st.clock)+'  '+msg].concat(st.log).slice(0,40); }
+function log(st,msg){ st.log = [fmt(st.clock)+'  '+msg].concat(st.log).slice(0,CAP.log); }
+
+/* ---------- Ownership of transient interactions ----------
+   Every exit runs through release(). It clears the resource and moves the interaction number on,
+   so a late callback that still carries an old number has nothing to act on. */
+function release(st){
+  const ui = st.ui, L = st.life;
+  st.ix++;
+  ui.sheet=null; ui.sel=null; ui.frozen=null; ui.details=null; ui.notice=null; ui.recent=false;
+  L.share=null; L.mirror=false; L.dialog=null; L.permWait=null; L.drag=null; L.sel=[];
+}
+function closePanel(st){ release(st); st.ui.surface='collapsed'; st.ui.view='home'; st.ui.meet=null; }
+const isOpen = st => st.ui.surface==='expanded';
+const modal = st => !!(st.life.dialog || st.onboarding || st.settings);
+function goTo(st, app){ // the app that should now hold keyboard focus
+  st.windows = st.windows.filter(w=>w!==app).concat(app); st.focus = app; st.ui.go = {app, n:++st.seq};
+}
 
 /* ---------- Scenarios ---------- */
 const SCENARIOS = [
@@ -70,18 +84,19 @@ const SCENARIOS = [
   ['q10','10. External monitor'],
   ['q11','11. Private presentation'],
   ['q12','12. Disconnected provider'],
+  ['q13','13. Long list with similar names'],
 ];
 function scenario(id, env){
   if(id && id[0]==='j') return journey(id, env);
-  const e = Object.assign({}, env, {display:'notch', privateMode:false, hideNames:false, hideWs:false, locked:false});
+  const e = Object.assign({}, env, {display:'notch', privateMode:false, locked:false});
   const st = fresh(e); st.scenario = id; st.clock = T0;
   const add = (key,status,o)=>{ const s = mk(st,key,status,o); st.sessions.push(s); tick(st,2); return s; };
   const ask = (s,kind)=>{ s.requests.push(req(st,kind)); tick(st,1); };
   switch(id){
-    case 'q1': st.providers.claude.on=false; st.providers.codex.on=false; st.onboarding={step:'welcome'}; st.life.modules=modsFrom([]); st.life.perms.calendar='notDetermined'; st.life.perms.reminders='notDetermined'; break;
+    case 'q1': st.providers.claude.on=false; st.providers.codex.on=false; st.onboarding={step:'welcome'}; st.life.modules=modsFrom([]); st.life.perms.calendar='notDetermined'; break;
     case 'q2': add('report','running'); break;
     case 'q3': add('report','running'); add('review','running'); break;
-    case 'q4': { const r=add('report','running'); add('travel','running'); tick(st,6); ask(r,'permission'); st.ui.arrival=1; st.ui.arrivalKind='c'; break; }
+    case 'q4': { const r=add('report','running'); add('travel','running'); tick(st,6); ask(r,'permission'); break; }
     case 'q5': {
       const keys=['auth','tests','arch','perf','docs','migr','flaky','setscr','deps','mem'];
       const ss = keys.map(k=>add(k,'running'));
@@ -89,64 +104,47 @@ function scenario(id, env){
       ss[3].possible={at:st.clock}; tick(st,1);
       ss[6].status='failed'; ss[6].endedAt=st.clock; tick(st,1);
       ss[8].status='completed'; ss[8].endedAt=st.clock; tick(st,1);
-      const c = mk(st,'arch','running',{parent:ss[2].id, alias:'Check test results'}); st.sessions.push(c); tick(st,1); ask(c,'permission');
-      st.ui.arrival=1; st.ui.arrivalKind='c'; break; }
+      const c = mk(st,'arch','running',{parent:ss[2].id, alias:'Check test results'}); st.sessions.push(c); tick(st,1); ask(c,'permission'); break; }
     case 'q6': {
       const a=add('auth','running'), b=add('review','running'), c=add('arch','running'), d=add('report','running');
       tick(st,3); ask(b,'input'); ask(a,'permission'); tick(st,2); ask(b,'permission');
       const ch = mk(st,'arch','running',{parent:c.id, alias:'Search the codebase'}); st.sessions.push(ch); tick(st,1); ask(ch,'input');
-      d.possible={at:st.clock}; tick(st,1);
-      st.ui.arrival=1; st.ui.arrivalKind='c'; break; }
+      d.possible={at:st.clock}; tick(st,1); break; }
     case 'q7': {
-      const a=add('auth','running'); add('tests','running'); add('report','running'); add('arch','running');
+      const a=add('auth','running'), t=add('tests','running'); add('report','running'); const r=add('arch','running');
       tick(st,5); a.status='failed'; a.endedAt=st.clock; tick(st,1);
-      const t=st.sessions[1]; t.status='interrupted'; t.endedAt=st.clock; tick(st,1);
-      const r=st.sessions[3]; r.status='unknown'; r.note='missing-start';
-      st.ui.arrival=1; st.ui.arrivalKind='f'; break; }
-    case 'q8': {
-      const t=add('tests','running'); add('auth','running'); tick(st,4);
-      t.status='ended'; t.stale=true; t.endedAt=st.clock;
-      const n = mk(st,'tests','running',{alias:'New session in the same pane'}); n.key='tests'; st.sessions.push(n); tick(st,2);
-      ask(n,'input'); st.ui.arrival=1; st.ui.arrivalKind='c'; break; }
-    case 'q9': {
-      const r=add('review','running',{ambiguous:true}); add('auth','running'); tick(st,3); ask(r,'permission');
-      st.ui.arrival=1; st.ui.arrivalKind='c'; break; }
-    case 'q10': {
-      st.env.display='external';
-      const a=add('report','running'), b=add('auth','running'); add('tests','running'); tick(st,3); ask(b,'permission'); a.possible={at:st.clock};
-      st.ui.arrival=1; st.ui.arrivalKind='c'; break; }
-    case 'q11': {
-      st.env.privateMode=true; st.env.hideWs=true;
-      const a=add('report','running'); add('notes','running'); tick(st,3); ask(a,'input'); st.ui.arrival=1; st.ui.arrivalKind='c'; break; }
-    case 'q12': {
-      const a=add('auth','running'), b=add('tests','running'); add('report','running'); tick(st,3); ask(b,'permission');
-      st.providers.codex.on=false; st.providers.codex.lost=st.clock; tick(st,1);
-      st.ui.arrival=1; st.ui.arrivalKind='x'; break; }
+      t.status='interrupted'; t.endedAt=st.clock; tick(st,1);
+      r.status='unknown'; r.note='missing-start'; break; }
+    case 'q8': { const t=add('tests','running'); add('auth','running'); tick(st,4); const n = replace(st,t); tick(st,2); ask(n,'input'); break; }
+    case 'q9': { const r=add('review','running',{ambiguous:true}); add('auth','running'); tick(st,3); ask(r,'permission'); break; }
+    case 'q10': { st.env.display='external';
+      const a=add('report','running'), b=add('auth','running'); add('tests','running'); tick(st,3); ask(b,'permission'); a.possible={at:st.clock}; break; }
+    case 'q11': { st.env.privateMode=true; const a=add('report','running'); add('notes','running'); tick(st,3); ask(a,'input'); break; }
+    case 'q12': { add('auth','running'); const b=add('tests','running'); add('report','running'); tick(st,3); ask(b,'permission');
+      st.providers.codex.on=false; st.providers.codex.lost=st.clock; tick(st,1); break; }
+    case 'q13': { const ws=['Q4 report','Q3 report','Finance','Board pack'];
+      for(let i=0;i<16;i++) add('report','running',{alias:'Prepare quarterly report'+(i%4?', part '+(i%4+1):''), ws:ws[Math.floor(i/4)]});
+      tick(st,3); ask(st.sessions[2],'input'); ask(st.sessions[6],'input'); break; }
   }
-  st.life.base = st.clock*60; st.life.realAt = Date.now();
+  st.life.base = st.life.shown = st.clock*60; st.life.realAt = Date.now();
   st.log=[]; log(st,'Scenario loaded: '+SCENARIOS.find(s=>s[0]===id)[1]);
-  return st;
-}
-function byCount(n, env){
-  const st = fresh(env); st.count=n; st.scenario=null; st.clock=T0;
-  for(let i=0;i<n;i++){ const s=mk(st,LIB[i].key,'running'); st.sessions.push(s); tick(st,2); }
-  tick(st,3);
-  st.sessions.forEach((s,i)=>{
-    if(n<3) return;
-    if(i%7===1){ s.requests.push(req(st, i%2?'permission':'input')); tick(st,1); }
-    else if(i%7===3){ s.possible={at:st.clock}; tick(st,1); }
-    else if(i%9===5){ s.status='failed'; s.endedAt=st.clock; tick(st,1); }
-    else if(i%6===4){ s.status='completed'; s.endedAt=st.clock; tick(st,1); }
-  });
-  if(n>=10){ const p=st.sessions[2]; const c=mk(st,p.key,'running',{parent:p.id, alias:'Verify the build'}); st.sessions.push(c); tick(st,1); }
-  st.life.base = st.clock*60; st.life.realAt = Date.now();
-  log(st, n+' active sessions loaded');
   return st;
 }
 
 /* ---------- Derived model ---------- */
+// The route is checked again at the moment of activation. Nothing here trusts an earlier frame.
+function route(st, s){
+  if(s.status==='removed') return {why:'ended'};
+  const other = st.sessions.find(x=>x.id!==s.id && x.pane===s.pane && x.status!=='removed' && x.n>s.n);
+  if(other) return {why:'replaced'};
+  if(s.status==='ended') return {why:'ended'};
+  if(!st.providers[s.provider].on && !s.sample) return {why:'lost'};
+  if(s.ambiguous) return {why:'ambiguous'};
+  if(s.destGone) return {why:'gone'};
+  if(s.dest==='manual') return {why:'manual'};
+  return {type:s.dest, exact:s.dest!=='app'};
+}
 function view(st){
-  const env = st.env;
   return st.sessions.filter(s=>s.status!=='removed').map(s=>{
     const lost = !st.providers[s.provider].on && !s.sample;
     let kind; // c confirmed, p possible, u unknown, r running, f failed, i interrupted, d done, e ended
@@ -156,98 +154,102 @@ function view(st){
     else if(lost && s.status==='running') kind='u';
     else kind={running:'r',failed:'f',interrupted:'i',completed:'d',unknown:'u'}[s.status]||'u';
     const waitAt = s.requests.length ? Math.min(...s.requests.map(r=>r.at)) : (s.possible? s.possible.at : null);
-    return Object.assign({}, s, {kind, lost, waitAt});
+    return Object.assign({}, s, {kind, lost, waitAt, route:route(st,s)});
   });
-}
-const RANK_REPO = {c:0,p:1,u:2,r:3,f:4,i:4,e:4,d:5};
-const RANK_FAIL = {c:0,p:1,f:2,i:2,e:2,u:3,r:4,d:5};
-function sortRows(rows, env){
-  const R = env.failFirst?RANK_FAIL:RANK_REPO;
-  const key = r => [R[r.kind], r.waitAt!=null?r.waitAt:(r.endedAt!=null?-r.endedAt:r.startedAt), r.id];
-  const cmp = (a,b)=>{ const x=key(a),y=key(b); for(let i=0;i<3;i++){ if(x[i]<y[i])return -1; if(x[i]>y[i])return 1;} return 0; };
-  const tops = rows.filter(r=>!r.parent || !rows.find(p=>p.id===r.parent));
-  const kids = id => rows.filter(r=>r.parent===id).sort(cmp);
-  const eff = t => [t].concat(kids(t.id)).sort(cmp)[0];
-  // workspace groups ordered by their first row
-  const groups = {};
-  tops.forEach(t=>{ (groups[t.ws]=groups[t.ws]||[]).push(t); });
-  const glist = Object.keys(groups).map(ws=>{
-    const ts = groups[ws].sort((a,b)=>cmp(eff(a),eff(b)));
-    const flat=[]; ts.forEach(t=>{ flat.push(t); kids(t.id).forEach(k=>flat.push(k)); });
-    return {ws, rows:flat, first:eff(ts[0])};
-  }).sort((a,b)=>cmp(a.first,b.first));
-  return glist;
 }
 function counts(rows){
-  const c = {sessC:0, reqC:0, sessP:0, run:0, fail:0, done:0, unk:0, lost:0};
-  rows.forEach(r=>{
-    if(r.kind==='c'){c.sessC++; c.reqC+=r.requests.length;}
-    else if(r.kind==='p') c.sessP++;
-    else if(r.kind==='r') c.run++;
-    else if(r.kind==='f'||r.kind==='i'||r.kind==='e') c.fail++;
-    else if(r.kind==='d') c.done++;
-    else if(r.kind==='u') c.unk++;
-    if(r.lost) c.lost++;
-  });
-  c.attn = c.sessC + c.sessP;
+  const c = {sessC:0, sessP:0, run:0, stop:0, done:0, seen:0, by:[]};
+  rows.forEach(r=>{ const k = {c:'sessC',p:'sessP',r:'run',f:'stop',i:'stop',e:'stop',d:'done',u:'seen'}[r.kind]; c[k]++; if(r.kind==='c' && !c.by.includes(r.provider)) c.by.push(r.provider); });
   return c;
 }
-function nextWait(rows){
-  const c = rows.filter(r=>r.kind==='c').sort((a,b)=>a.waitAt-b.waitAt||(a.id<b.id?-1:1));
-  if(c.length) return c[0];
-  const p = rows.filter(r=>r.kind==='p').sort((a,b)=>a.waitAt-b.waitAt||(a.id<b.id?-1:1));
-  return p[0]||null;
+const byWait = (a,b)=>a.waitAt-b.waitAt || a.n-b.n;
+function oldestWait(rows){ // confirmed requests only, verified route first
+  const c = rows.filter(r=>r.kind==='c').sort(byWait);
+  return c.find(r=>r.route.exact) || c[0] || null;
 }
-function orderedFresh(st, rows){
-  const live = rows.filter(r=>r.kind!=='d');
-  const rec = rows.filter(r=>r.kind==='d').sort((a,b)=>b.endedAt-a.endedAt).slice(0,8);
-  const groups = sortRows(live, st.env).map(g=>({ws:g.ws, rows:g.rows}));
-  if(rec.length && st.env.completion!=='off') groups.push({ws:'Recent', recent:true, rows:rec});
-  return groups;
+const SECTIONS = [['need','Needs you','Needs an answer in its own app'],['hint','May need you','Not confirmed by the app'],['run','In progress'],['stop','Stopped'],['seen','Last seen','No current report'],['recent','Recent']];
+const SECT_OF = {c:'need',p:'hint',r:'run',f:'stop',i:'stop',e:'stop',u:'seen',d:'recent'};
+function liveSections(rows){
+  const cmp = {need:byWait, hint:byWait, run:(a,b)=>a.startedAt-b.startedAt||a.n-b.n}, late=(a,b)=>(b.endedAt||b.lastAt)-(a.endedAt||a.lastAt)||a.n-b.n;
+  return SECTIONS.map(([k])=>({k, rows:rows.filter(r=>SECT_OF[r.kind]===k).sort(cmp[k]||late).slice(0, k==='recent'?8:undefined)})).filter(g=>g.rows.length);
 }
+// While a task is selected the list keeps its order. New rows go to the end and ended rows keep their place.
 function ordered(st){
-  const rows = view(st);
-  const fresh = orderedFresh(st, rows);
-  const fr = st.ui.frozen;
-  let groups = fresh, appended = [], drift = false;
+  const rows = view(st), live = liveSections(rows), fr = st.ui.frozen;
+  let groups = live, added = [], drift = false;
   if(fr){
-    const byId = id=>rows.find(r=>r.id===id);
-    groups = fr.groups.map(g=>({ws:g.ws, recent:g.recent, rows:g.ids.map(byId).filter(Boolean)})).filter(g=>g.rows.length);
-    const known = new Set([].concat(...fr.groups.map(g=>g.ids)));
-    appended = rows.filter(r=>!known.has(r.id));
-    if(appended.length) groups.push({ws:'New since you opened the list', isNew:true, rows:appended});
-    const a = [].concat(...groups.map(g=>g.rows.map(r=>r.id))).join(), b = [].concat(...fresh.map(g=>g.rows.map(r=>r.id))).join();
-    drift = a!==b;
+    const known = new Set([].concat(...fr.map(g=>g.ids)));
+    groups = fr.map(g=>({k:g.k, rows:g.ids.map(id=>rows.find(r=>r.id===id)||{id, gone:true})}));
+    added = rows.filter(r=>!known.has(r.id));
+    if(added.length) groups = groups.filter(g=>g.k!=='recent').concat({k:'new', rows:added}, groups.filter(g=>g.k==='recent'));
+    const ids = gs=>gs.map(g=>g.k+':'+g.rows.map(r=>r.id).join()).join('|');
+    drift = ids(groups)!==ids(live);
   }
-  const flat = [].concat(...groups.map(g=>g.rows));
-  return {rows, groups, flat, appended:appended.map(r=>r.id), drift};
+  const flat = [].concat(...groups.filter(g=>g.k!=='recent'||st.ui.recent).map(g=>g.rows)).filter(r=>!r.gone);
+  return {rows, groups, flat, drift};
 }
-function title(r, env){ return env.privateMode||env.hideNames ? (r.parent?'Subagent':PNAME[r.provider]+' task') : r.alias; }
-function wsLabel(r, env){ return env.privateMode||env.hideWs ? null : r.ws; }
+function freeze(st){ if(!st.ui.frozen) st.ui.frozen = liveSections(view(st)).map(g=>({k:g.k, ids:g.rows.map(r=>r.id)})); }
+function select(st, id){ freeze(st); st.ui.sel = id; }
+
+/* ---------- Text that depends on privacy. Always built while rendering, never stored. ---------- */
+const priv = st => st.env.privateMode;
+function title(st, r){
+  if(!priv(st)) return r.alias;
+  const same = st.sessions.filter(s=>s.provider===r.provider); // a stable number keeps rows apart without a name
+  return PNAME[r.provider]+(r.parent?' subtask ':' task ')+(same.findIndex(s=>s.id===r.id)+1);
+}
+const wsLabel = (st, r) => priv(st) ? null : r.ws;
 function statusText(r){
-  if(r.kind==='c'){ return r.requests.length>1 ? 'Needs an answer · '+r.requests.length+' requests' : 'Needs an answer'; }
-  if(r.kind==='p') return r.lost ? 'May need you · connection lost' : 'May need you';
+  const P = PNAME[r.provider];
+  if(r.kind==='c') return P+' needs your input'+(r.requests.length>1 ? ' · '+r.requests.length+' requests' : '');
+  if(r.kind==='p') return r.lost ? 'May need you · connection lost' : P+' may need you';
   if(r.kind==='u') return r.lost ? 'Last seen '+fmt(r.lastAt) : (r.note==='missing-start'?'Status unknown':'Waiting for an update');
-  if(r.kind==='r') return 'Working';
-  if(r.kind==='f') return 'Failed';
-  if(r.kind==='i') return 'Interrupted';
-  if(r.kind==='e') return 'Session ended';
-  if(r.kind==='d') return 'Done';
-  return '';
+  return {r:'Working', f:'Stopped with an error', i:'Interrupted', e:'Session ended', d:'Done'}[r.kind]||'';
 }
-function action(r){
-  if(r.lost || r.stale || r.dest==='manual' || r.destGone) return {label:'How to find it', type:'manual'};
-  if(r.ambiguous) return {label:'Open '+(r.host==='desktop'?PNAME[r.provider]:'terminal'), type:r.dest};
-  return {conversation:{label:'Open conversation',type:'conversation'}, app:{label:'Open '+PNAME[r.provider],type:'app'},
-    tab:{label:'Open terminal',type:'tab'}, pane:{label:'Open terminal',type:'pane'}}[r.dest];
+function actionLabel(r){
+  if(r.route.why) return 'How to find it';
+  return {conversation:'Open conversation', app:'Open '+PNAME[r.provider], tab:'Open terminal', pane:'Open terminal'}[r.route.type];
 }
-const DEST_TEXT = {conversation:'Exact conversation (verified link)', app:'App only, not the exact conversation', tab:'Exact terminal tab', pane:'Exact tmux pane', manual:'No verified destination'};
-function instructions(r, env){
-  const t = env.privateMode||env.hideNames ? 'the task' : '“'+r.alias+'”';
-  const w = env.privateMode||env.hideWs ? 'its project' : '“'+r.ws+'”';
-  if(r.host==='desktop') return ['Open '+PNAME[r.provider]+'.', 'In the sidebar, choose '+w+'.', 'Select '+t+'. Answer the request there.'];
-  if(r.host==='tmux') return ['Switch to your terminal app.', 'Find the window for '+w+'.', 'Attach to the tmux session and pick the pane running '+PNAME[r.provider]+'.'];
-  return ['Switch to your terminal app.', 'Find the tab for '+w+'.', 'Look for '+PNAME[r.provider]+' working on '+t+'.'];
+const DEST_TEXT = {conversation:'Exact conversation, verified link', app:'App only. The exact conversation is not known.', tab:'Exact terminal tab', pane:'Exact tmux pane'};
+const WHY_TEXT = {ended:'Session ended', replaced:'Pane now belongs to another session', lost:'Unavailable while disconnected', ambiguous:'Two windows match', gone:'Window closed', manual:'No verified destination'};
+function instructions(st, r){
+  const t = priv(st) ? 'the task' : '“'+r.alias+'”', w = priv(st) ? 'its project' : '“'+r.ws+'”', P = PNAME[r.provider];
+  if(r.host==='desktop') return ['Open '+P+'.', 'In the sidebar, choose '+w+'.', 'Select '+t+'. Answer the request there.'];
+  if(r.host==='tmux') return ['Switch to your terminal app.', 'Find the window for '+w+'.', 'Attach to the tmux session and pick the pane running '+P+'.'];
+  return ['Switch to your terminal app.', 'Find the tab for '+w+'.', 'Look for '+P+' working on '+t+'.'];
+}
+function noticeView(st, n){
+  const r = st.sessions.find(s=>s.id===n.id); if(!r) return null;
+  const P = PNAME[r.provider], steps = instructions(st, r), nm = title(st, r);
+  const again = 'Choose a task to continue.';
+  switch(n.code){
+    case 'ambiguous': return {warn:true, title:'Two '+(r.host==='desktop'?P+' windows':'terminal windows')+' match this task', body:'SwarmIsland cannot tell which one is right, so it opened nothing. '+again, steps};
+    case 'replaced': return {warn:true, title:'This terminal pane now runs a different session', body:'The task you chose has ended. SwarmIsland did not open the new session for you. '+again, steps};
+    case 'ended': return {warn:true, title:'The task you selected has ended', body:nm+' is no longer running. Nothing was opened. '+again};
+    case 'gone': return {title:'How to find it', body:'The window that ran this task has closed. Nothing was opened.', steps};
+    case 'lost': return {title:'How to find it', body:P+' is disconnected, so SwarmIsland cannot confirm where this task is now. Nothing was opened.', steps};
+    case 'app': return {title:P+' needs your input', body:'SwarmIsland can open '+P+', but it cannot verify the exact conversation.', steps};
+    default: return {title:'How to find it', body:'This task has no verified destination. Nothing was opened.', steps};
+  }
+}
+function sayText(st){
+  const s = st.ui.say; if(!s || st.env.locked) return '';
+  if(s.k==='timer') return s.kind+' timer finished';
+  if(s.k==='text') return s.text;
+  const r = view(st).find(x=>x.id===s.id); return r ? PNAME[r.provider]+': '+statusText(r) : '';
+}
+function hudView(st, h){
+  const files = n=>n===1?'1 file':n+' files', one = h.srcs && h.srcs.length===1 ? fileName(st, h.srcs[0]) : null;
+  switch(h.k){
+    case 'nav': { const r = st.sessions.find(s=>s.id===h.id); const P = PNAME[r.provider];
+      if(h.type==='app') return {icon:'open', title:'Opened '+P, sub:'Find '+(priv(st)?'the task':'“'+r.alias+'”')+' in its sidebar'};
+      return {icon:'check', title:h.type==='conversation'?'Opened conversation':h.type==='pane'?'Opened tmux pane':'Opened terminal tab', sub:title(st,r)}; }
+    case 'staged': return {icon:'tray', title:h.srcs.length?'Added to Shelf':'Already on Shelf', sub:h.srcs.length ? (one||files(h.srcs.length))+(h.dup?' · '+h.dup+' already there':'') : files(h.dup)+' already there'};
+    case 'full': return {icon:'warn', title:'Shelf is full', sub:'It holds '+CAP.shelf+' files. Nothing was added.'};
+    case 'inserted': return {icon:'doc', title:h.win==='Mail'?'Attached to Mail draft':'Added to document', sub:one||files(h.srcs.length)};
+    case 'blocked': return {icon:'warn', title:'File unavailable', sub:'Nothing was inserted'};
+  }
+  return h;
 }
 
 /* ---------- Everyday model (synthetic data only) ---------- */
@@ -255,20 +257,15 @@ const DAY_LABEL = 'Thu 17 Dec', DAY_LONG = 'Thursday 17 December';
 const MODULES = [
   ['media','Music and podcasts','music'],['shelf','File Shelf','tray'],['share','AirDrop and Share','share'],
   ['calendar','Meetings and calendar','cal'],['timer','Focus timer','timer'],['reminders','Notes and reminders','note'],
-  ['ai','AI assistants','swarm'],['system','Battery and accessories','bolt'],['actions','Quick Actions','grid'],
+  ['ai','AI assistants','swarm'],['system','Battery and accessories','bolt'],
   ['weather','Weather','sun'],['clock','World clock','globe'],['mirror','Camera mirror','cam']];
-const PRESETS = {
-  everyday:{label:'Everyday', on:['media','shelf','share','calendar','timer','system','actions','weather','clock','reminders','mirror'], quiet:false},
-  focus:{label:'Focus', on:['timer','calendar','reminders'], quiet:true},
-  developer:{label:'Developer', on:['ai','media','shelf','share','system','actions','calendar'], quiet:false},
-  minimal:{label:'Minimal', on:['media','shelf','calendar'], quiet:false},
-};
+
 const INTERESTS = [
   ['media','Music and podcasts','music',['media'],'Shows what is playing and lets you pause or skip.','Now-playing details that your music app shares.','Only while something plays.'],
   ['files','Files and sharing','tray',['shelf','share'],'A shelf by the notch for files you are moving, plus AirDrop.','A reference to each file you drop. Files are never copied or uploaded.','Only when you drop a file.'],
   ['calendar','Meetings and calendar','cal',['calendar','mirror'],'Your next meeting with a Join button.','Calendar access. macOS asks the first time you open Calendar here.','When you open the view, and at meeting start and end times.'],
   ['timer','Focus and timers','timer',['timer'],'Pomodoro and quick timers by the notch.','Nothing.','Only while a timer runs.'],
-  ['notes','Notes and reminders','note',['reminders','actions'],'Quick capture and today’s reminders.','Reminders access, asked when you first add one.','When you open the view.'],
+  ['notes','Notes and reminders','note',['reminders'],'Quick capture and today’s reminders.','Reminders access, asked when you first add one.','When you open the view.'],
   ['ai','AI assistants','swarm',['ai'],'Shows when Claude or Codex needs you, and opens the right place.','A connection you set up later, one app at a time.','Only when the assistant reports an event.'],
   ['system','System notifications','bolt',['system'],'Brief charging, battery and headphone updates.','Battery and Bluetooth status from macOS.','Only when the status changes.'],
 ];
@@ -287,15 +284,12 @@ const DESK_FILES = [
   {id:'f4', kind:'folder', ext:'', name:'Brand assets', size:'18 items'},
   {id:'f5', kind:'image', ext:'jpg', name:'Team offsite.jpg', size:'3.8 MB'},
 ];
-const CLIP0 = {id:'clip1', kind:'url', ext:'', name:'q4-dashboard.example.com', size:'Link'};
-const RECIPIENTS = [{id:'r1',n:'Linh’s iPhone'},{id:'r2',n:'Minh’s MacBook Air'},{id:'r3',n:'Studio iPad'}];
 const CITIES = {
   'Ho Chi Minh City':{off:7, now:[31,'Partly cloudy'], hl:[33,25], f:[['+1 h',32,'Sunny'],['+3 h',30,'Showers'],['+6 h',28,'Cloudy']]},
   'Amsterdam':{off:1, now:[7,'Light rain'], hl:[8,4], f:[['+1 h',7,'Rain'],['+3 h',6,'Cloudy'],['+6 h',5,'Clear']]},
   'London':{off:0, now:[9,'Overcast'], hl:[10,6], f:[['+1 h',9,'Cloudy'],['+3 h',8,'Drizzle'],['+6 h',7,'Cloudy']]},
   'New York':{off:-5, now:[2,'Clear'], hl:[4,-3], f:[['+1 h',1,'Clear'],['+3 h',0,'Clear'],['+6 h',-1,'Cloudy']]},
 };
-const FAVS = {finder:['Finder','folder'], notes:['Notes','note'], focus:['Focus 25 min','timer'], calendar:['Calendar','cal'], shortcut:['Shortcut: Start my day','bolt'], mail:['Mail','mail']};
 function dayEvents(){ return [
   {id:'e1', t:'Morning planning', s:9*60, d:30, loc:'Desk'},
   {id:'e2', t:'Team catch-up', s:10*60+30, d:30, app:'Teams'},
@@ -311,419 +305,320 @@ function reminders0(){ return [
   {id:'m3', t:'Review Q4 slides', due:'Today, 16:00', done:false},
   {id:'m4', t:'Renew passport', due:'Friday', done:false}]; }
 function modsFrom(list){ const m={}; MODULES.forEach(([k])=>m[k]=list.includes(k)); return m; }
-function lifeDefault(){ return {base:10*3600+25*60, realAt:Date.now(),
-  modules:modsFrom(MODULES.map(m=>m[0])), compact:{media:true,timer:true,calendar:true,ai:true,shelf:true,system:true},
-  preset:'custom', defaultView:'home', anim:'full', media:null, shelf:[], drag:null, share:null, events:dayEvents(),
-  perms:{calendar:'granted', camera:'notDetermined', reminders:'granted'}, timer:null, hud:null, hudSeq:0, pinned:null,
-  dismissed:[], captures:[], reminders:reminders0(), favorites:['finder','notes','focus','calendar','shortcut'],
-  city:'Ho Chi Minh City', clocks:['Amsterdam','London','New York'], mirror:false, power:{level:64,charging:false,lpm:false},
-  headphones:null, joined:null, removed:null, endedTimer:null, inserted:[], dialog:null, heroIdx:0, shelfSel:0, preview:null, clip:CLIP0, nextId:0, interests:[], filesPick:false}; }
-const nowS = (st, real) => st.life.base + Math.max(0, (real||Date.now()) - st.life.realAt)/1000;
+const SRC = {}; DESK_FILES.forEach(f=>{ SRC[f.id]=f; });
+const RECIPIENTS = [{id:'r1',n:'Linh’s iPhone',type:'iPhone'},{id:'r2',n:'Minh’s MacBook Air',type:'MacBook Air'},{id:'r3',n:'Studio iPad',type:'iPad'}];
+const ALL_MODS = MODULES.map(m=>m[0]);
+function lifeDefault(){ return {base:10*3600+25*60, realAt:Date.now(), shown:10*3600+25*60, tick:0,
+  modules:modsFrom(ALL_MODS), media:null, events:dayEvents(), joined:null,
+  shelf:[], sel:[], deskSel:[], avail:{}, removed:null, inserted:[], drag:null, share:null,
+  perms:{calendar:'granted', camera:'notDetermined'}, dialog:null, permWait:null, mirror:false,
+  timer:null, endedTimer:null, hud:null, chosen:null, captures:[], reminders:reminders0(),
+  city:'Ho Chi Minh City', clocks:['Amsterdam','London','New York'], power:{level:64,charging:false}, headphones:false, nextId:0}; }
+const nowS = (st, real) => st.life.base + Math.max(0, real - st.life.realAt)/1000;
 const hm = s => fmt(Math.floor(s/60)%1440);
 const mmss = s => { s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
-const relMin = dt => dt<=0 ? 'now' : 'in '+Math.ceil(dt/60)+' min';
-function mediaPos(M, real){ const tr=TRACKS[M.idx]; if(tr.live) return 0; return Math.min(tr.d, M.pos + (M.playing ? ((real||Date.now())-M.at)/1000 : 0)); }
-function nextMeetings(L, now){ return L.events.filter(e=>!e.dupOf && (e.s+e.d)*60 > now).sort((a,b)=>a.s-b.s||(a.id<b.id?-1:1)); }
-function overlaps(L, e){ return L.events.filter(x=>x.id!==e.id && !x.dupOf && x.dupOf!==e.id && x.s < e.s+e.d && e.s < x.s+x.d); }
-function dupCount(L, e){ return L.events.filter(x=>x.dupOf===e.id).length; }
-const priv = st => st.env.privateMode;
-function evTitle(st,e){ return priv(st) ? 'Meeting' : e.t; }
-function fileName(st,it){ return priv(st) ? (it.kind==='folder'?'Folder':it.kind==='url'?'Link':it.kind==='text'?'Text snippet':(it.ext||'file').toUpperCase()+' file') : it.name; }
+function mediaPos(M, real){ const tr=TRACKS[M.idx]; if(tr.live) return 0; return Math.min(tr.d, M.pos + (M.playing ? (real-M.at)/1000 : 0)); }
+const evTitle = (st,e) => priv(st) ? 'Meeting' : e.t;
+function overlaps(L, e){ return L.events.filter(x=>x.id!==e.id && !x.dupOf && x.s < e.s+e.d && e.s < x.s+x.d); }
+function fileName(st, src){ const f = SRC[src]; return priv(st) ? (f.kind==='folder'?'Folder':f.ext.toUpperCase()+' file') : f.name; }
+const recipient = (st, r) => priv(st) ? r.type : r.n;
+const availOf = (L, src) => L.avail[src]||'ok';
+const badOf = (L, ids) => L.shelf.filter(x=>ids.includes(x.id) && availOf(L,x.src)!=='ok');
 
-/* Deterministic priority. Lower rank wins. No inference. */
-const COMPACT_GROUP = {media:'media', timer:'timer', timerdone:'timer', meeting:'calendar', inmeeting:'calendar', inprogress:'calendar', later:'calendar', ai:'ai', aifail:'ai', shelf:'shelf', hud:'system', drag:'drag'};
-function activities(st, real){
-  const L = st.life, M = L.modules, env = st.env, now = nowS(st, real), out = [];
-  const add = (key, rank, kind, x)=>{ if(L.dismissed.includes(key)) return; out.push(Object.assign({key, rank, kind}, x||{})); };
-  if(L.drag) add('drag', 2, 'drag');
-  if(L.hud && L.hud.until > (real||Date.now()) && (M.system || L.hud.user)) add('hud:'+L.hud.id, L.hud.user?1.5:6, 'hud', {hud:L.hud});
-  if(M.calendar && L.perms.calendar==='granted'){
-    const nx = nextMeetings(L, now)[0];
-    if(nx){ const dt = nx.s*60-now;
-      if(L.joined===nx.id) add('meet:'+nx.id, 9.5, 'inmeeting', {ev:nx, dt});
-      else if(dt<=300 && dt>-300) add('meet:'+nx.id, 3, 'meeting', {ev:nx, dt});
-      else if(dt>300 && dt<=900) add('meet:'+nx.id, 8.5, 'meeting', {ev:nx, dt});
-      else if(dt<=-300) add('meetp:'+nx.id, 10, 'inprogress', {ev:nx, dt});
-      else add('later:'+nx.id, 11, 'later', {ev:nx, dt}); }
-  }
-  if(M.timer && L.timer){ const T=L.timer; const rem = T.paused!=null ? T.paused : T.deadline-now;
-    if(T.paused==null && rem<=0) add('timerdone:'+T.id, 3, 'timerdone', {T});
-    else add('timer', 8, 'timer', {T, rem}); }
-  if(M.ai){ const rows = view(st), c = counts(rows);
-    if(c.sessC) add('ai', 4, 'ai', {c});
-    else if(c.sessP) add('ai', 7, 'ai', {c});
-    else if(c.run+c.unk) add('ai', 10, 'ai', {c});
-    const fails = rows.filter(r=>'fi'.includes(r.kind)).map(r=>r.id).sort().join(',');
-    if(fails && env.failNotify) add('aifail:'+fails, 5, 'aifail', {c, rows:rows.filter(r=>'fi'.includes(r.kind))}); }
-  if(M.media && L.media) add('media', L.media.playing ? 9 : 10.5, 'media');
-  if(M.shelf && L.shelf.length) add('shelf', 10.2, 'shelf');
-  if(L.pinned){ const p = out.find(o=>o.kind===L.pinned || (L.pinned==='calendar'&&COMPACT_GROUP[o.kind]==='calendar')); if(p && p.rank>3){ p.rank=3.5; p.pinned=true; } }
-  return out.sort((a,b)=>a.rank-b.rank || (a.key<b.key?-1:1));
+const calOn = L => L.modules.calendar && L.perms.calendar==='granted';
+const ahead = (L, now) => L.events.filter(e=>!e.dupOf && (e.s+e.d)*60>now).sort((a,b)=>a.s-b.s||(a.id<b.id?-1:1));
+const urgentMeeting = (L, now) => !calOn(L) ? null : ahead(L, now).find(e=>{ const dt=e.s*60-now; return dt<=120 && dt>-300 && L.joined!==e.id; })||null;
+function homeMeeting(st, now){ // the event shown when the panel opened stays until it ends
+  const L = st.life, up = ahead(L, now);
+  return up.find(e=>e.id===st.ui.meet) || urgentMeeting(L, now) || up.find(e=>e.id===L.joined) || up.find(e=>e.s*60-now>-300) || up[0] || null;
 }
-// Which activity the closed island shows, per direction. HUDs never cover an open interaction.
-function compactPick(st, acts){
-  const L = st.life, dir = st.env.dir, busy = st.ui.surface!=='collapsed';
-  const ok = a => (a.kind==='drag' || L.compact[COMPACT_GROUP[a.kind]]!==false) && !(a.kind==='hud' && (busy || L.drag));
-  const limit = dir==='A' ? 5 : dir==='D' ? 9.5 : 10.5;
-  const list = acts.filter(a=>ok(a) && a.rank<=limit && a.kind!=='later');
-  // A system HUD (rank 6) never hides a time-sensitive item or a confirmed request: it is dropped while one exists.
-  return dir==='C' ? list.slice(0,3) : list.slice(0,1);
+
+/* One documented priority. A valid explicit choice wins. Nothing rotates. */
+function compactPick(st, now){
+  const L = st.life, M = L.modules, c = M.ai ? counts(view(st)) : null, T = M.timer ? L.timer : null, um = urgentMeeting(L, now);
+  const timer = T && {kind:T.done?'timerdone':'timer', T};
+  const ai = c && c.sessC ? {kind:'ai', c} : null;
+  const media = M.media && L.media ? {kind:'media'} : null;
+  const next = calOn(L) ? homeMeeting(st, now) : null;
+  const chosen = {timer, music:media, meeting:next && {kind:'meeting', ev:next}, assistants:ai || (c && c.run+c.sessP ? {kind:'aiwork', c} : null)}[L.chosen];
+  const auto = (T && T.done && timer) || (um && {kind:'meeting', ev:um}) || ai || timer || media || null;
+  if(!chosen) return auto;
+  return Object.assign({}, chosen, {also:auto && auto.kind!==chosen.kind && auto.kind!=='media' && auto.kind!=='timer' ? auto : null});
 }
-function heroList(acts){ return acts.filter(a=>a.kind!=='drag' && a.kind!=='hud' && a.rank<=11); }
+
+/* Work that is due. A finished timer fires once because the done flag is stored. */
+function settle(st, real){
+  const L = st.life, T = L.timer, now = nowS(st, real);
+  if(T && !T.done && T.paused==null && T.deadline<=now){ T.done=true; L.shown=now; st.ui.say={k:'timer', kind:T.kind}; log(st, T.kind+' timer reached its deadline'); }
+  if(L.hud && L.hud.until<=real) L.hud=null;
+}
+// The earliest real event ahead, or null. A passing minute is not an event.
+function nextDue(st, real){
+  const L = st.life, now = nowS(st, real), at = s=>L.realAt+(s-L.base)*1000, due = [];
+  if(L.timer && !L.timer.done && L.timer.paused==null) due.push(at(L.timer.deadline));
+  if(L.hud) due.push(L.hud.until);
+  if(calOn(L)) L.events.forEach(e=>{ if(!e.dupOf) [e.s*60-120, e.s*60, e.s*60+300, (e.s+e.d)*60].forEach(s=>{ if(s>now) due.push(at(s)); }); });
+  return due.length ? Math.max(real, Math.min(...due)) : null;
+}
 
 function lifeReduce(st, a){
-  const L = st.life, ui = st.ui, env = st.env, real = a.real||Date.now(), now = nowS(st, real);
+  const L = st.life, ui = st.ui, real = a.real, now = nowS(st, real);
   const id = p => p+(++L.nextId);
-  const hud = (o)=>{ if(env.quiet || (env.privateMode && !o.user)){ log(st,'HUD suppressed ('+(env.quiet?'quiet mode':'private mode')+'): '+o.title); return; }
-    L.hudSeq++; L.hud = Object.assign({id:L.hudSeq, until: real + (o.user?2400:3400)}, o); };
-  const tr = () => TRACKS[L.media.idx];
-  const startTimer = (dur, kind)=>{ L.timer = {id:id('t'), kind, dur, deadline:now+dur, paused:null}; log(st, kind+' started: '+Math.round(dur/60)+' min, ends '+hm(now+dur)); };
+  const hud = o => { if(o.system && (st.env.quiet || !L.modules.system)){ log(st,'Update kept quiet: '+o.title); return; } L.hud = Object.assign({n:++st.seq, until:real+(o.system?3400:2400)}, o); };
+  const startTimer = (dur, kind)=>{ L.endedTimer=null; L.modules.timer=true; L.timer={id:id('t'), kind, dur, deadline:now+dur, paused:null, done:false}; L.shown=now; log(st, kind+' started: '+Math.round(dur/60)+' min, ends '+hm(now+dur)); };
+  const stage = srcs => {
+    const add = srcs.filter((s,i)=>SRC[s] && srcs.indexOf(s)===i && !L.shelf.find(x=>x.src===s)), dup = srcs.length-add.length;
+    if(L.shelf.length+add.length>CAP.shelf){ hud({k:'full'}); log(st,'Shelf is full. Nothing was added.'); return; }
+    const items = add.map(src=>({id:id('f'), src})); L.shelf.push(...items);
+    if(isOpen(st)) L.sel = items.map(x=>x.id);
+    if(add.length) log(st,'Added '+add.length+' to Shelf (reference only, nothing copied)'); if(dup) log(st,dup+' already on Shelf, nothing added twice');
+    hud({k:'staged', srcs:add, dup});
+  };
+  const insert = (items, win) => {
+    if(!items.length || items.some(x=>availOf(L,x.src)!=='ok')){ hud({k:'blocked'}); log(st,'Insert refused: a file is unavailable'); return; }
+    items.forEach(x=>L.inserted.push({n:++st.seq, win, src:x.src})); L.inserted = L.inserted.slice(-CAP.inserted);
+    goTo(st, win); closePanel(st); hud({k:'inserted', srcs:items.map(x=>x.src), win}); log(st,'Inserted '+items.length+' into '+win+'. Shelf keeps its reference.');
+  };
+  const pickShelf = ids => L.shelf.filter(x=>ids.includes(x.id));
   switch(a.op){
-    case 'jump': L.base += a.s; st.clock += Math.round(a.s/60); log(st,'Time moved forward '+Math.round(a.s/60)+' min'); return st;
-    case 'wake': return st;
-    case 'hudset': L.hudSeq++; L.hud=Object.assign({id:L.hudSeq, until:real+2400, user:true}, a.h); ui.hud=null; return st;
-    case 'module': L.modules[a.k]=a.v; L.preset='custom'; if(!a.v){ if(a.k==='timer') L.timer=null; if(a.k==='mirror') L.mirror=false; if(L.pinned===a.k) L.pinned=null; } log(st,(a.v?'Enabled ':'Disabled ')+a.k+(a.v?'':' · its subscriptions and timers released')); return st;
-    case 'preset': { const P=PRESETS[a.p]; L.modules=modsFrom(P.on); L.preset=a.p; env.quiet=!!P.quiet; if(!L.modules.timer) L.timer=null; log(st,'Preset: '+P.label); return st; }
-    case 'compact': L.compact[a.k]=a.v; return st;
-    case 'set': L[a.k]=a.v; return st;
-    case 'pin': L.pinned = L.pinned===a.kind ? null : a.kind; log(st, L.pinned?'Pinned '+a.kind:'Unpinned'); return st;
-    case 'dismiss': if(!L.dismissed.includes(a.key)) L.dismissed.push(a.key); log(st,'Dismissed until something new happens'); return st;
-    case 'hero': L.heroIdx = a.i; return st;
-    case 'view': ui.view = a.v; ui.direct=false; ui.sheet=null; L.preview=null; if(a.v==='shelf') L.shelfSel=0; return st;
+    case 'jump': L.base += a.s; L.shown = now+a.s; st.clock += Math.round(a.s/60); log(st,'Time moved forward '+Math.round(a.s/60)+' min'); settle(st, real); return st;
+    case 'settle': L.tick = real; L.shown = now; return st;
+    case 'module': L.modules[a.k]=a.v; if(!a.v){ if(a.k==='timer') L.timer=null; if(a.k==='mirror') L.mirror=false; } log(st,(a.v?'Enabled ':'Disabled ')+a.k); return st;
+    case 'choose': L.chosen = a.v||null; log(st, L.chosen?'Island shows '+L.chosen+' while it is active':'Island chooses automatically'); return st;
     // media
-    case 'mstart': L.media = {idx:a.idx||0, playing:true, pos:0, at:real, vol:60}; log(st,'Playing '+TRACKS[L.media.idx].t); return st;
-    case 'mtoggle': if(!L.media) return st; L.media.pos = mediaPos(L.media, real); L.media.at=real; L.media.playing=!L.media.playing; log(st,(L.media.playing?'Resumed ':'Paused ')+tr().t); return st;
-    case 'mnext': case 'mprev': { if(!L.media) return st; const pos = mediaPos(L.media, real);
-      if(a.op==='mprev' && pos>3){ L.media.pos=0; L.media.at=real; return st; }
-      const same = TRACKS.map((t,i)=>i).filter(i=>TRACKS[i].p===tr().p); const k = same.indexOf(L.media.idx);
-      L.media.idx = same[(k + (a.op==='mnext'?1:same.length-1)) % same.length]; L.media.pos=0; L.media.at=real; log(st,'Track: '+tr().t); return st; }
-    case 'msong': { if(!L.media) { L.media={idx:0,playing:true,pos:0,at:real,vol:60}; } else { L.media.idx=(L.media.idx+1)%TRACKS.length; L.media.pos=0; L.media.at=real; } log(st,'Now playing '+tr().t+' · '+tr().p); return st; }
-    case 'mprovider': { if(!L.media) L.media={idx:0,playing:true,pos:0,at:real,vol:60}; const cur=tr().p; let i=L.media.idx; do{ i=(i+1)%TRACKS.length; }while(TRACKS[i].p===cur); L.media.idx=i; L.media.pos=0; L.media.at=real; log(st,'Media source: '+tr().p); return st; }
-    case 'mseek': if(!L.media||!tr().seek) return st; L.media.pos=a.v; L.media.at=real; return st;
-    case 'mvol': if(!L.media) return st; L.media.vol=a.v; return st;
+    case 'mstart': L.media = {idx:a.idx||0, playing:true, pos:a.pos||0, at:real}; log(st,'Playing '+TRACKS[L.media.idx].t); return st;
+    case 'mtoggle': if(!L.media) return st; L.media.pos = mediaPos(L.media, real); L.media.at=real; L.media.playing=!L.media.playing; log(st,(L.media.playing?'Resumed ':'Paused ')+TRACKS[L.media.idx].t+' at '+mmss(Math.floor(L.media.pos))); return st;
+    case 'mnext': case 'mprev': { const M = L.media; if(!M) return st;
+      if(a.op==='mprev' && mediaPos(M, real)>3){ M.pos=0; M.at=real; return st; }
+      const same = TRACKS.map((t,i)=>i).filter(i=>TRACKS[i].p===TRACKS[M.idx].p), k = same.indexOf(M.idx);
+      M.idx = same[(k+(a.op==='mnext'?1:same.length-1))%same.length]; M.pos=0; M.at=real; log(st,'Track: '+TRACKS[M.idx].t); return st; }
     case 'mstop': L.media=null; log(st,'Media session ended'); return st;
-    case 'mopen': if(L.media) hud({user:true, icon:'music', title:'Opened '+tr().p, sub:'Simulated'}); return st;
     // timer
-    case 'tstart': L.endedTimer=null; if(!L.modules.timer){ L.modules.timer=true; L.preset='custom'; log(st,'Focus timer turned on because you started a timer'); } startTimer(a.dur, a.kind||'Focus'); return st;
-    case 'tpause': if(L.timer && L.timer.paused==null){ L.timer.paused=Math.max(0,L.timer.deadline-now); log(st,'Timer paused at '+mmss(L.timer.paused)); } return st;
-    case 'tresume': if(L.timer && L.timer.paused!=null){ L.timer.deadline=now+L.timer.paused; L.timer.paused=null; log(st,'Timer resumed, ends '+hm(L.timer.deadline)); } return st;
-    case 'tcancel': L.timer=null; log(st,'Timer cancelled'); return st;
-    case 'treset': if(L.timer){ L.timer.paused=L.timer.dur; L.timer.deadline=now+L.timer.dur; log(st,'Timer reset'); } return st;
-    case 'tfinish': if(L.timer){ L.timer.paused=null; L.timer.deadline=now-1; log(st,'Timer reached its deadline'); } return st;
+    case 'tstart': startTimer(a.dur, a.kind||'Focus'); if(ui.sheet==='custom') ui.sheet=null; return st;
+    case 'tpause': { const T=L.timer; if(T && !T.done && T.paused==null){ T.paused=T.deadline-now; log(st,'Timer paused at '+mmss(T.paused)); } return st; }
+    case 'tresume': { const T=L.timer; if(T && T.paused!=null){ T.deadline=now+T.paused; T.paused=null; L.shown=now; log(st,'Timer resumed, ends '+hm(T.deadline)); } return st; }
+    case 'tend': if(L.timer && !L.timer.done){ L.endedTimer=L.timer; L.timer=null; log(st,'Timer ended. Undo is available.'); } return st;
+    case 'tundo': { const T=L.endedTimer; L.endedTimer=null; if(!T) return st;
+      if(T.paused==null && T.deadline<=now){ ui.say={k:'text', text:'The timer’s end time has passed'}; log(st,'Undo refused: the end time has passed'); return st; }
+      L.timer=T; log(st,'Timer restored'); return st; }
+    case 'tfinish': if(L.timer && !L.timer.done){ L.timer.paused=null; L.timer.deadline=now; settle(st, real); } return st;
     case 'tack': L.timer=null; return st;
     // calendar
-    case 'join': { const e=L.events.find(x=>x.id===a.id); if(!e||!e.app) return st; L.joined=e.id; L.mirror=false;
-      if(!st.windows.includes('Meeting')) st.windows.push('Meeting'); st.windows=st.windows.filter(w=>w!=='Meeting').concat('Meeting'); st.focus='Meeting';
-      ui.surface='collapsed'; ui.view='home'; log(st,'Joined '+e.t+' in '+e.app+' (simulated, one explicit click)'); return st; }
-    case 'leave': L.joined=null; st.windows=st.windows.filter(w=>w!=='Meeting'); st.focus='Pages'; log(st,'Left meeting'); return st;
-    case 'soon': { const s = Math.ceil(now/60)+5; L.events.push({id:id('e'), t:'Vendor sync', s, d:30, app:'Zoom'}); log(st,'New meeting at '+fmt(s)+' (in 5 min)'); return st; }
-    case 'conflict': { const nx = nextMeetings(L, now)[0]; const s = nx ? nx.s : Math.ceil(now/60)+20;
-      L.events.push({id:id('e'), t:'Hiring panel', s, d:30, app:'Google Meet'}); if(nx) L.events.push(Object.assign({}, nx, {id:id('e'), dupOf:nx.id}));
-      log(st,'Calendar conflict at '+fmt(s)+' and a duplicate invitation'); return st; }
-    case 'askperm': L.dialog = {perm:a.perm}; return st;
-    case 'perm': L.perms[a.perm]=a.v; L.dialog=null; log(st,(a.perm==='calendar'?'Calendar':'Camera')+' access '+(a.v==='granted'?'allowed':'not allowed')); if(a.perm==='camera'&&a.v==='granted') L.mirror=true; return st;
-    case 'mirror': L.mirror=!!a.v; if(!a.v) log(st,'Camera released'); else log(st,'Camera mirror on (synthetic image)'); return st;
+    case 'join': { const e=L.events.find(x=>x.id===a.id); if(!e||!e.app||(e.s+e.d)*60<=now) return st;
+      L.joined=e.id; goTo(st,'Meeting'); closePanel(st); log(st,'Joined a meeting in '+e.app+' (simulated, one explicit click)'); return st; }
+    case 'leave': L.joined=null; st.windows=st.windows.filter(w=>w!=='Meeting'); st.focus=st.windows[st.windows.length-1]||'Finder'; log(st,'Left meeting'); return st;
+    case 'soon': { const s = Math.ceil(now/60)+5; L.events.push({id:id('e'), t:'Vendor sync', s, d:30, app:'Zoom'}); L.events=L.events.slice(-12); log(st,'New meeting at '+fmt(s)); return st; }
+    // permissions: the reply must match the prompt that asked
+    case 'askperm': L.dialog = {perm:a.perm, ix:++st.ix}; return st;
+    case 'askcancel': L.dialog=null; log(st,'Prompt closed. Access unchanged.'); return st;
+    case 'answer': { const d=L.dialog; if(!d || d.ix!==a.ix) return st; L.dialog=null; L.permWait={perm:d.perm, ix:d.ix, v:a.v};
+      return st.env.slowPerm ? st : lifeReduce(st,{op:'permreply', ix:d.ix, real}); }
+    case 'permreply': { const w=L.permWait; if(!w || w.ix!==a.ix)return st; // the prompt that asked is gone
+      L.permWait=null; L.perms[w.perm]=w.v; log(st,(w.perm==='calendar'?'Calendar':'Camera')+' access '+(w.v==='granted'?'allowed':'not allowed'));
+      if(w.perm==='camera' && w.v==='granted' && isOpen(st) && ui.view==='mirror') L.mirror=true; return st; }
+    case 'askagain': L.perms={calendar:'notDetermined', camera:'notDetermined'}; L.mirror=false; log(st,'Permissions reset to not asked'); return st;
+    case 'mirror': L.mirror = !!a.v && L.perms.camera==='granted' && isOpen(st) && ui.view==='mirror'; log(st, L.mirror?'Camera on (synthetic image)':'Camera released'); return st;
     case 'remdone': { const r=L.reminders.find(x=>x.id===a.id); if(r) r.done=!r.done; return st; }
-    // shelf and sharing
-    case 'stage': { const it = a.item; if(L.shelf.find(s=>s.src===it.id)){ hud({user:true, icon:'tray', title:'Already on Shelf', sub:fileName(st,it)}); return st; }
-      L.shelf.push({id:id('s'), src:it.id, kind:it.kind, ext:it.ext, name:it.name, size:it.size, state:'ok'}); if(!a.quiet) hud({user:true, icon:'tray', title:'Added to Shelf', sub:fileName(st,it)});
-      log(st,'Staged '+it.name+' (reference only, nothing copied)'); return st; }
-    case 'unstage': { const i=L.shelf.findIndex(s=>s.id===a.id); if(i>=0) L.removed={item:L.shelf[i], i}; } L.shelf=L.shelf.filter(s=>s.id!==a.id); L.preview=null; L.shelfSel=Math.max(0,Math.min(L.shelfSel,L.shelf.length-1)); log(st,'Removed from Shelf. The original file is unchanged.'); return st;
-    case 'undoremove': if(L.removed){ L.shelf.splice(Math.min(L.removed.i,L.shelf.length),0,L.removed.item); log(st,'Restored to Shelf'); L.removed=null; } return st;
-    case 'addsample': return lifeReduce(st,{op:'stage', item:DESK_FILES[0], real});
-    case 'tend': if(L.timer){ L.endedTimer=L.timer; L.timer=null; log(st,'Timer ended (Undo available)'); } return st;
-    case 'tundo': if(L.endedTimer){ L.timer=L.endedTimer; L.endedTimer=null; log(st,'Timer restored'); } return st;
-    case 'clear': L.removed=null; L.shelf=[]; L.preview=null; log(st,'Shelf cleared. Original files are unchanged.'); return st;
-    case 'clip': { const it = Object.assign({}, L.clip, {id:'clip'+(++L.nextId)}); L.shelf.push({id:id('s'), src:it.id, kind:it.kind, ext:'', name:it.name, size:it.size, state:'ok'}); log(st,'Saved the clipboard link to Shelf (one explicit read)'); return st; }
-    case 'sstate': { const s = L.shelf.find(x=>x.state==='ok' && x.kind!=='url' && x.kind!=='text'); if(s){ s.state=a.v; log(st, s.name+': '+(a.v==='missing'?'original file moved or deleted':'folder access not granted')); } return st; }
-    case 'restore': { const s=L.shelf.find(x=>x.id===a.id); if(s) s.state='ok'; return st; }
-    case 'shelfsel': L.shelfSel=a.i; return st;
-    case 'preview': L.preview = L.preview===a.id?null:a.id; return st;
-    case 'filespick': L.filesPick=!L.filesPick; return st;
-    case 'insert': { const s = L.shelf.find(x=>x.id===a.id) || DESK_FILES.find(x=>x.id===a.id); if(!s) return st;
-      if(s.state && s.state!=='ok'){ hud({user:true, icon:'warn', title:'Can’t use this item', sub:s.state==='missing'?'The original file is missing':'Allow access first'}); return st; }
-      L.inserted.push({win:a.win, name:s.name, kind:s.kind, ext:s.ext}); if(!st.windows.includes(a.win)) st.windows.push(a.win);
-      st.windows=st.windows.filter(w=>w!==a.win).concat(a.win); st.focus=a.win; ui.surface='collapsed';
-      hud({user:true, icon:'doc', title:a.win==='Mail'?'Attached to Mail draft':'Added to document', sub:fileName(st,s)}); log(st,'Dragged '+s.name+' into '+a.win+'. Shelf keeps its reference.'); return st; }
-    case 'drag': L.drag = a.d; return st;
-    case 'drop': { const d=L.drag; L.drag=null; if(!d) return st; const it=d.item;
-      if(a.zone==='shelf') return lifeReduce(st, {op:'stage', item:it, real});
-      if(a.zone==='copy'){ hud({user:true, icon:'copy', title:'Copied', sub:fileName(st,it)}); log(st,'Copied '+it.name); return st; }
-      if(a.zone==='airdrop' || a.zone==='share'){ L.share={item:it, step:a.zone, to:null}; ui.surface='expanded'; ui.view='share'; st.prevFocus = st.prevFocus||st.focus; return st; }
-      return st; }
-    case 'share': L.share={item:a.item, step:a.step, to:null}; ui.sheet='share'; return st;
-    case 'shareto': if(L.share) L.share.to=a.to; return st;
-    case 'sharesend': if(L.share && L.share.to){ L.share.step='sent'; log(st,'AirDrop to '+RECIPIENTS.find(r=>r.id===L.share.to).n+' (simulated, no transfer)'); } return st;
-    case 'sharevia': { const it=L.share&&L.share.item; L.share=null; ui.view='home'; if(!it) return st;
-      if(a.via==='Mail'){ ui.surface='collapsed'; return lifeReduce(st,{op:'insert', id:it.id, win:'Mail', real}); }
-      hud({user:true, icon:'share', title:'Shared to '+a.via, sub:'Simulated'}); ui.surface='collapsed'; log(st,'Shared '+it.name+' to '+a.via+' (simulated)'); return st; }
-    case 'shareclose': L.share=null; ui.sheet=null; return st;
-    // power and accessories
-    case 'charger': L.power.charging=a.v; hud({user:true, icon:'bolt', title:a.v?'Charging':'On battery', sub:L.power.level+'%'}); log(st,'Charger '+(a.v?'connected':'disconnected')); return st;
-    case 'lowbat': L.power.level=10; L.power.charging=false; hud({icon:'battery', title:'Battery low', sub:'10% left'}); log(st,'Battery low event'); return st;
-    case 'full': L.power.level=100; L.power.charging=true; hud({icon:'bolt', title:'Fully charged', sub:'100%'}); log(st,'Charging complete event'); return st;
-    case 'lpm': L.power.lpm=!L.power.lpm; hud({user:true, icon:'battery', title:'Low Power Mode '+(L.power.lpm?'on':'off'), sub:L.power.level+'%'}); return st;
-    case 'hp': L.headphones = a.v ? {name:'Studio Headphones', bat:72} : null; hud({user:true, icon:'hp', title:a.v?'Studio Headphones':'Headphones disconnected', sub:a.v?'Connected · 72%':'Sound plays from the speakers'}); return st;
-    // quick actions and capture
-    case 'action': {
-      if(a.k==='focus') return lifeReduce(st,{op:'tstart', dur:25*60, kind:'Focus', real});
-      if(a.k==='calendar'){ ui.view='calendar'; return st; }
-      hud({user:true, icon:FAVS[a.k][1], title:a.k==='shortcut'?'Ran shortcut':'Opened '+FAVS[a.k][0], sub:'Simulated'}); ui.surface='collapsed'; log(st,'Quick Action: '+FAVS[a.k][0]+' (simulated)'); return st; }
-    case 'favmove': { const f=L.favorites, i=a.i, j=i+a.d; if(j<0||j>=f.length) return st; [f[i],f[j]]=[f[j],f[i]]; return st; }
-    case 'favtoggle': L.favorites = L.favorites.includes(a.k) ? L.favorites.filter(x=>x!==a.k) : L.favorites.concat(a.k); return st;
-    case 'capture': { const t=(a.text||'').trim(); if(!t) return st; L.captures.unshift({id:id('c'), kind:a.kind, text:t});
-      if(a.kind==='Reminder') L.reminders.push({id:id('m'), t, due:'Today', done:false});
-      if(a.kind==='URL') L.shelf.push({id:id('s'), src:'cap'+L.nextId, kind:'url', ext:'', name:t, size:'Link', state:'ok'});
+    case 'capture': { const t=(a.text||'').trim(); if(!t) return st; L.captures = [{id:id('c'), kind:a.kind, text:t}].concat(L.captures).slice(0,CAP.captures);
+      if(a.kind==='Reminder') L.reminders = L.reminders.concat({id:id('m'), t, due:'Today', done:false}).slice(-CAP.reminders);
       log(st,'Captured '+a.kind.toLowerCase()+' (kept in memory only)'); return st; }
-    case 'dialog': L.dialog=null; return st;
+    // shelf
+    case 'stage': if(!st.env.locked) stage(a.srcs); if(ui.sheet==='samples') ui.sheet=null; L.deskSel=[]; return st;
+    case 'desksel': L.deskSel = a.only ? [a.src] : L.deskSel.includes(a.src) ? L.deskSel.filter(x=>x!==a.src) : L.deskSel.concat(a.src); return st;
+    case 'shelfsel': L.sel = L.sel.includes(a.id) ? L.sel.filter(x=>x!==a.id) : L.sel.concat(a.id); return st;
+    case 'deselbad': { const bad=badOf(L,L.sel).map(x=>x.id); L.sel=L.sel.filter(x=>!bad.includes(x)); return st; }
+    case 'unstage': { const items = L.shelf.map((x,i)=>({x,i})).filter(o=>a.ids.includes(o.x.id)); if(!items.length) return st;
+      L.removed={items}; L.shelf=L.shelf.filter(x=>!a.ids.includes(x.id)); L.sel=L.sel.filter(x=>!a.ids.includes(x)); if(L.share){ L.share=null; ui.sheet=null; }
+      log(st,'Removed '+items.length+' from Shelf. The original is unchanged.'); return st; }
+    case 'undoremove': { const R=L.removed; if(!R) return st; const back=R.items.filter(o=>!L.shelf.find(x=>x.src===o.x.src));
+      if(L.shelf.length+back.length>CAP.shelf){ ui.say={k:'text', text:'Shelf is full. Remove a file first.'}; log(st,'Undo refused: Shelf is full'); return st; }
+      back.forEach(o=>L.shelf.splice(Math.min(o.i,L.shelf.length),0,o.x)); L.removed=null; log(st,'Restored to Shelf'); return st; }
+    case 'clear': L.removed=null; L.shelf=[]; L.sel=[]; L.captures=[]; log(st,'Shelf and notes cleared. Original files are unchanged.'); return st;
+    case 'avail': { if(a.v==='ok') L.avail={}; else { const x=L.shelf.find(y=>availOf(L,y.src)==='ok' && (!L.share||L.share.ids.includes(y.id))) || L.shelf.find(y=>availOf(L,y.src)==='ok'); const src = x ? x.src : L.removed && L.removed.items[0].x.src; if(src) L.avail[src]=a.v; }
+      log(st, a.v==='ok'?'All sample files available again':a.v==='missing'?'An original file moved or was deleted':'File access was revoked'); return st; }
+    case 'insert': insert(pickShelf(L.sel), a.win); return st;
+    // drag: one owner, one number
+    case 'dragstart': if(st.env.locked||modal(st)) return st; closePanel(st); L.hud=null; L.drag={id:a.id, items:a.items, from:a.from, zone:null}; return st;
+    case 'dragzone': if(L.drag && L.drag.id===a.id) L.drag.zone=a.zone; return st;
+    case 'dragend': if(L.drag && L.drag.id===a.id) L.drag=null; return st;
+    case 'drop': { const d=L.drag; if(!d || d.id!==a.id) return st; L.drag=null;
+      if(d.from==='desk' && a.zone==='shelf'){ stage(d.items); L.deskSel=[]; }
+      else if(d.from==='shelf' && a.win) insert(L.shelf.filter(x=>d.items.includes(x.src)), a.win); return st; }
+    // sharing: recipient and files are checked again when Send arrives
+    case 'share': { const ids=L.sel.slice(); if(!ids.length || badOf(L,ids).length) return st; L.share={ids, to:null, step:'choose', ix:++st.ix}; ui.sheet='share'; return st; }
+    case 'shareto': if(L.share && L.share.step==='choose' && RECIPIENTS.find(r=>r.id===a.to)) L.share.to=a.to; return st;
+    case 'sharesend': { const S=L.share; if(!S || S.ix!==a.ix || S.step!=='choose' || !S.to) return st;
+      const items=pickShelf(S.ids); if(items.length!==S.ids.length || badOf(L,S.ids).length){ log(st,'Send refused: a file is unavailable'); return st; }
+      S.step='sent'; S.n=items.length; log(st,'AirDrop to '+RECIPIENTS.find(r=>r.id===S.to).type+', '+items.length+(items.length===1?' file':' files')+' (simulated, no transfer)'); return st; }
+    // power and accessories
+    case 'charger': L.power.charging=a.v; hud({system:true, icon:'bolt', title:a.v?'Charging':'On battery', sub:L.power.level+'%'}); log(st,'Charger '+(a.v?'connected':'disconnected')); return st;
+    case 'lowbat': L.power={level:10, charging:false}; hud({system:true, icon:'battery', title:'Battery low', sub:'10%'}); log(st,'Battery low event'); return st;
+    case 'hp': L.headphones=a.v; hud({system:true, icon:'hp', title:a.v?'Studio Headphones':'Headphones disconnected', sub:a.v?'72%':'Off'}); return st;
   }
   return st;
 }
 function journey(id, env){
-  const e = Object.assign({}, env, {display:id==='jN'?'external':'notch', privateMode:false, hideNames:false, hideWs:false, locked:false, quiet:false});
-  const st = fresh(e); st.scenario=id; const L = st.life;
-  const at = (h,m)=>{ L.base=h*3600+m*60; L.realAt=Date.now(); st.clock=h*60+m-20; };
+  const st = fresh(Object.assign({}, env, {display:id==='jN'?'external':'notch', privateMode:false, locked:false, quiet:false})); st.scenario=id; const L = st.life;
+  const at = (h,m)=>{ L.base=L.shown=h*3600+m*60; L.realAt=Date.now(); st.clock=h*60+m-20; };
   const ai = (key,status,o)=>{ const s=mk(st,key,status,o); st.sessions.push(s); tick(st,3); return s; };
-  const play = (idx, playing, pos)=>{ L.media={idx, playing:playing!==false, pos:pos||0, at:Date.now(), vol:60}; };
+  const play = pos=>{ L.media={idx:0, playing:true, pos, at:Date.now()}; };
   const noAI = ()=>{ L.modules.ai=false; st.providers.claude.on=false; st.providers.codex.on=false; };
-  const open = ()=>{ st.ui.surface='expanded'; st.ui.view='home'; st.prevFocus=st.focus; };
-  st.windows=['Pages']; st.focus='Pages';
+  const open = ()=>{ st.ui.surface='expanded'; };
+  st.windows=['Pages'];
   switch(id){
-    case 'jE': case 'jN': at(10,25); noAI(); play(0,true,62); if(id==='jE') open(); break;
-    case 'jB': { at(10,27); play(0,true,95);
-      L.timer={id:'t0', kind:'Focus', dur:25*60, deadline:L.base+23*60, paused:null};
+    case 'jE': case 'jN': at(10,25); noAI(); play(62); if(id==='jE') open(); break;
+    case 'jB': { at(10,27); play(95);
+      L.timer={id:'t0', kind:'Focus', dur:25*60, deadline:L.base+23*60, paused:null, done:false};
       const r=ai('report','running'); ai('auth','running'); r.requests.push(req(st,'permission'));
-      L.shelf=[{id:'s1',src:'f1',kind:'screenshot',ext:'png',name:DESK_FILES[0].name,size:'1.2 MB',state:'ok'}];
-      L.power.charging=true; L.hudSeq=1; L.hud={id:1, icon:'bolt', title:'Charging', sub:'64%', until:Date.now()+3400}; break; }
-    case 'jA': { at(10,25); play(0,true,62); const r=ai('report','running'); ai('auth','running'); const t=ai('tests','running'); t.status='completed'; t.endedAt=st.clock; r.requests.push(req(st,'input')); open(); break; }
-    case 'jQ': at(15,10); noAI(); break;
+      L.shelf=[{id:'f0',src:'f1'}]; L.power.charging=true;
+      L.hud={n:1, system:true, icon:'bolt', title:'Charging', sub:'64%', until:Date.now()+3400}; break; }
+    case 'jA': { at(10,25); play(62); const r=ai('report','running'); ai('auth','running'); const t=ai('tests','running'); t.status='completed'; t.endedAt=st.clock; r.requests.push(req(st,'input')); open(); break; }
+    case 'jQ': at(15,10); noAI(); L.events=L.events.filter(e=>(e.s+e.d)*60<L.base); break;
   }
   st.log=[]; log(st,'Scenario: '+JOURNEYS.find(j=>j[0]===id)[1]);
   return st;
 }
-const JOURNEYS = [['jE','Everyday','Music, a meeting at 10:30, no AI. Island open.'],['jB','Busy day','Music, a timer, a meeting, an assistant request and a charger update.'],['jA','With assistants','Everyday plus two assistant tasks, one waiting for you.'],['jQ','Quiet afternoon','Nothing playing and nothing soon.'],['jN','Display without a notch','The same features from the menu bar.']];
+const JOURNEYS = [['jE','Everyday','Music, a meeting at 10:30, no AI. Island open.'],['jB','Busy day','Music, a timer, a meeting, an assistant request and a charger update.'],['jA','With assistants','Everyday plus two assistant tasks, one waiting for you.'],['jQ','Quiet afternoon','Nothing playing and no meetings left.'],['jN','Display without a notch','The same features from the menu bar.']];
 
 /* ---------- Reducer ---------- */
-function clone(st){ return JSON.parse(JSON.stringify(st)); }
+const TEMP_SHEETS = ['share','custom','samples'];
+function enterAI(st, explain){
+  const w = oldestWait(view(st)); st.ui.view='ai'; if(!w) return;
+  select(st, w.id);
+  if(explain && !w.route.exact) st.ui.notice = {code:w.route.why||'app', id:w.id, n:++st.seq, user:true};
+}
 function reducer(prev, a){
-  if(a.type==='HOT') return a.state;
-  let st = clone(prev);
-  const ui = st.ui, env = st.env;
-  const S = id => st.sessions.find(s=>s.id===id);
-  const freezeIfOpen = () => { if(ui.surface==='expanded' || ui.menu){ if(!ui.frozen) ui.frozen = {groups: ordered(prev).groups.map(g=>({ws:g.ws, recent:!!g.recent, ids:g.rows.map(r=>r.id)}))}; } };
+  let st = JSON.parse(JSON.stringify(prev));
+  const ui = st.ui, env = st.env, L = st.life;
+  settle(st, a.real);
   switch(a.type){
-  case 'SCENARIO': { const s = scenario(a.id, st.env); s.env.dir=st.env.dir; s.env.controls=st.env.controls; return s; }
-  case 'COUNT': return byCount(a.n, st.env);
-  case 'RESET': return journey('jE', Object.assign({}, ENV0, {controls:st.env.controls}));
+  case 'SCENARIO': case 'RESET': {
+    const n = a.type==='RESET' ? journey('jE', Object.assign({}, ENV0, {controls:env.controls})) : scenario(a.id, env);
+    n.ix = st.ix+1; n.epoch = st.epoch+1; return n; }
   case 'LIFE': return lifeReduce(st, a);
-  case 'UI': Object.assign(ui, a.patch); return st;
-  case 'CTX': ui.ctx = a.v; if(a.v && ui.surface==='peek') ui.surface='collapsed'; return st;
-  case 'AIQUICK': { st.life.modules.ai=true; let r = view(st).find(x=>x.kind==='r' && !x.parent); if(!r){ event(st,{ev:'start'}); r = view(st).find(x=>x.kind==='r'); } return event(st, {ev:a.op, target:r.id}); }
   case 'ENV': {
-    const changed = Object.assign({}, a.patch);
-    Object.assign(env, changed);
-    if('display' in changed || 'locked' in changed){ // display or lock changes cancel pending interaction
-      ui.surface='collapsed'; ui.menu=false; ui.details=null; ui.notice=null; ui.frozen=null;
-      if(changed.locked===false){ ui.sel=null; log(st,'Unlocked: returned collapsed, no details shown'); }
-      if(changed.locked===true) log(st,'Locked: details cleared, pending hover cancelled');
-      if('display' in changed) log(st,'Display changed: pending interaction cancelled');
+    Object.assign(env, a.patch);
+    if('display' in a.patch || 'locked' in a.patch){
+      closePanel(st); L.hud=null;
+      if(a.patch.locked){ st.settings=null; L.removed=null; L.deskSel=[]; ui.say=null; if(st.onboarding) st.onboarding.consent=false; }
+      log(st, 'display' in a.patch?'Display changed. Pending actions cancelled.':a.patch.locked?'Locked. Pending actions cancelled.':'Unlocked. The island stays closed.');
     }
-    return st;
-  }
-  case 'PEEK': if(ui.surface==='collapsed' && !env.locked){ ui.surface='peek'; } return st;
+    return st; }
+  case 'PEEK': if(ui.surface==='collapsed' && !env.locked && !modal(st) && !L.drag) ui.surface='peek'; return st;
   case 'UNPEEK': if(ui.surface==='peek') ui.surface='collapsed'; return st;
   case 'EXPAND': {
-    if(env.locked) return st;
-    const o = ordered(st);
-    ui.surface='expanded'; ui.menu=false; ui.notice=null; ui.details=null; ui.ctx=null; ui.sheet=null;
-    st.prevFocus = st.focus; ui.frozen=null;
-    const w = nextWait(o.rows);
-    if(a.via==='shortcut' && w) ui.sel = w.id; else if(!o.flat.find(r=>r.id===ui.sel)) ui.sel = (w||o.flat[0]||{}).id||null;
-    ui.view = a.view || 'home'; st.life.preview=null;
+    if(env.locked || L.drag || L.dialog || st.onboarding || isOpen(st) || (st.settings && a.via==='shortcut')) return st;
+    st.settings=null; closePanel(st); L.hud=null; ui.surface='expanded';
+    const m = calOn(L) && homeMeeting(st, nowS(st, a.real)); ui.meet = m ? m.id : null;
+    if((a.via==='shortcut' || a.via==='wait') && L.modules.ai && oldestWait(view(st))) enterAI(st, true);
     return st; }
-  case 'MENU': {
-    if(env.locked) return st;
-    if(ui.menu){ ui.menu=false; ui.frozen=null; if(st.prevFocus) st.focus=st.prevFocus; return st; }
-    const o = ordered(st); ui.menu=true; ui.surface='collapsed'; ui.notice=null; ui.details=null; st.prevFocus=st.focus; ui.frozen=null;
-    const w = nextWait(o.rows); ui.sel = (w||o.flat[0]||{}).id||null; return st; }
-  case 'COLLAPSE': {
-    const wasOpen = ui.surface==='expanded'||ui.menu;
-    ui.surface='collapsed'; ui.menu=false; ui.details=null; ui.notice=null; ui.frozen=null; ui.view='home'; ui.direct=false; ui.ctx=null; ui.sheet=null; st.life.drag=null; st.life.mirror=false; st.life.share=null;
-    if(wasOpen && a.restore!==false && st.prevFocus){ st.focus=st.prevFocus; }
-    return st; }
-  case 'SELECT': freezeIfOpen(); ui.sel=a.id; ui.notice=null; return st;
-  case 'MOVE': {
-    freezeIfOpen();
-    let o = ordered(st);
-    let list = o.flat.filter(r=>env.dir!=='C'||passFilter(r,ui.filter)).map(r=>r.id);
-    if(!list.length) return st;
-    let i = list.indexOf(ui.sel);
-    i = i<0 ? (a.d>0?0:list.length-1) : Math.max(0,Math.min(list.length-1,i+a.d));
-    ui.sel = list[i]; ui.notice=null; return st; }
-  case 'UNFREEZE': ui.frozen=null; return st;
-  case 'DETAILS': ui.details = ui.details===a.id?null:a.id; if(a.id) { freezeIfOpen(); ui.sel=a.id; } return st;
-  case 'FILTER': ui.filter=a.f; return st;
-  case 'ACTIVATE': return activate(st, a.id);
-  case 'DISMISS_NOTICE': ui.notice=null; return st;
-  case 'FOCUS': if(!st.windows.includes(a.app)) st.windows.push(a.app); st.windows=st.windows.filter(w=>w!==a.app).concat(a.app); st.focus=a.app; if(a.app!=='Claude'&&a.app!=='Codex'&&a.app!=='Terminal') st.target=null; return st;
-  case 'CLOSEWIN': st.windows=st.windows.filter(w=>w!==a.app); if(st.focus===a.app) st.focus=st.windows[st.windows.length-1]||'Finder'; return st;
-  case 'CLEAR_RECENT': st.sessions.forEach(s=>{ if(s.status==='completed') s.status='removed'; }); if(S(ui.sel)&&S(ui.sel).status==='removed') ui.sel=null; log(st,'Recent completions cleared'); return st;
+  case 'COLLAPSE': closePanel(st); return st;
+  case 'VIEW': if(!isOpen(st)) return st; release(st); if(a.v==='ai') enterAI(st); else ui.view=a.v; return st;
+  case 'SHEET': if(isOpen(st)) ui.sheet=a.v; return st;
+  case 'BACK':
+    if(!isOpen(st)) return st;
+    if(ui.sheet){ ui.sheet=null; L.share=null; return st; }
+    { const p = SURF_PARENT[ui.view]||'home'; if(ui.view!=='home'){ release(st); ui.view=p; } return st; }
+  case 'SELECT': if(view(st).find(r=>r.id===a.id)){ select(st, a.id); ui.notice=null; } return st;
+  case 'SORT': ui.frozen=null; if(ui.sel) freeze(st); return st;
+  case 'DETAILS': ui.details = ui.details===a.id?null:a.id; select(st, a.id); return st;
+  case 'RECENT': ui.recent=!ui.recent; return st;
+  case 'CLEAR_RECENT': { const gone = st.sessions.filter(s=>s.status==='completed').map(s=>s.id); st.sessions.forEach(s=>{ if(gone.includes(s.id)) s.status='removed'; });
+    if(ui.frozen) ui.frozen = ui.frozen.map(g=>({k:g.k, ids:g.ids.filter(i=>!gone.includes(i))})).filter(g=>g.ids.length); if(gone.includes(ui.sel)) ui.sel=null; ui.recent=false; log(st,'Recent completions cleared'); return st; }
+  case 'ACTIVATE': return activate(st, a.id, a.real);
+  case 'DISMISS_NOTICE': ui.notice=null; if(!ui.sel) ui.frozen=null; return st;
+  case 'FOCUS': goTo(st, a.app); if(!['Claude','Codex','Terminal'].includes(a.app)) st.target=null; if(a.close) closePanel(st); return st;
   case 'EVENT': return event(st, a);
-  case 'ONBOARD': ui.surface='collapsed'; ui.menu=false; ui.frozen=null; st.onboarding = a.step ? Object.assign({}, st.onboarding||{}, a.patch||{}, {step:a.step}) : null; if(a.step) { st.prevFocus = st.prevFocus||st.focus; } return onboardSide(st, a);
-  case 'SETTINGS': st.settings = a.tab ? {tab:a.tab, confirm:a.confirm||null, result:a.result||null} : null; ui.menu=false; if(ui.surface==='expanded') ui.surface='collapsed'; return st;
-  case 'PROVIDER': {
-    const p = st.providers[a.p];
-    if(a.op==='disconnect'){ p.on=false; p.lost=st.clock; log(st, PNAME[a.p]+' disconnected by user; owned entries removed'); }
-    if(a.op==='connect'){ p.on=true; p.lost=null; log(st, PNAME[a.p]+' connected · waiting for activity'); }
-    return st; }
-  case 'CLEARALL': st.sessions=[]; ui.sel=null; ui.frozen=null; log(st,'Session metadata cleared'); return st;
+  case 'ONBOARD': closePanel(st); st.settings=null; st.onboarding = a.step ? Object.assign({}, st.onboarding||{}, a.patch||{}, {step:a.step}) : null; return onboardSide(st, a);
+  case 'SETTINGS': closePanel(st); st.settings = a.tab ? {tab:a.tab} : null; return st;
+  case 'PROVIDER': { const p = st.providers[a.p]; p.on = a.op==='connect'; p.lost = p.on?null:st.clock; log(st, PNAME[a.p]+(p.on?' connected, waiting for activity':' disconnected by user. Owned entries removed.')); return st; }
   }
   return st;
 }
-function passFilter(r,f){ return f==='all' || (f==='need'&&(r.kind==='c'||r.kind==='p')) || (f==='run'&&(r.kind==='r'||r.kind==='u')) || (f==='fail'&&'fie'.includes(r.kind)); }
 
-function activate(st, id){
-  const ui = st.ui, env = st.env;
-  const o = ordered(st);
-  const r = o.flat.find(x=>x.id===id);
-  if(!id || !r){ ui.notice={tone:'warn', title:'Choose a task first', body:'The task you had selected is no longer listed. SwarmIsland will not open a neighbouring task for you.'}; return st; }
-  const act = action(r);
+function activate(st, id, real){
+  const ui = st.ui, s = st.sessions.find(x=>x.id===id); if(!s || !isOpen(st)) return st;
   tick(st,1);
-  if(r.ambiguous){
-    ui.notice={tone:'warn', title:'Two '+(r.host==='desktop'?PNAME[r.provider]+' windows':'terminal windows')+' match this task', body:'SwarmIsland did not switch windows because it cannot tell which one is right. Your current window keeps focus.', steps:instructions(r,env)};
-    ui.sel=null; log(st,'Navigation refused: ambiguous destination; focus unchanged'); return st;
+  const to = route(st, s);
+  if(to.why){
+    ui.notice = {code:to.why, id, n:++st.seq, user:true};
+    if(!['manual','lost'].includes(to.why)){ ui.sel=null; log(st,'Navigation refused ('+to.why+'). Focus unchanged.'); } else log(st,'Showed instructions. Focus unchanged.');
+    return st;
   }
-  if(r.stale){
-    ui.notice={tone:'warn', title:'This terminal pane now runs a different session', body:'The task you chose ended, and a new session started in the same pane. SwarmIsland kept your focus. Choose the new task if you want to go there.', steps:instructions(r,env)};
-    ui.sel=null; log(st,'Navigation refused: pane reused by a new session'); return st;
-  }
-  if(act.type==='manual'){
-    const why = r.lost ? PNAME[r.provider]+' is disconnected, so SwarmIsland cannot confirm where this task is now.' : r.destGone ? 'The window that ran this task has closed.' : 'This task has no verified destination.';
-    ui.notice={tone:'info', title:'How to find it', body:why+' Nothing was opened.', steps:instructions(r,env)};
-    log(st,'Showed instructions; focus unchanged'); return st;
-  }
-  // successful navigation
-  let app, hud, sub;
-  if(act.type==='conversation'){ app=PNAME[r.provider]; hud='Opened conversation'; sub=PNAME[r.provider]+' · '+title(r,env); }
-  else if(act.type==='app'){ app=PNAME[r.provider]; hud='Opened '+PNAME[r.provider]; sub='The app is open. Find '+(env.privateMode||env.hideNames?'the task':'“'+r.alias+'”')+' in its sidebar.'; }
-  else { app='Terminal'; hud=act.type==='pane'?'Opened tmux pane':'Opened terminal tab'; sub=(wsLabel(r,env)||'Terminal')+' · '+PNAME[r.provider]; }
-  if(!st.windows.includes(app)) st.windows.push(app);
-  st.windows = st.windows.filter(w=>w!==app).concat(app);
-  st.focus = app; st.prevFocus = null;
-  st.target = {id:r.id, type:act.type, key:st.clock};
-  ui.surface='collapsed'; ui.menu=false; ui.details=null; ui.notice=null; ui.frozen=null;
-  ui.hud = {title:hud, sub, exact:act.type!=='app'}; ui.hudKey++;
-  log(st, hud+(act.type==='app'?' (app only, not exact)':''));
+  closePanel(st);
+  goTo(st, to.exact && s.host!=='desktop' ? 'Terminal' : PNAME[s.provider]);
+  st.target = {id, type:to.type, key:++st.seq};
+  st.life.hud = {n:st.seq, k:'nav', id, type:to.type, until:real+2400};
+  log(st, {conversation:'Opened conversation', app:'Opened '+PNAME[s.provider]+' (app only, not exact)', tab:'Opened terminal tab', pane:'Opened tmux pane'}[to.type]);
   return st;
+}
+function replace(st, s){ // a new session takes over the same pane
+  s.status='ended'; s.endedAt=st.clock; s.requests=[]; s.possible=null;
+  const n = mk(st, s.key, 'running', {alias:'New session in the same pane', ws:s.ws, host:s.host, dest:s.dest, pane:s.pane});
+  st.sessions.push(n); return n;
 }
 
 function event(st, a){
-  const ui = st.ui, env = st.env;
-  const S = id => st.sessions.find(s=>s.id===id);
-  let s = S(a.target);
-  const name = s ? '“'+s.alias+'”' : '';
-  const announce = (t)=>{ ui.announce = t; };
+  const ui = st.ui, s = st.sessions.find(x=>x.id===a.target && x.status!=='removed');
+  const name = s ? '“'+s.alias+'”' : '', live = s && (s.status==='running'||s.status==='unknown');
+  const say = ()=>{ ui.say = {k:'status', id:s.id}; };
   tick(st,2);
-  const attention = (kind)=>{ if(!env.quiet && !env.privateMode && env.reqNotify){ ui.arrival++; ui.arrivalKind=kind; } announce(PNAME[s.provider]+': '+statusText(view(st).find(r=>r.id===s.id))); };
+  const end = status=>{ s.status=status; s.endedAt=s.lastAt=st.clock; s.requests=[]; s.possible=null; };
+  const lostSelection = code=>{ if(ui.sel===s.id){ ui.sel=null; ui.notice={code, id:s.id, n:++st.seq}; } };
+  if(!s && !['start','disconnect','reconnect','silence'].includes(a.ev)) return st;
   switch(a.ev){
     case 'start': {
       const used = st.sessions.filter(x=>x.status!=='removed').map(x=>x.key);
       const d = LIB.find(l=>!used.includes(l.key)) || LIB[st.seq%LIB.length];
-      const n = mk(st,d.key,'running'); if(st.sample) n.sample=true; st.sessions.push(n);
-      log(st,'Started '+PNAME[n.provider]+' · '+n.alias); announce(PNAME[n.provider]+' started a task'); return st; }
-    case 'complete':
-      if(!s) return st;
-      if(s.status==='completed'){ log(st,'Duplicate completion for '+name+' ignored'); return st; }
-      if(s.status!=='running' && s.status!=='unknown'){ log(st,'Completion for '+name+' ignored: task is not running'); return st; }
-      s.status='completed'; s.endedAt=st.clock; s.requests=[]; s.possible=null; s.lastAt=st.clock;
-      if(env.completion!=='off') { ui.completion++; }
-      log(st,'Completed '+name); announce(PNAME[s.provider]+' finished a task'); return st;
-    case 'input': case 'permission':
-      if(!s) return st;
-      if(s.status!=='running' && s.status!=='unknown'){ log(st,'Request ignored: '+name+' is not running'); return st; }
-      s.status='running'; s.requests.push(req(st, a.ev)); s.possible=null; s.lastAt=st.clock;
-      log(st,(a.ev==='input'?'Question':'Permission request')+' from '+name+' (confirmed)'); attention('c'); return st;
+      const n = mk(st,d.key,'running'); st.sessions.push(n);
+      while(st.sessions.length>CAP.sessions){ const i = st.sessions.findIndex(x=>x.status==='removed'); st.sessions.splice(i<0?st.sessions.findIndex(x=>x.id!==ui.sel):i, 1); }
+      log(st,'Started '+PNAME[n.provider]+' · '+n.alias); ui.say={k:'status', id:n.id}; return st; }
+    case 'complete': if(!live){ log(st,'Completion for '+name+' ignored: task is not running'); return st; }
+      end('completed'); log(st,'Completed '+name); say(); return st;
+    case 'input': case 'permission': case 'earlier':
+      if(!live){ log(st,'Request ignored: '+name+' is not running'); return st; }
+      s.status='running'; s.requests.push(req(st, a.ev==='permission'?'permission':'input', a.ev==='earlier'?st.clock-60:null)); s.possible=null; s.lastAt=st.clock;
+      log(st,(a.ev==='permission'?'Permission request':'Question')+' from '+name+' (confirmed)'); say(); return st;
     case 'hint':
-      if(!s) return st;
-      if(s.requests.length){ log(st,'Hint without request ID merged into confirmed wait; no new request'); return st; }
-      if(s.possible){ log(st,'Repeated hint for '+name+' merged'); return st; }
-      if(s.status!=='running' && s.status!=='unknown'){ log(st,'Hint ignored: '+name+' is not running'); return st; }
-      s.possible={at:st.clock}; s.lastAt=st.clock; log(st,'Possible wait for '+name+' (no request ID)'); attention('p'); return st;
-    case 'reminder':
-      if(!s) return st;
-      if(s.requests.length||s.possible){ log(st,'Duplicate reminder for '+name+' merged; counts unchanged'); return st; }
-      log(st,'Reminder for '+name+' had nothing to match; ignored'); return st;
+      if(s.requests.length||s.possible){ log(st,'Hint for '+name+' merged. Counts unchanged.'); return st; }
+      if(!live){ log(st,'Hint ignored: '+name+' is not running'); return st; }
+      s.possible={at:st.clock}; s.lastAt=st.clock; log(st,'Possible wait for '+name+' (no request ID)'); say(); return st;
+    case 'reminder': log(st, s.requests.length||s.possible ? 'Repeated reminder for '+name+' merged. Counts unchanged.' : 'Reminder for '+name+' had nothing to match'); return st;
     case 'resolve':
-      if(!s) return st;
-      if(s.requests.length){ s.requests.shift(); log(st,'Oldest request for '+name+' answered in the original app'); }
-      else if(s.possible){ s.possible=null; log(st,'Possible wait for '+name+' cleared by new activity'); }
-      else { log(st,'Nothing to resolve for '+name); return st; }
-      s.lastAt=st.clock; announce('Request answered'); return st;
-    case 'fail':
-      if(!s||!(s.status==='running'||s.status==='unknown')) { log(st,'Failure ignored: task is not running'); return st; }
-      s.status='failed'; s.endedAt=st.clock; s.requests=[]; s.possible=null;
-      if(env.failNotify && !env.quiet && !env.privateMode){ ui.arrival++; ui.arrivalKind='f'; }
-      log(st,name+' failed. SwarmIsland will not retry it.'); announce(PNAME[s.provider]+' task failed'); return st;
-    case 'interrupt':
-      if(!s||!(s.status==='running'||s.status==='unknown')) { log(st,'Interrupt ignored: task is not running'); return st; }
-      s.status='interrupted'; s.endedAt=st.clock; s.requests=[]; s.possible=null;
-      log(st,name+' was interrupted'); return st;
-    case 'disconnect': {
-      const p = a.provider || (s&&s.provider) || 'codex';
-      if(!st.providers[p].on){ log(st,PNAME[p]+' already disconnected'); return st; }
-      st.providers[p].on=false; st.providers[p].lost=st.clock;
-      st.sessions.forEach(x=>{ if(x.provider===p) x.lastAt = x.lastAt; });
-      if(!env.quiet && !env.privateMode){ ui.arrival++; ui.arrivalKind='x'; }
-      log(st,PNAME[p]+' connection lost. Rows keep their last known state.'); announce(PNAME[p]+' disconnected'); return st; }
-    case 'reconnect': {
-      const p = a.provider || (s&&s.provider) || 'codex';
-      if(st.providers[p].on){ log(st,PNAME[p]+' already connected'); return st; }
-      st.providers[p].on=true; st.providers[p].lost=null;
-      st.sessions.forEach(x=>{ if(x.provider===p && x.status==='running'){ x.status='unknown'; x.note='after-reconnect'; if(x.requests.length){ x.possible={at:Math.min(...x.requests.map(r=>r.at))}; x.requests=[]; } } });
-      log(st,PNAME[p]+' reconnected. Rows stay unconfirmed until new events arrive.'); return st; }
-    case 'child': {
-      if(!s) return st;
-      const root = s.parent ? S(s.parent) : s;
-      const n = mk(st,root.key,'running',{parent:root.id, alias:CHILD_ALIASES[st.seq%CHILD_ALIASES.length]});
-      st.sessions.push(n); log(st,'Subagent started under '+'“'+root.alias+'”'); return st; }
-    case 'replace': {
-      if(!s) return st;
-      if(s.host==='desktop'){ log(st,'Replacement applies to terminal sessions only'); return st; }
-      s.status='ended'; s.stale=true; s.endedAt=st.clock; s.requests=[]; s.possible=null;
-      const n = mk(st,s.key,'running',{alias:'New session in the same pane', ws:s.ws, host:s.host, dest:s.dest});
-      st.sessions.push(n);
-      log(st,'Session in '+name+'’s pane replaced by a new session'); return st; }
-    case 'ambiguous':
-      if(!s) return st; s.ambiguous=!s.ambiguous; log(st,(s.ambiguous?'Destination now ambiguous for ':'Destination unique again for ')+name); return st;
-    case 'gone':
-      if(!s) return st; s.destGone=!s.destGone; log(st,(s.destGone?'Destination closed for ':'Destination restored for ')+name); return st;
-    case 'unknown':
-      if(!s) return st; s.status='unknown'; s.note='missing-start'; s.requests=[]; s.possible=null; log(st,'Observation incomplete for '+name+': state unknown, no stall assumed'); return st;
-    case 'end': {
-      if(!s) return st; s.status='removed'; log(st,'Provider confirmed '+name+' ended; row removed');
-      st.sessions.forEach(x=>{ if(x.parent===s.id) x.status='removed'; });
-      if(ui.sel===s.id){ ui.sel=null; if(ui.surface==='expanded'||ui.menu) ui.notice={tone:'warn', title:'The task you selected has ended', body:'Choose another task. Return will not jump to a neighbour.'}; }
-      return st; }
-    case 'silence': log(st,'One hour passed with no events. No stall alert, refresh or restart.'); st.clock+=58; return st;
+      if(s.requests.length) s.requests.shift(); else if(s.possible) s.possible=null; else return st;
+      s.lastAt=st.clock; log(st,'Oldest request for '+name+' answered in the original app'); say(); return st;
+    case 'fail': if(!live) return st; end('failed'); log(st,name+' failed. SwarmIsland will not retry it.'); say(); return st;
+    case 'interrupt': if(!live) return st; end('interrupted'); log(st,name+' was interrupted'); say(); return st;
+    case 'disconnect': { const p = st.providers[a.provider]; if(!p.on) return st; p.on=false; p.lost=st.clock;
+      log(st,PNAME[a.provider]+' connection lost. Rows keep their last known state.'); ui.say={k:'text', text:PNAME[a.provider]+' disconnected'}; return st; }
+    case 'reconnect': { const p = st.providers[a.provider]; if(p.on) return st; p.on=true; p.lost=null;
+      st.sessions.forEach(x=>{ if(x.provider===a.provider && x.status==='running'){ x.status='unknown'; x.note='after-reconnect'; if(x.requests.length){ x.possible={at:Math.min(...x.requests.map(r=>r.at))}; x.requests=[]; } } });
+      log(st,PNAME[a.provider]+' reconnected. Rows stay unconfirmed until new events arrive.'); return st; }
+    case 'child': { const root = (s.parent && st.sessions.find(x=>x.id===s.parent)) || s;
+      st.sessions.push(mk(st,root.key,'running',{parent:root.id, alias:CHILD_ALIASES[st.seq%CHILD_ALIASES.length]})); log(st,'Subtask started under “'+root.alias+'”'); return st; }
+    case 'replace': if(s.host==='desktop'){ log(st,'Replacement applies to terminal sessions only'); return st; }
+      replace(st, s); lostSelection('replaced'); log(st,'Session in '+name+'’s pane replaced by a new session'); return st;
+    case 'ambiguous': s.ambiguous=!s.ambiguous; log(st,(s.ambiguous?'Two windows now match ':'One window matches again for ')+name); return st;
+    case 'gone': s.destGone=!s.destGone; log(st,(s.destGone?'Destination closed for ':'Destination restored for ')+name); return st;
+    case 'unknown': s.status='unknown'; s.note='missing-start'; s.requests=[]; s.possible=null; log(st,'Observation incomplete for '+name+'. State unknown.'); return st;
+    case 'end': s.status='removed'; st.sessions.forEach(x=>{ if(x.parent===s.id) x.status='removed'; }); lostSelection('ended'); log(st,'Provider confirmed '+name+' ended'); return st;
+    case 'silence': st.clock+=58; log(st,'One hour passed with no events. No stall alert, refresh or restart.'); return st;
   }
   return st;
 }
 function onboardSide(st, a){
-  const o = st.onboarding;
-  if(a.type!=='ONBOARD') return st;
+  const o = st.onboarding, L = st.life;
   if(a.step==='sample'){ st.sample=true; st.sessions=[];
     const add=(key,status)=>{ const s=mk(st,key,status,{sample:true}); st.sessions.push(s); tick(st,2); return s; };
-    const r = add('report','running'); add('travel','running'); add('notes','completed'); st.sessions[2].endedAt=st.clock;
-    r.requests.push(req(st,'input')); st.ui.arrival++; st.ui.arrivalKind='c';
-    const L=st.life; L.modules=modsFrom(MODULES.map(m=>m[0])); L.media={idx:1, playing:true, pos:30, at:a.real||Date.now(), vol:60}; L.timer={id:'ts', kind:'Focus', dur:1500, deadline:nowS(st,a.real)+600, paused:null};
+    const r = add('report','running'); add('travel','running'); add('notes','completed').endedAt=st.clock;
+    r.requests.push(req(st,'input'));
+    L.modules=modsFrom(ALL_MODS); L.media={idx:1, playing:true, pos:30, at:a.real}; L.timer={id:'ts', kind:'Focus', dur:1500, deadline:nowS(st,a.real)+600, paused:null, done:false};
     log(st,'Sample started: music, a timer and assistant rows marked Sample. Nothing real is opened.'); st.onboarding=null; }
-  if(a.step==='leaveSample'){ st.sessions=st.sessions.filter(s=>!s.sample); st.sample=false; st.life.media=null; st.life.timer=null; st.life.modules=modsFrom([]); st.ui.sel=null; log(st,'Sample left: all sample rows discarded'); st.onboarding={step:'welcome'}; }
-  if(a.step==='later'){ st.onboarding=null; log(st,'Setup skipped. Menu bar entry stays available.'); }
-  if(a.step==='done'){ if(o && o.provider && o.result==='success'){ const p=o.provider.startsWith('claude')?'claude':'codex'; st.providers[p].on=true; st.providers[p].lost=null; }
-    if(o && o.interests){ const mods=[]; INTERESTS.forEach(x=>{ if(o.interests.includes(x[0])) mods.push.apply(mods, x[3]); }); st.life.modules=modsFrom(mods); st.life.preset='custom'; log(st,'Setup finished: '+(mods.length?mods.join(', '):'nothing turned on')); }
+  if(a.step==='later'){ st.onboarding=null; log(st,'Setup skipped. The menu bar item stays available.'); }
+  if(a.step==='done'){ if(o.provider && o.result==='success'){ const p=o.provider.startsWith('claude')?'claude':'codex'; st.providers[p].on=true; st.providers[p].lost=null; }
+    if(o.interests){ const mods=[].concat(...INTERESTS.filter(x=>o.interests.includes(x[0])).map(x=>x[3])); L.modules=modsFrom(mods); log(st,'Setup finished: '+(mods.length?mods.join(', '):'nothing turned on')); }
     st.onboarding=null; }
-  if(a.step==='result' && o){ o.result = st.env.outcome; if(o.provider==='other') o.result='unsupported';
-    log(st,'Connection result: '+o.result+(o.result==='success'?' (Connected, waiting for activity)':'')); }
+  if(a.step==='result'){ o.result = o.provider==='other' ? 'unsupported' : st.env.outcome; log(st,'Connection result: '+o.result); }
   return st;
 }
 
@@ -783,10 +678,9 @@ function Wallpaper({dark}){
     <path d="M0 860 C340 820 640 870 940 840 S1360 820 1512 850 V982 H0Z" fill=${dark?'#4c7f97':'#2f6687'} opacity=".9"/>
   </svg></div>`;
 }
-
 /* ---------- Desktop windows ---------- */
 function Win({id, x, y, w, h, title, active, children, onFocus, extraClass, dropwin}){
-  return html`<div class=${'win '+(active?'':'inactive ')+(extraClass||'')} data-dropwin=${dropwin} style=${fitWin(id,x,y,w,h)} onPointerDown=${onFocus} role="group" aria-label=${title+' window'+(active?', has keyboard focus':'')}>
+  return html`<div class=${'win '+(active?'':'inactive ')+(extraClass||'')} data-dropwin=${dropwin} data-app=${id} tabIndex="-1" style=${fitWin(id,x,y,w,h)} onPointerDown=${onFocus} role="group" aria-label=${title+' window'+(active?', has keyboard focus':'')}>
     <div class="titlebar"><div class="lights"><i></i><i></i><i></i></div><div class="ttl">${title}</div></div>
     <div class="wbody">${children}</div></div>`;
 }
@@ -798,22 +692,21 @@ function PagesWin({st, active, onFocus, full}){
       <p>Revenue grew steadily through the quarter, led by renewals in the mid-market segment. Support volume fell after the September release, and response times improved for the third month in a row.</p>
       <p>Two risks remain open. Hiring for the platform team is behind plan, and the data migration moved into next quarter. Both are covered in the appendix with owners and dates.</p>
       <p>Next quarter we will focus on retention, a simpler pricing page and the regional launch<span class="caret"></span></p>
-      ${st.life.inserted.filter(x=>x.win==='Pages').map((x,i)=>html`<div key=${i} class="inserted"><${FileIcon} it=${x} s=${28}/><span>${fileName(st,x)}</span></div>`)}
+      ${st.life.inserted.filter(x=>x.win==='Pages').map(x=>html`<div key=${x.n} class="inserted"><${FileIcon} it=${SRC[x.src]} s=${28} hide=${priv(st)}/><span>${fileName(st,x.src)}</span></div>`)}
     </div></div><//>`;
 }
 function ProviderWin({st, p, active, onFocus, dispatch}){
-  const env = st.env;
   const rows = view(st).filter(r=>r.provider===p && r.host==='desktop' && !r.parent);
   const tgt = st.target && rows.find(r=>r.id===st.target.id) && st.target.type==='conversation' ? rows.find(r=>r.id===st.target.id) : null;
   const shown = tgt || null;
   const pos = p==='claude' ? {x:260,y:110,w:900,h:620} : {x:300,y:130,w:900,h:620};
   return html`<${Win} id=${PNAME[p]} ...${pos} title=${PNAME[p]} active=${active} onFocus=${onFocus}>
     <div class="sidebar"><h4>${p==='claude'?'Recents':'Threads'}</h4>
-      ${rows.length? rows.map(r=>html`<div key=${r.id} class=${'sb-item '+(shown&&shown.id===r.id?'target':'')}><${PGlyph} p=${p} s=${14}/><span style=${{overflow:'hidden',textOverflow:'ellipsis'}}>${env.privateMode||env.hideNames?'Conversation':r.alias}</span>${r.kind==='c'&&!(shown&&shown.id===r.id)?html`<span class="pip" aria-label="needs input"></span>`:null}</div>`) : html`<div class="sb-item">No conversations</div>`}
+      ${rows.length? rows.map(r=>html`<div key=${r.id} class=${'sb-item '+(shown&&shown.id===r.id?'target':'')}><${PGlyph} p=${p} s=${14}/><span style=${{overflow:'hidden',textOverflow:'ellipsis'}}>${title(st,r)}</span>${r.kind==='c'&&!(shown&&shown.id===r.id)?html`<span class="pip" aria-label="needs input"></span>`:null}</div>`) : html`<div class="sb-item">No conversations</div>`}
       <div class="sb-item">Earlier work</div></div>
     <div class=${'chat '+(shown?'arrive':'')} key=${st.target?st.target.key:'none'}>
       ${shown ? html`
-        <div class="bubble me">${env.privateMode||env.hideNames?'(hidden in private mode)':'Please '+shown.alias.toLowerCase()+'. Use the latest figures.'}</div>
+        <div class="bubble me">${priv(st)?'(hidden in private mode)':'Please '+shown.alias.toLowerCase()+'. Use the latest figures.'}</div>
         <div class="bubble">I have gathered the inputs and drafted the first part. Here is where things stand.</div>
         ${shown.kind==='c' ? shown.requests.map(rq=>html`<div class="ask" key=${rq.rid}>
           <b>${rq.kind==='permission'? PNAME[p]+' asks for permission to edit 3 files' : PNAME[p]+' has a question for you'}</b>
@@ -823,156 +716,18 @@ function ProviderWin({st, p, active, onFocus, dispatch}){
     </div><//>`;
 }
 function TermWin({st, active, onFocus}){
-  const env = st.env;
   const rows = view(st).filter(r=>r.host!=='desktop' && !r.parent);
   const tgt = st.target && (st.target.type==='tab'||st.target.type==='pane') ? rows.find(r=>r.id===st.target.id) : null;
-  const tabsAll = []; rows.forEach(r=>{ const label = r.host==='tmux' ? 'tmux · '+(env.privateMode||env.hideWs?'session':r.ws) : (env.privateMode||env.hideWs?'shell':r.ws); if(!tabsAll.find(t=>t.label===label)) tabsAll.push({label, r}); });
+  const tabsAll = []; rows.forEach(r=>{ const label = r.host==='tmux' ? 'tmux · '+(priv(st)?'session':r.ws) : (priv(st)?'shell':r.ws); if(!tabsAll.find(t=>t.label===label)) tabsAll.push({label, r}); });
   const tabs = tabsAll.slice(0,5);
-  const curLabel = tgt ? (tgt.host==='tmux' ? 'tmux · '+(env.privateMode||env.hideWs?'session':tgt.ws) : (env.privateMode||env.hideWs?'shell':tgt.ws)) : (tabs[0]&&tabs[0].label);
+  const curLabel = tgt ? (tgt.host==='tmux' ? 'tmux · '+(priv(st)?'session':tgt.ws) : (priv(st)?'shell':tgt.ws)) : (tabs[0]&&tabs[0].label);
   const paneRows = tgt && tgt.host==='tmux' ? rows.filter(r=>r.ws===tgt.ws && r.host==='tmux').slice(0,4) : [];
   return html`<${Win} id="Terminal" x=${720} y=${300} w=${700} h=${430} title="Terminal" active=${active} onFocus=${onFocus}>
     <div class="term"><div class="tabs">${tabs.length?tabs.map(t=>html`<div key=${t.label} class=${'tab '+(t.label===curLabel?'on ':'')+(tgt&&t.label===curLabel?'target':'')}>${t.label}</div>`):html`<div class="tab on">zsh</div>`}</div>
-      ${tgt && tgt.host==='tmux' ? html`<div class=${'panes arrive'} key=${st.target.key}>${[0,1,2,3].map(i=>{ const pr = paneRows[i]; const isT = pr && pr.id===tgt.id; return html`<div key=${i} class=${'pane '+(isT?'target':'')}>${pr? html`<span class="dim">${PNAME[pr.provider].toLowerCase()} · ${env.privateMode||env.hideNames?'task':pr.alias.toLowerCase()}</span><br/>${pr.kind==='c'?html`<span class="warn">? Waiting for your input</span>`:pr.kind==='f'?html`<span class="bad">✗ Failed</span>`:pr.kind==='d'?html`<span class="ok">✓ Done</span>`:html`<span>… working</span>`}`:html`<span class="dim">$ </span>`}</div>`; })}</div>`
-      : html`<div class=${'tout '+(tgt?'arrive':'')} key=${st.target?st.target.key:'t'}>${tgt? html`<span class="dim">${PNAME[tgt.provider].toLowerCase()} · ${env.privateMode||env.hideNames?'task':tgt.alias.toLowerCase()}</span><br/><br/>${tgt.kind==='c'?html`<span class="warn">${PNAME[tgt.provider]} is waiting for you in this tab.</span><br/>Answer the prompt here. SwarmIsland did not type anything.`:tgt.kind==='d'?html`<span class="ok">Task complete.</span>`:tgt.kind==='f'?html`<span class="bad">The task failed. Review the output above.</span>`:'Working…'}` : html`<span class="dim">Last login: Sat Dec 19 09:12 on ttys002</span><br/>$ `}</div>`}
+      ${tgt && tgt.host==='tmux' ? html`<div class=${'panes arrive'} key=${st.target.key}>${[0,1,2,3].map(i=>{ const pr = paneRows[i]; const isT = pr && pr.id===tgt.id; return html`<div key=${i} class=${'pane '+(isT?'target':'')}>${pr? html`<span class="dim">${PNAME[pr.provider].toLowerCase()} · ${priv(st)?'task':pr.alias.toLowerCase()}</span><br/>${pr.kind==='c'?html`<span class="warn">? Waiting for your input</span>`:pr.kind==='f'?html`<span class="bad">✗ Failed</span>`:pr.kind==='d'?html`<span class="ok">✓ Done</span>`:html`<span>… working</span>`}`:html`<span class="dim">$ </span>`}</div>`; })}</div>`
+      : html`<div class=${'tout '+(tgt?'arrive':'')} key=${st.target?st.target.key:'t'}>${tgt? html`<span class="dim">${PNAME[tgt.provider].toLowerCase()} · ${priv(st)?'task':tgt.alias.toLowerCase()}</span><br/><br/>${tgt.kind==='c'?html`<span class="warn">${PNAME[tgt.provider]} is waiting for you in this tab.</span><br/>Answer the prompt here. SwarmIsland did not type anything.`:tgt.kind==='d'?html`<span class="ok">Task complete.</span>`:tgt.kind==='f'?html`<span class="bad">The task failed. Review the output above.</span>`:'Working…'}` : html`<span class="dim">Last login: Sat Dec 19 09:12 on ttys002</span><br/>$ `}</div>`}
     </div><//>`;
 }
-
-/* ---------- Rows ---------- */
-function Status({r}){
-  const [n,c] = KIND_ICON[r.kind];
-  return html`<span class=${'st '+KIND_CLASS[r.kind]}><${Ic} n=${r.lost&&r.kind!=='p'?'unlink':n} s=${12} c=${c}/>${statusText(r)}</span>`;
-}
-function Details({r, env}){
-  const conf = r.kind==='c' ? PNAME[r.provider]+' reported '+(r.requests.length>1?r.requests.length+' separate requests':'a request')+' with an ID. Confirmed.'
-    : r.kind==='p' ? (r.lost?'The connection was lost while a request was open. It may already be answered.':'A notification arrived without a request ID. It may already be answered.')
-    : r.kind==='u' ? (r.note==='missing-start'?'SwarmIsland started watching after this task began. State stays unknown until the next event.':r.lost?'No connection. Showing the last known state.':'Reconnected. Waiting for the next event before trusting this state.')
-    : r.kind==='e' ? 'The provider reported that this session ended. A new session uses the same pane.'
-    : 'Reported by '+PNAME[r.provider]+'.';
-  const src = r.host==='desktop' ? PNAME[r.provider]+' app on this Mac' : r.host==='tmux' ? PNAME[r.provider]+' in Terminal (tmux)' : PNAME[r.provider]+' in Terminal';
-  const dest = r.lost ? 'Unavailable while disconnected' : r.stale ? 'Pane now belongs to another session' : r.ambiguous ? 'Ambiguous: two windows match' : r.destGone ? 'Window closed' : DEST_TEXT[r.dest];
-  return html`<dl class="det" aria-label="Technical details">
-    <dt>Source</dt><dd>${src}</dd>
-    ${wsLabel(r,env)?html`<dt>Workspace</dt><dd>${r.ws}</dd>`:null}
-    <dt>Confidence</dt><dd>${conf}</dd>
-    <dt>Destination</dt><dd>${dest}</dd>
-    <dt>Last event</dt><dd>${fmt(r.lastAt)}${r.waitAt!=null?' · waiting since '+fmt(r.waitAt):''}</dd>
-    ${r.kind==='f'||r.kind==='i'?html`<dt>Next step</dt><dd>Open the task to review it. SwarmIsland never stops, restarts or retries an agent.</dd>`:null}
-    ${env.concept && r.kind==='c' ? html`<div class="concept"><span class="ptag">Concept · not in first release (M5)</span><button disabled>Allow</button><button disabled>Deny</button><button disabled>Reply…</button><span style=${{color:'#c7c7cc'}}>Needs a verified live channel first</span></div>`:null}
-  </dl>`;
-}
-function Row({r, st, sel, onSel, onAct, onInfo, isNew, compact}){
-  const env = st.env, act = action(r), w = wsLabel(r,env);
-  const id = 'row-'+r.id;
-  return html`<div>
-    <div id=${id} role="option" aria-selected=${sel?'true':'false'} class=${'row '+(r.parent?'child':'')} onClick=${()=>onSel(r.id)} onDoubleClick=${()=>onAct(r.id)}
-      aria-label=${PNAME[r.provider]+', '+title(r,env)+', '+statusText(r)+'. Action: '+act.label}>
-      <${PGlyph} p=${r.provider} s=${compact?16:20}/>
-      <div class="main"><div class="ttl">${title(r,env)} ${isNew?html`<span class="newtag">New</span>`:null} ${r.sample?html`<span class="newtag" style=${{color:'#ffd60a',background:'rgba(255,214,10,.16)'}}>Sample</span>`:null}</div>
-        <div class="meta"><${Status} r=${r}/>${compact?null:html`<span class="src">· ${PNAME[r.provider]}${w?' · '+w:''}</span>`}</div></div>
-      ${compact?null:html`<button class="info" aria-label=${'Details for '+title(r,env)} aria-expanded=${st.ui.details===r.id} onClick=${e=>{e.stopPropagation(); onInfo(r.id);}}><${Ic} n="info" s=${14}/></button>`}
-      <button class="act" tabIndex="-1" onClick=${e=>{e.stopPropagation(); onAct(r.id);}}>${act.label}</button>
-    </div>
-    ${st.ui.details===r.id?html`<${Details} r=${r} env=${env}/>`:null}
-  </div>`;
-}
-function Notice({n, dispatch}){
-  if(!n) return null;
-  return html`<div class=${'notice '+(n.tone==='warn'?'warn':'')} role="status"><b>${n.title}</b>${n.body}
-    ${n.steps?html`<ol>${n.steps.map((s,i)=>html`<li key=${i}>${s}</li>`)}</ol>`:null}
-    <div class="row2"><button class="chip" onClick=${()=>dispatch({type:'DISMISS_NOTICE'})}>OK</button></div></div>`;
-}
-function SummaryLine({c, light}){
-  const parts = [];
-  if(c.sessC) parts.push(html`<span class="sumi" key="c"><${Ic} n="bang" s=${12} c="#ffb340"/><b>${c.sessC}</b> ${c.sessC===1?'needs you':'need you'}${c.reqC>c.sessC?html` <span>(${c.reqC} requests)</span>`:''}</span>`);
-  if(c.sessP) parts.push(html`<span class="sumi" key="p"><${Ic} n="maybe" s=${12} c=${light?'currentColor':'#e5e5ea'}/><b>${c.sessP}</b> may need you</span>`);
-  if(c.fail) parts.push(html`<span class="sumi" key="f"><${Ic} n="warn" s=${12} c="#ff6961"/><b>${c.fail}</b> stopped</span>`);
-  if(c.run+c.unk) parts.push(html`<span class="sumi" key="r"><b>${c.run+c.unk}</b> working</span>`);
-  if(!parts.length) parts.push(html`<span key="n">Nothing running</span>`);
-  return parts;
-}
-
-/* list shared by the island panel and the menu bar dropdown */
-function showGroupHeaders(o, compact, env){ return !compact && !(env&&(env.privateMode||env.hideWs)) && o.groups.filter(g=>!g.recent&&!g.isNew).length>1 && o.flat.length>3; }
-function ActivityList({st, dispatch, o, compact}){
-  const env = st.env, ui = st.ui;
-  const sel = id=>dispatch({type:'SELECT', id});
-  const act = id=>dispatch({type:'ACTIVATE', id});
-  const info = id=>dispatch({type:'DETAILS', id});
-  const heads = showGroupHeaders(o, compact, env);
-  const body = [];
-  o.groups.forEach(g=>{
-    if(g.recent) body.push(html`<div class="grp" key="recent"><span>Recent</span><button class="chip" onClick=${()=>dispatch({type:'CLEAR_RECENT'})}>Clear</button></div>`);
-    else if(g.isNew) body.push(html`<div class="grp" key="new"><span>${g.ws}</span><span>${g.rows.length}</span></div>`);
-    else if(heads) body.push(html`<div class="grp" key=${'g'+g.ws}><span>${env.privateMode||env.hideWs?'Workspace':g.ws}</span><span>${g.rows.length}</span></div>`);
-    g.rows.forEach(r=>body.push(html`<${Row} key=${r.id} r=${r} st=${st} sel=${ui.sel===r.id} onSel=${sel} onAct=${act} onInfo=${info} isNew=${o.appended.includes(r.id)} compact=${compact}/>`));
-  });
-  return html`<div>
-    <${Notice} n=${ui.notice} dispatch=${dispatch}/>
-    ${o.drift?html`<div class="frozenbar"><span>Order paused while you choose</span><button class="chip" onClick=${()=>dispatch({type:'UNFREEZE'})}>Sort now</button></div>`:null}
-    ${o.flat.length? body : html`<div class="empty">${st.providers.claude.on||st.providers.codex.on?'Connected · waiting for activity':'No apps connected yet.'}<br/><button class="chip" style=${{marginTop:'10px'}} onClick=${()=>dispatch({type:'ONBOARD', step:'welcome'})}>${st.providers.claude.on||st.providers.codex.on?'Connect another app':'Connect an app'}</button></div>`}
-  </div>`;
-}
-
-/* ---------- Island geometry by direction ---------- */
-function geometry(dir, surface, c, rowsN, flags){
-  const N = 185;
-  if(flags.fullscreen && surface==='collapsed') return {w:N, h:32, r:10, wl:0, wr:0};
-  if(surface==='collapsed'){
-    if(dir==='A'){ return (c.attn||flags.fail||flags.lost) ? {w:N+40, h:32, r:10, wl:0, wr:20} : {w:N, h:32, r:10, wl:0, wr:0}; }
-    if(dir==='C'){ const any = c.run+c.unk+c.attn+c.fail>0; return any? {w:N+2*96, h:32, r:12, wl:96, wr:96} : {w:N,h:32,r:10,wl:0,wr:0}; }
-    const any = c.run+c.unk+c.attn+c.fail>0 || flags.lost;
-    if(!any) return {w:N, h:32, r:10, wl:0, wr:0};
-    const wr = (c.attn||c.fail||flags.lost) ? 52 : 34;
-    return {w:N+2*Math.max(34,wr), h:32, r:12, wl:Math.max(34,wr), wr:Math.max(34,wr)};
-  }
-  if(surface==='peek'){
-    if(dir==='A') return {w:360, h:124, r:22};
-    if(dir==='C') return {w:500, h:196, r:22};
-    return {w:420, h:176, r:24};
-  }
-  // expanded
-  if(dir==='C') return {w:760, h:560, r:24};
-  const rowH = dir==='A'?46:56;
-  const extra = (flags.notice?110:0) + (flags.details?120:0) + (flags.drift?30:0) + (flags.groups?24*flags.groups:0) + (flags.recent?30:0);
-  const h = Math.min(dir==='A'?420:580, Math.max(200, 38+34+rowsN*rowH+extra+44));
-  return {w: dir==='A'?380:460, h, r:24};
-}
-
-function CommandCenter({st, dispatch, o, c, listRef}){
-  const env = st.env, ui = st.ui;
-  const f = ui.filter;
-  const visible = o.flat.filter(r=>passFilter(r,f));
-  const selRow = o.flat.find(r=>r.id===ui.sel);
-  const filters = [['all','All',o.flat.length],['need','Needs you',c.attn],['run','Working',c.run+c.unk],['fail','Stopped',c.fail]];
-  const groups = [];
-  o.groups.forEach(g=>{ const rs=g.rows.filter(r=>passFilter(r,f)); if(rs.length) groups.push({ws:g.ws, recent:g.recent, isNew:g.isNew, rows:rs}); });
-  let idx = 0;
-  return html`<div class="cc">
-    <div class="lst" role="listbox" tabIndex="0" ref=${listRef} aria-label="Tasks" aria-activedescendant=${ui.sel?'row-'+ui.sel:undefined}>
-      <div class="filters" role="group" aria-label="Filter">${filters.map(([k,l,n])=>html`<button key=${k} class="chip" aria-pressed=${f===k} onClick=${()=>dispatch({type:'FILTER',f:k})}>${l} ${n}</button>`)}</div>
-      <${Notice} n=${ui.notice} dispatch=${dispatch}/>
-      ${o.drift?html`<div class="frozenbar"><span>Order paused while you choose</span><button class="chip" onClick=${()=>dispatch({type:'UNFREEZE'})}>Sort now</button></div>`:null}
-      ${groups.map(g=>html`<div key=${'g'+g.ws}>
-        <div class="cgrp"><span>${g.recent||g.isNew||!(env.privateMode||env.hideWs)?g.ws:'Workspace'}</span><span>${g.rows.length}</span></div>
-        ${g.rows.map(r=>{ idx++; const k=idx; return html`<div key=${r.id} id=${'row-'+r.id} role="option" aria-selected=${ui.sel===r.id?'true':'false'} class=${'crow '+(r.parent?'child':'')}
-          onClick=${()=>dispatch({type:'SELECT',id:r.id})} onDoubleClick=${()=>dispatch({type:'ACTIVATE',id:r.id})} aria-label=${PNAME[r.provider]+', '+title(r,env)+', '+statusText(r)+'. Action: '+action(r).label}>
-          <span class="k">${k<=9?k:''}</span><${PGlyph} p=${r.provider} s=${16}/>
-          <span class="n">${r.parent?'↳ ':''}${title(r,env)}${o.appended.includes(r.id)?html` <span class="newtag">New</span>`:null}</span>
-          <${Status} r=${r}/><span class="dt">${action(r).label}</span></div>`; })}
-      </div>`)}
-      ${!visible.length?html`<div class="empty">Nothing in this filter</div>`:null}
-    </div>
-    <div class="side">${selRow ? html`
-      <h5>${title(selRow,env)}</h5>
-      <div style=${{marginBottom:'8px'}}><${Status} r=${selRow}/></div>
-      <${Details} r=${selRow} env=${env}/>
-      <button class="ib" style=${{marginTop:'8px',background:'#0a84ff'}} onClick=${()=>dispatch({type:'ACTIVATE',id:selRow.id})}>${action(selRow).label} ↩</button>`
-      : html`<div style=${{color:'#8e8e93'}}>Select a task to see where it runs and how sure SwarmIsland is.</div>`}
-      <div style=${{marginTop:'14px',color:'#8e8e93',lineHeight:1.6}}><kbd class="kbd">1</kbd>–<kbd class="kbd">9</kbd> select · <kbd class="kbd">F</kbd> filter<br/><kbd class="kbd">↩</kbd> open · <kbd class="kbd">esc</kbd> close</div>
-    </div>
-  </div>`;
-}
-
 /* ---------- Everyday icons (original line glyphs) ---------- */
 function Ic2(n, p, c){
   switch(n){
@@ -1025,308 +780,354 @@ function Art({idx, s=40, r=8}){
   else shape = [0,1,2,3].map(i=>html`<rect key=${i} x=${6+(i%2)*15} y=${6+Math.floor(i/2)*15} width="13" height="13" rx="3" fill=${fg} opacity=${.45+i*.15}/>`);
   return html`<svg width=${s} height=${s} viewBox="0 0 40 40" aria-hidden="true" style=${{borderRadius:r+'px', flex:'none', display:'block'}}><defs><linearGradient id=${id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color=${bg}/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient></defs><rect width="40" height="40" fill=${bg}/><rect width="40" height="40" fill=${'url(#'+id+')'}/>${shape}</svg>`;
 }
-function Ring({f, s=16, c='#ff9f0a', w=2.4}){
-  const r = (s-w)/2, C = 2*Math.PI*r, v = Math.max(0, Math.min(1, f));
-  return html`<svg width=${s} height=${s} viewBox=${'0 0 '+s+' '+s} aria-hidden="true" style=${{flex:'none',transform:'rotate(-90deg)'}}><circle cx=${s/2} cy=${s/2} r=${r} stroke="rgba(255,255,255,.2)" stroke-width=${w} fill="none"/><circle cx=${s/2} cy=${s/2} r=${r} stroke=${c} stroke-width=${w} fill="none" stroke-dasharray=${C} stroke-dashoffset=${C*(1-v)} stroke-linecap="round"/></svg>`;
-}
-function FileIcon({it, s=30}){
+function FileIcon({it, s=30, hide, bad}){
+  if(hide) return html`<span class="ficon" style=${{width:s,height:s}}><${Ic} n="doc" s=${s*.72} c="#8e8e93"/></span>`;
   const ic = it.kind==='folder'?'folder':it.kind==='url'?'link':it.kind==='text'?'note':(it.kind==='image'||it.kind==='screenshot')?'image':'doc';
   const col = {pdf:'#ff6b5e', xlsx:'#34c759', png:'#64d2ff', jpg:'#ffd60a'}[it.ext]||'#c7c7cc';
-  return html`<span class="ficon" style=${{width:s,height:s}}><${Ic} n=${ic} s=${s*.72} c=${it.state&&it.state!=='ok'?'#8e8e93':col}/>${it.ext?html`<em>${it.ext.toUpperCase()}</em>`:null}</span>`;
+  return html`<span class="ficon" data-src=${it.id} style=${{width:s,height:s}}><${Ic} n=${ic} s=${s*.72} c=${bad?'#8e8e93':col}/>${it.ext?html`<em>${it.ext.toUpperCase()}</em>`:null}</span>`;
 }
 
-/* ---------- v3: one anchored island ---------- */
+/* ---------- One panel, used by the notch and by the menu bar ---------- */
 const SURF_TITLE = {home:'Home', shelf:'Shelf', timer:'Timer', ai:'Assistants', today:'Today', more:'More', notes:'Notes and reminders', weather:'Weather and clocks', mirror:'Camera check'};
 const SURF_PARENT = {notes:'more', weather:'more', mirror:'more', today:'more'};
+const backTo = ui => ui.sheet ? SURF_TITLE[ui.view] : SURF_TITLE[SURF_PARENT[ui.view]||'home'];
 const camW = vp => vp.w < 700 ? 150 : 180;
-const B = ({cls, label, onClick, children, disabled, id, pressed, title, kind})=> html`<button id=${id} class=${'sb '+(kind||'')+' '+(cls||'')} aria-label=${label} title=${title||label} aria-pressed=${pressed} disabled=${disabled} onClick=${e=>{ e.stopPropagation(); onClick && onClick(e); }}>${children}</button>`;
-
-function aiLabel(c){
-  if(c.sessC) return c.sessC+(c.sessC===1?' task needs you':' tasks need you');
-  if(c.sessP) return c.sessP+' may need you';
-  if(c.fail) return c.fail+' stopped';
-  if(c.run+c.unk) return (c.run+c.unk)+' working';
-  return 'Assistants';
-}
-function timerLabel(L, now){
-  const T = L.timer; if(!T) return 'Timer';
-  if(T.paused!=null) return T.kind+' paused';
-  if(T.deadline<=now) return T.kind+' finished';
-  return T.kind+' until '+hm(T.deadline);
-}
-function compactOf(st, a, now){
-  const L = st.life;
-  const I = (n,c)=>html`<${Ic} n=${n} s=${15} c=${c}/>`;
-  switch(a.kind){
-    case 'media': { const tr = TRACKS[L.media.idx]; return {l:html`<${Art} idx=${L.media.idx} s=${20} r=${5}/>`, r:I(L.media.playing?'bars':'pause','#d1d1d6'), say:tr.t+', '+(L.media.playing?'playing':'paused'), t:tr.t, sub:tr.a}; }
-    case 'meeting': case 'later': return {l:I('cal','#6cb4ff'), r:html`<span class="si-cv">${fmt(a.ev.s)}</span>`, say:evTitle(st,a.ev)+' at '+fmt(a.ev.s), t:evTitle(st,a.ev), sub:fmt(a.ev.s)+(a.ev.app?' · '+a.ev.app:'')};
-    case 'inmeeting': case 'inprogress': return {l:I('video','#6cb4ff'), r:html`<span class="si-cv">Now</span>`, say:evTitle(st,a.ev)+', in progress', t:evTitle(st,a.ev), sub:(a.kind==='inmeeting'?'You joined':'Started '+fmt(a.ev.s))+(a.ev.app?' · '+a.ev.app:'')};
-    case 'timer': { const T=a.T; return {l:I('timer','#ffb340'), r:html`<span class="si-cv">${T.paused!=null?'Paused':hm(T.deadline)}</span>`, say:T.kind+(T.paused!=null?' timer paused':' timer until '+hm(T.deadline)), t:T.kind+(T.paused!=null?' paused':' until '+hm(T.deadline)), sub:T.paused!=null?mmss(T.paused)+' left':'Ends '+hm(T.deadline)}; }
-    case 'timerdone': return {l:I('check','#63d978'), r:html`<span class="si-cv">Done</span>`, say:a.T.kind+' finished', t:a.T.kind+' finished', sub:'Start a break or dismiss'};
-    case 'ai': { const n = a.c.sessC || a.c.sessP || (a.c.run+a.c.unk); return {l:I('swarm', a.c.sessC?'#ffb340':'#d1d1d6'), r:html`<span class="si-cv">${n}</span>`, say:aiLabel(a.c), t:aiLabel(a.c), sub:'Assistants'}; }
-    case 'aifail': return {l:I('warn','#ff6961'), r:html`<span class="si-cv">${a.rows.length}</span>`, say:a.rows.length+' assistant task stopped', t:a.rows.length+' assistant task stopped', sub:'Open to review'};
-    case 'shelf': return {l:I('tray','#d1d1d6'), r:html`<span class="si-cv">${L.shelf.length}</span>`, say:L.shelf.length+' on Shelf', t:'Shelf', sub:L.shelf.length+(L.shelf.length===1?' item':' items')};
-    case 'hud': return {l:I(a.hud.icon||'bolt', a.hud.icon==='bolt'?'#63d978':'#fff'), r:html`<span class="si-cv">${a.hud.sub}</span>`, say:a.hud.title+' '+a.hud.sub, t:a.hud.title, sub:a.hud.sub};
-  }
-  return null;
-}
-
-function Island({st, dispatch, t, vp, panelRef}){
-  const env = st.env, L = st.life, ui = st.ui, now = nowS(st, t);
-  const cam = camW(vp);
-  const open = ui.surface==='expanded';
-  const acts = activities(st, t);
-  const pick = compactPick(st, acts)[0];
-  const uh = !open && L.hud && L.hud.user && L.hud.until > t && !L.drag ? L.hud : null;
-  const mode = L.drag && L.drag.src==='desk' ? 'drop' : open ? 'open' : uh ? 'hud' : ui.surface==='peek' ? 'peek' : pick ? 'compact' : 'idle';
-  const hov = useRef(null);
-  const inner = useRef(null);
-  const [h, setH] = useState(32);
-  useLayoutEffect(()=>{ const el = inner.current; if(!el) return; const nh = Math.ceil(el.offsetHeight); if(Math.abs(nh-h)>1) setH(nh); });
-  useEffect(()=>()=>clearTimeout(hov.current), []);
-  useEffect(()=>{ const el = inner.current; if(!el || typeof ResizeObserver==='undefined') return; const ro = new ResizeObserver(()=>{ const nh = Math.ceil(el.offsetHeight); setH(x=>Math.abs(x-nh)>1?nh:x); }); ro.observe(el); return ()=>ro.disconnect(); }, []);
-  const openW = Math.min(520, vp.w-24);
-  const side = 52;
-  const w = mode==='open' ? openW : mode==='drop' ? Math.min(380, vp.w-24) : (mode==='peek'||mode==='hud') ? Math.min(360, vp.w-24) : mode==='compact' ? cam+side*2 : cam;
-  const height = (mode==='compact'||mode==='idle') ? 32 : h;
-  const cp = pick ? compactOf(st, pick, now) : null;
-  const enter = ()=>{ if(mode!=='compact' && mode!=='idle') return; clearTimeout(hov.current); hov.current = setTimeout(()=>dispatch({type:'PEEK'}), 180); };
-  const leave = ()=>{ clearTimeout(hov.current); if(ui.surface==='peek') dispatch({type:'UNPEEK'}); };
-  const clickable = mode!=='open' && mode!=='drop';
-  const label = 'SwarmIsland'+(cp?'. '+cp.say:'')+'. Opens Home.';
-  let body = null;
-  if(mode==='compact') body = html`<div class="si-crow" style=${{height:32}}><span class="si-side" style=${{width:side}}>${cp.l}</span><span style=${{width:cam}}></span><span class="si-side r" style=${{width:side}}>${cp.r}</span></div>`;
-  else if(mode==='peek'){ const x = cp || {t:'SwarmIsland', sub:'Music, meetings, files and timers'}; body = html`<div class="si-band"></div><div class="si-peek"><div class="si-pt">${x.t}</div><div class="si-ps">${x.sub} · Click to open</div></div>`; }
-  else if(mode==='hud') body = html`<div class="si-band"></div><div class="si-peek hud" role="status"><span class="si-hi"><${Ic} n=${uh.icon||'check'} s=${16} c="#63d978"/></span><div><div class="si-pt">${uh.title}</div>${uh.sub?html`<div class="si-ps">${uh.sub}</div>`:null}</div></div>`;
-  else if(mode==='drop') body = html`<div class="si-band"></div><div class=${'si-drop '+(L.drag.zone==='shelf'?'on':'')} data-zone="shelf"><${Ic} n="tray" s=${20}/><div><div class="si-pt">Keep in Shelf</div><div class="si-ps">Saves a reference. Nothing is sent.</div></div></div>`;
-  else if(mode==='open'){ const v = ui.view||'home';
-    body = html`<div class="si-band">${v!=='home'?html`<button class="sb plain si-back" onClick=${e=>{e.stopPropagation(); dispatch({type:'LIFE',op:'view',v:SURF_PARENT[v]||'home'});}} aria-label=${'Back to '+(SURF_PARENT[v]?'More':'Home')} title=${'Back to '+(SURF_PARENT[v]?'More':'Home')+' (⌘[)'} aria-keyshortcuts="Meta+BracketLeft"><${Ic} n="back" s=${14}/>${SURF_PARENT[v]?'More':'Home'}</button>`:null}</div>
-      <div class="si-panel" role="dialog" aria-label=${'SwarmIsland, '+SURF_TITLE[v]} tabIndex="-1" ref=${panelRef}><${PanelBody} st=${st} dispatch=${dispatch} t=${t} narrow=${openW<480} tiny=${openW<380}/></div>`; }
-  return html`<div class="si" data-mode=${mode} style=${{width:w, height}}
-      onPointerEnter=${enter} onPointerLeave=${leave}
-      onClick=${clickable?()=>{ clearTimeout(hov.current); dispatch({type:'EXPAND'}); }:null}
-      role=${clickable?'button':null} tabIndex=${clickable?0:null} aria-label=${clickable?label:null}
-      onKeyDown=${clickable?(e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); dispatch({type:'EXPAND'}); } }):null}>
-    <div class="si-clip"><div class="si-in" ref=${inner} style=${{width:w}}>${body}</div></div></div>`;
-}
-
-/* ---------- Panel body, shared by the island and the menu bar popover ---------- */
-function PanelBody({st, dispatch, t, narrow, tiny}){
-  const v = st.ui.view||'home';
-  const p = {st, dispatch, t, narrow, tiny};
-  if(v==='shelf') return html`<${ShelfSurface} ...${p}/>`;
-  if(v==='timer') return html`<${TimerSurface} ...${p}/>`;
-  if(v==='ai') return html`<${AISurface} ...${p}/>`;
-  if(v==='today') return html`<${TodaySurface} ...${p}/>`;
-  if(v==='more') return html`<${MoreSurface} ...${p}/>`;
-  if(v==='notes') return html`<${NotesSurface} ...${p}/>`;
-  if(v==='weather') return html`<${WeatherSurface} ...${p}/>`;
-  if(v==='mirror') return html`<${MirrorSurface} ...${p}/>`;
-  return html`<${HomeSurface} ...${p}/>`;
-}
-const go = (dispatch, v)=>dispatch({type:'LIFE', op:'view', v});
+const B = ({cls, label, onClick, children, disabled, id, kind})=> html`<button id=${id} class=${'sb '+(kind||'')+' '+(cls||'')} aria-label=${label} title=${label} disabled=${disabled} onClick=${onClick}>${children}</button>`;
+const go = (dispatch, v)=>dispatch({type:'VIEW', v});
 const life = (dispatch, op, x)=>dispatch(Object.assign({type:'LIFE', op}, x||{}));
+const plain = e => !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey;
 
+function aiShort(c){
+  if(c.sessC) return c.sessC+(c.sessC===1?' needs you':' need you');
+  if(c.sessP) return c.sessP+' may need you';
+  if(c.stop) return c.stop+' stopped';
+  if(c.run) return c.run+' working';
+  return c.seen ? 'No report' : 'Quiet';
+}
+const waitLabel = c => (c.by.length===1?PNAME[c.by[0]]+': ':'')+c.sessC+(c.sessC===1?' task needs you':' tasks need you');
+const waitGlyph = c => c.by.length===1 ? html`<${PGlyph} p=${c.by[0]} s=${16}/>` : html`<${Ic} n="swarm" s=${15} c="#ffb340"/>`;
+// What the closed island says: l and r are the two small areas beside the camera.
+function compactOf(st, a){
+  const L = st.life, I = (n,c)=>html`<${Ic} n=${n} s=${15} c=${c}/>`, V = x=>html`<span class="si-cv">${x}</span>`;
+  switch(a.kind){
+    case 'media': { const tr = TRACKS[L.media.idx], on = L.media.playing; return {l:html`<${Art} idx=${L.media.idx} s=${20} r=${5}/>`, r:I(on?'bars':'pause','#d1d1d6'), t:tr.t, sub:tr.a+(on?'':' · Paused')}; }
+    case 'meeting': return {l:I('cal','#6cb4ff'), r:V(fmt(a.ev.s)), t:evTitle(st,a.ev), sub:fmt(a.ev.s)+' · '+(a.ev.app||a.ev.loc||'No meeting link')};
+    case 'timer': { const T=a.T, p=T.paused!=null; return {l:I(p?'pause':'timer','#ffb340'), r:V(p?mmss(T.paused):hm(T.deadline)), t:T.kind+(p?' paused':' until '+hm(T.deadline)), sub:p?mmss(T.paused)+' left':'Ends at '+hm(T.deadline)}; }
+    case 'timerdone': return {l:I('check','#63d978'), r:V('Done'), t:a.T.kind+' finished', sub:a.T.kind==='Focus'?'Start a break or dismiss':'Dismiss when you are ready'};
+    case 'ai': return {l:waitGlyph(a.c), r:V(a.c.sessC), t:waitLabel(a.c), sub:'Your answer stays in the original app'};
+    case 'aiwork': return {l:I('swarm','#d1d1d6'), r:V(a.c.run||a.c.sessP), t:aiShort(a.c), sub:'Assistants'};
+  }
+}
+
+function PanelBody({st, dispatch, t, narrow, width}){
+  const v = st.ui.view, p = {st, dispatch, t, narrow, width};
+  const C = {home:HomeSurface, shelf:ShelfSurface, timer:TimerSurface, ai:AISurface, today:TodaySurface, more:MoreSurface, notes:NotesSurface, weather:WeatherSurface, mirror:MirrorSurface}[v];
+  return html`<${C} key=${st.epoch+v} ...${p}/>`;
+}
+// Back and the panel look the same in both hosts.
+function Panel({st, dispatch, t, vp, panelRef, width, top}){
+  const ui = st.ui, b = backTo(ui);
+  return html`<div class=${'si-band'+(ui.view==='home'?' bare':'')}>${ui.view!=='home'?html`<button class="sb plain si-back" onClick=${()=>dispatch({type:'BACK'})} aria-label=${'Back to '+b} title=${'Back to '+b+' (⌘[)'} aria-keyshortcuts="Meta+BracketLeft"><${Ic} n="back" s=${14}/>${b}</button>`:null}</div>
+    <div class="si-panel" role="dialog" aria-label=${'SwarmIsland, '+SURF_TITLE[ui.view]} tabIndex="-1" ref=${panelRef} style=${{maxHeight:Math.max(120, vp.h-top-8)}}><${PanelBody} st=${st} dispatch=${dispatch} t=${t} narrow=${width<480} width=${width}/></div>`;
+}
+function DropZone({st}){ const n = st.life.drag.items.length;
+  return html`<div class="si-band"></div><div class=${'si-drop '+(st.life.drag.zone==='shelf'?'on':'')} data-zone="shelf"><${Ic} n="tray" s=${20}/><div><div class="si-pt">Keep ${n>1?n+' files ':''}in Shelf</div><div class="si-ps">Saves a reference. Nothing is sent.</div></div></div>`; }
+function HudLine({st}){ const h = hudView(st, st.life.hud);
+  return html`<div class="si-peek hud" role="status"><span class="si-hi"><${Ic} n=${h.icon} s=${16} c=${h.icon==='warn'?'#ffb340':'#63d978'}/></span><div><div class="si-pt">${h.title}</div>${h.sub?html`<div class="si-ps">${h.sub}</div>`:null}</div></div>`; }
+// A charger or headphone message waits for a calm moment. A result of your own action always shows.
+function hudFits(st, pick){ const h = st.life.hud; return !!h && !isOpen(st) && !st.life.drag && !modal(st) && (!h.system || (st.ui.surface!=='peek' && (!pick || pick.kind==='media' || pick.kind==='timer'))); }
+
+function Island({st, dispatch, t, vp, panelRef, pick:live}){
+  const ui = st.ui, cam = camW(vp), open = isOpen(st), drop = st.life.drag && st.life.drag.from==='desk';
+  const dwell = useRef(null), inner = useRef(null), heldRef = useRef(null);
+  const [h, setH] = useState(32), [foc, setFoc] = useState(false);
+  // While the pointer reads Peek or the keyboard sits on the island, keep the same activity if it is still valid.
+  const held = heldRef.current, keep = (foc || ui.surface==='peek') && held && stillValid(st, held, t);
+  const pick = keep ? refresh(st, held, live) : live;
+  useEffect(()=>{ heldRef.current = pick; });
+  const hud = hudFits(st, foc ? {kind:'held'} : pick);
+  const mode = drop ? 'drop' : open ? 'open' : ui.surface==='peek' ? 'peek' : hud ? 'hud' : pick ? 'compact' : 'idle';
+  useLayoutEffect(()=>{ const el = inner.current, nh = Math.ceil(el.offsetHeight); if(Math.abs(nh-h)>1) setH(nh); });
+  useEffect(()=>{ const el = inner.current, ro = new ResizeObserver(()=>{ const nh = Math.ceil(el.offsetHeight); setH(x=>Math.abs(x-nh)>1?nh:x); }); ro.observe(el); return ()=>{ ro.disconnect(); clearTimeout(dwell.current); }; }, []);
+  useEffect(()=>{ if(open || drop) clearTimeout(dwell.current); }, [open, drop]);
+  // A focused element that leaves the page sends no blur event, so check after each render.
+  useLayoutEffect(()=>{ if(foc && !inner.current.contains(document.activeElement)) setFoc(false); });
+  const side = st.env.largerText ? 64 : 52, fit = x=>Math.min(x, vp.w-24);
+  const w = {open:fit(520), drop:fit(380), peek:fit(360), hud:fit(360), compact:cam+side*2, idle:cam}[mode];
+  const height = (mode==='compact'||mode==='idle') ? 32 : h;
+  const enter = ()=>{ if(mode!=='compact' && mode!=='idle') return; clearTimeout(dwell.current); dwell.current = setTimeout(()=>dispatch({type:'PEEK'}), 180); };
+  const leave = ()=>{ clearTimeout(dwell.current); dispatch.ifPeek(); };
+  const expand = via=>e=>{ e.stopPropagation(); clearTimeout(dwell.current); dispatch({type:'EXPAND', via}); };
+  const cp = pick ? compactOf(st, pick) : null;
+  const also = pick && pick.also ? compactOf(st, pick.also).t : null;
+  const wings = cp && html`<div class="si-crow"><button class="si-wing" data-k="home" style=${{width:side}} aria-label=${'SwarmIsland. '+cp.t+', '+cp.sub+'.'+(also?' Also: '+also+'.':'')+' Opens Home.'} onClick=${expand()}>${cp.l}</button><span style=${{width:cam}}></span>${
+    pick.kind==='ai' ? html`<button class="si-wing" data-k="wait" style=${{width:side}} aria-label=${waitLabel(pick.c)+'. Show it.'} onClick=${expand('wait')}>${cp.r}</button>` : html`<span class="si-wing" style=${{width:side}} aria-hidden="true">${cp.r}</span>`}</div>`;
+  let body = null;
+  if(mode==='compact') body = wings;
+  else if(mode==='peek') body = html`${wings||html`<div class="si-band"></div>`}<div class="si-peek"><div class="si-pt">${cp?cp.t:'SwarmIsland'}</div><div class="si-ps">${cp?cp.sub:'Music, meetings, files and timers'}</div>${also?html`<div class="si-ps">Also: ${also}</div>`:null}
+    <div class="si-ps">${pick&&pick.kind==='ai'?'Click the number to show the task, or here for Home':'Click to open Home'}</div></div>`;
+  else if(mode==='hud') body = html`<div class="si-band"></div><${HudLine} st=${st}/>`;
+  else if(mode==='drop') body = html`<${DropZone} st=${st}/>`;
+  else if(mode==='open') body = html`<${Panel} st=${st} dispatch=${dispatch} t=${t} vp=${vp} panelRef=${panelRef} width=${w} top=${38}/>`;
+  return html`<div class="si" data-mode=${mode} style=${{width:w, height}} onPointerEnter=${enter} onPointerLeave=${leave} onFocus=${()=>setFoc(true)} onBlur=${()=>setFoc(false)}
+      onClick=${mode==='open'||mode==='drop'?null:expand()}><div class="si-clip"><div class="si-in" ref=${inner} style=${{width:w}}>${body}</div></div></div>`;
+}
+function refresh(st, p, live){ // same activity, current numbers
+  const L = st.life; if(p.kind===live?.kind) return live;
+  if(p.kind==='ai') return {kind:'ai', c:counts(view(st))};
+  if(p.kind==='timer') return {kind:'timer', T:L.timer};
+  return p;
+}
+function stillValid(st, p, t){
+  const L = st.life, now = nowS(st, t);
+  if(p.kind==='media') return !!(L.modules.media && L.media);
+  if(p.kind==='timer') return !!(L.timer && !L.timer.done);
+  if(p.kind==='timerdone') return !!(L.timer && L.timer.done);
+  if(p.kind==='ai') return L.modules.ai && counts(view(st)).sessC>0;
+  if(p.kind==='meeting') return calOn(L) && L.joined!==p.ev.id && ahead(L, now).some(e=>e.id===p.ev.id);
+  return false;
+}
+
+/* ---------- Home ---------- */
 function MusicBlock({st, dispatch}){
-  const L = st.life, M = L.media;
-  if(!L.modules.media) return null;
+  const M = st.life.media;
   if(!M) return html`<div class="si-music"><span class="si-art0"><${Ic} n="music" s=${22} c="#8e8e93"/></span>
     <div class="si-mtxt"><div class="si-t">Not playing</div><div class="si-s">Music and podcasts appear here</div>
-      <div class="si-ctl"><button class="sb" onClick=${e=>{e.stopPropagation(); life(dispatch,'mstart',{idx:0});}}><${Ic} n="play" s=${12}/>Play Evening Walk</button></div></div></div>`;
-  const tr = TRACKS[M.idx], siblings = TRACKS.filter(x=>x.p===tr.p).length;
+      <div class="si-ctl"><button class="sb" onClick=${()=>life(dispatch,'mstart')}><${Ic} n="play" s=${12}/>Play Evening Walk</button></div></div></div>`;
+  const tr = TRACKS[M.idx];
   return html`<div class="si-music" role="group" aria-label="Now playing">
     <${Art} idx=${M.idx} s=${60} r=${12}/>
-    <div class="si-mtxt"><div class="si-t" title=${tr.t}>${tr.t}</div><div class="si-s">${tr.a}${tr.p!=='Music'?' · '+tr.p:''}</div>
+    <div class="si-mtxt"><div class="si-t">${tr.t}</div><div class="si-s">${tr.a}${tr.p!=='Music'?' · '+tr.p:''}${M.playing?'':' · Paused at '+mmss(Math.floor(M.pos))}</div>
       <div class="si-ctl">
-        ${siblings>1?html`<${B} kind="ic" label="Previous track" onClick=${()=>life(dispatch,'mprev')}><${Ic} n="prev" s=${14}/><//>`:null}
+        <${B} kind="ic" label="Previous track" onClick=${()=>life(dispatch,'mprev')}><${Ic} n="prev" s=${14}/><//>
         <${B} kind="ic play" id="si-play" label=${M.playing?'Pause':'Play'} onClick=${()=>life(dispatch,'mtoggle')}><${Ic} n=${M.playing?'pause':'play'} s=${16}/><//>
-        ${siblings>1?html`<${B} kind="ic" label="Next track" onClick=${()=>life(dispatch,'mnext')}><${Ic} n="next" s=${14}/><//>`:null}
+        <${B} kind="ic" label="Next track" onClick=${()=>life(dispatch,'mnext')}><${Ic} n="next" s=${14}/><//>
       </div></div></div>`;
 }
 function MeetingBlock({st, dispatch, t}){
-  const L = st.life; if(!L.modules.calendar) return null;
-  const now = nowS(st, t);
-  if(L.perms.calendar!=='granted') return html`<div class="si-meet"><div class="si-t">Meetings</div><div class="si-s">${L.perms.calendar==='denied'?'Calendar access is off':'See your next meeting here'}</div>
-    <div class="si-ctl"><button class="sb" onClick=${e=>{e.stopPropagation(); life(dispatch,'askperm',{perm:'calendar'});}}>Show meetings</button></div></div>`;
-  const nx = nextMeetings(L, now)[0];
+  const L = st.life, now = nowS(st, t), p = L.perms.calendar;
+  if(p==='denied') return html`<div class="si-meet"><div class="si-t">Calendar access is off</div><div class="si-s wrap">Turn it on in System Settings › Privacy. Everything else works without it.</div></div>`;
+  if(p!=='granted') return html`<div class="si-meet"><div class="si-t">Meetings</div><div class="si-s">${L.permWait?'Waiting for macOS…':'See your next meeting here'}</div>
+    <div class="si-ctl"><button class="sb" id="si-askcal" onClick=${()=>life(dispatch,'askperm',{perm:'calendar'})}>Show meetings</button></div></div>`;
+  const nx = homeMeeting(st, now);
   if(!nx) return html`<div class="si-meet"><div class="si-t">No more meetings</div><div class="si-s">Your calendar is clear today</div></div>`;
-  const joined = L.joined===nx.id;
   const started = nx.s*60 <= now;
-  const where = nx.app || nx.loc || 'No meeting link';
   return html`<div class="si-meet" role="group" aria-label="Next meeting">
-    <div class="si-t" title=${evTitle(st,nx)}>${evTitle(st,nx)}</div>
-    <div class="si-s">${joined?'In meeting · '+nx.app:(started?'Started '+fmt(nx.s):fmt(nx.s))+' · '+where}</div>
-    <div class="si-ctl">${joined ? html`<button class="sb" onClick=${e=>{e.stopPropagation(); dispatch({type:'FOCUS',app:'Meeting'}); dispatch({type:'COLLAPSE',restore:false});}}>Show meeting</button>`
-      : nx.app ? html`<button class="sb primary" id="si-join" onClick=${e=>{e.stopPropagation(); life(dispatch,'join',{id:nx.id});}}>Join</button>`
-      : html`<button class="sb" onClick=${e=>{e.stopPropagation(); go(dispatch,'today'); dispatch({type:'UI',patch:{sheet:'event:'+nx.id}});}}>View event</button>`}</div></div>`;
+    <div class="si-t">${evTitle(st,nx)}</div>
+    <div class="si-s">${L.joined===nx.id?'In meeting · '+nx.app:(started?'Started '+fmt(nx.s):fmt(nx.s))+' · '+(nx.app||nx.loc||'No meeting link')}</div>
+    <div class="si-ctl">${L.joined===nx.id ? html`<button class="sb" onClick=${()=>dispatch({type:'FOCUS',app:'Meeting',close:true})}>Show meeting</button>`
+      : nx.app ? html`<button class="sb primary" id="si-join" onClick=${()=>life(dispatch,'join',{id:nx.id})}>Join</button>`
+      : html`<button class="sb" onClick=${()=>{ go(dispatch,'today'); dispatch({type:'SHEET',v:'event:'+nx.id}); }}>View event</button>`}</div></div>`;
 }
-function HomeSurface({st, dispatch, t, narrow, tiny}){
-  const L = st.life, M = L.modules, now = nowS(st, t);
-  const T = L.timer, done = T && T.paused==null && T.deadline<=now;
-  const c = counts(view(st));
-  const music = html`<${MusicBlock} st=${st} dispatch=${dispatch}/>`;
-  const meet = html`<${MeetingBlock} st=${st} dispatch=${dispatch} t=${t}/>`;
-  const both = M.media && M.calendar;
-  const navBtn = (k, icon, text, extra)=>html`<button key=${k} class=${'sb nav '+(extra||'')} onClick=${e=>{e.stopPropagation(); go(dispatch,k);}}><${Ic} n=${icon} s=${14}/><span>${text}</span></button>`;
+function HomeSurface({st, dispatch, t, narrow, width}){
+  const L = st.life, M = L.modules, T = M.timer ? L.timer : null, c = counts(view(st)), both = M.media && M.calendar;
+  const tiles = [];
+  if(M.shelf) tiles.push(['shelf','tray','Shelf', L.shelf.length ? L.shelf.length+(L.shelf.length===1?' file':' files') : 'Empty']);
+  tiles.push(['timer','timer','Timer', !T ? 'Off' : T.done ? 'Finished' : T.paused!=null ? 'Paused' : 'Until '+hm(T.deadline)]);
+  if(M.ai) tiles.push(['ai','swarm','Assistants', aiShort(c), c.sessC?'attn':'']);
+  tiles.push(['more','more','More','Settings']);
+  const cols = (width-20)/tiles.length < (st.env.largerText?132:98) ? 2 : tiles.length;
   return html`<div class="si-home">
-    ${(M.media||M.calendar)?html`<div class=${'si-main '+(narrow?'stack':'')}>${music}${both?html`<i class="si-div" aria-hidden="true"></i>`:null}${meet}</div>`:html`<div class="si-main"><div class="si-s">Nothing to show. Turn on music, meetings and more in Settings.</div></div>`}
-    ${done?html`<div class="si-note" role="status"><${Ic} n="check" s=${14} c="#63d978"/><span>${T.kind} finished</span><span class="sp"></span>
-      ${T.kind==='Focus'?html`<button class="sb primary" onClick=${e=>{e.stopPropagation(); life(dispatch,'tstart',{dur:300,kind:'Break'});}}>Start break</button>`:null}
-      <button class="sb" onClick=${e=>{e.stopPropagation(); life(dispatch,'tack');}}>Dismiss</button></div>`:null}
-    <nav class="si-nav" aria-label="SwarmIsland sections">
-      ${M.shelf?navBtn('shelf','tray', L.shelf.length?'Shelf · '+L.shelf.length:'Shelf'):null}
-      ${navBtn('timer','timer', T&&!done?timerLabel(L,now):'Timer', T&&!done?'live':'')}
-      ${M.ai?navBtn('ai','swarm', aiLabel(c), c.sessC?'attn':''):null}
-      <span class="sp"></span>
-      ${navBtn('more','more','More')}
-      ${(narrow||(M.ai&&T))?null:html`<button class="sb nav" onClick=${e=>{e.stopPropagation(); dispatch({type:'SETTINGS',tab:'general'});}}><${Ic} n="gear" s=${14}/><span>Settings</span></button>`}
-    </nav></div>`;
+    ${M.media||M.calendar?html`<div class=${'si-main '+(narrow?'stack':'')}>${M.media?html`<${MusicBlock} st=${st} dispatch=${dispatch}/>`:null}${both?html`<i class="si-div" aria-hidden="true"></i>`:null}${M.calendar?html`<${MeetingBlock} st=${st} dispatch=${dispatch} t=${t}/>`:null}</div>`
+      :html`<div class="si-main"><div class="si-s wrap">Nothing to show. Turn on music, meetings and more in Settings.</div></div>`}
+    <nav class="si-nav" aria-label="SwarmIsland sections" style=${{gridTemplateColumns:'repeat('+cols+',minmax(0,1fr))'}}>${tiles.map(([k,icon,label,sub,x])=>html`<button key=${k} id=${'nav-'+k} class=${'si-tile '+(x||'')} onClick=${()=>go(dispatch,k)}><${Ic} n=${icon} s=${16}/><span><b>${label}</b><small>${sub}</small></span></button>`)}</nav>
+    ${T&&T.done?html`<${TimerDone} T=${T} dispatch=${dispatch}/>`:null}</div>`;
+}
+// Added below the existing controls so nothing moves under the pointer.
+function TimerDone({T, dispatch}){
+  return html`<div class="si-note after" role="group" aria-label="Timer finished"><${Ic} n="check" s=${14} c="#63d978"/><span>${T.kind} finished at ${hm(T.deadline)}</span><span class="sp"></span>
+    ${T.kind==='Focus'?html`<button class="sb primary" onClick=${()=>life(dispatch,'tstart',{dur:300,kind:'Break'})}>Start break</button>`:null}
+    <button class="sb" onClick=${()=>life(dispatch,'tack')}>Dismiss</button></div>`;
 }
 
-function ShelfSurface({st, dispatch}){
-  const L = st.life, items = L.shelf, pv = priv(st);
-  const [sel, setSel] = useState(null);
-  if(st.ui.sheet==='share' && L.share){ const S = L.share, it = S.item;
-    return html`<div class="si-sheet" role="group" aria-label="Share">
-      <h2 class="si-h">${S.step==='sent'?'Sent':'Share “'+fileName(st,it)+'”'}</h2>
-      ${S.step==='sent' ? html`<p class="si-s">Sent to ${RECIPIENTS.find(r=>r.id===S.to).n}. This is a simulation, so nothing left your Mac.</p>
-        <div class="si-acts"><span class="sp"></span><button class="sb primary" onClick=${()=>life(dispatch,'shareclose')}>Done</button></div>`
-      : html`<p class="si-s">Choose who receives it. Nothing is sent until you press Send.</p>
-        <div class="si-list" role="radiogroup" aria-label="Recipient">${RECIPIENTS.map(r=>html`<button key=${r.id} role="radio" aria-checked=${S.to===r.id} class="si-li pick" onClick=${()=>life(dispatch,'shareto',{to:r.id})}><span class="radio" aria-hidden="true"></span><span>${r.n}</span></button>`)}</div>
-        <div class="si-acts"><button class="sb" onClick=${()=>life(dispatch,'shareclose')}>Cancel</button><span class="sp"></span><button class="sb primary" disabled=${!S.to} onClick=${()=>life(dispatch,'sharesend')}>Send</button></div>`}
-    </div>`; }
+/* ---------- Shelf ---------- */
+function ShelfSurface({st, dispatch, narrow}){
+  const L = st.life, items = L.shelf, hide = priv(st), sheet = st.ui.sheet;
+  if(sheet==='share' && L.share) return html`<${ShareSheet} st=${st} dispatch=${dispatch}/>`;
+  if(sheet==='samples') return html`<${SampleSheet} st=${st} dispatch=${dispatch}/>`;
+  const sel = L.sel, bad = badOf(L, sel), ready = sel.length>0 && !bad.length;
+  const reason = it => availOf(L,it.src)==='missing' ? 'File unavailable. It was moved or deleted.' : 'File unavailable. Access was revoked.';
+  const listKeys = e=>moveIn(e, '.si-file input[type=checkbox]');
   return html`<div>
-    <h2 class="si-h">Shelf<span class="si-hs">Files you are moving. SwarmIsland keeps a reference, never a copy.</span></h2>
-    ${items.length ? html`<div class="si-list" role="list">${items.map((it,i)=>{ const bad = it.state!=='ok';
-      return html`<div key=${it.id} role="listitem" class=${'si-file '+(bad?'bad':'')}>
-        <span class="si-thumb" onPointerDown=${e=>!bad && window.__beginDrag && window.__beginDrag(e, it, 'shelf')} title=${bad?'':'Drag into a window'}>${pv?html`<${Ic} n="doc" s=${20} c="#8e8e93"/>`:html`<${FileIcon} it=${it} s=${32}/>`}</span>
-        <div class="si-ft"><div class="si-t sm">${fileName(st,it)}</div><div class="si-s">${bad?(it.state==='missing'?'File unavailable. It was moved or deleted.':'Folder access not allowed'):(it.ext?it.ext.toUpperCase():it.kind==='folder'?'Folder':'Link')+' · '+it.size}</div></div>
-        ${bad ? html`<button class="sb" data-item onClick=${()=>life(dispatch,'unstage',{id:it.id})}>Remove from Shelf</button>`
-          : html`<button class="sb" data-item onClick=${()=>life(dispatch,'insert',{id:it.id, win:'Pages'})}>Insert</button>
-            <button class="sb" onClick=${()=>life(dispatch,'share',{item:it, step:'airdrop'})}>Share…</button>
-            <${B} kind="ic sep" label=${'Remove '+fileName(st,it)+' from Shelf'} onClick=${()=>life(dispatch,'unstage',{id:it.id})}><${Ic} n="trash" s=${14}/><//>`}
-      </div>`; })}</div>`
-    : html`<div class="si-empty"><${Ic} n="tray" s=${22} c="#8e8e93"/><div><div class="si-t sm">Drop a file on the notch to keep it here</div><div class="si-s">Or try it with a sample screenshot.</div></div><button class="sb" onClick=${()=>life(dispatch,'addsample')}>Add sample file</button></div>`}
-    ${L.removed?html`<div class="si-note" role="status"><span>Removed “${fileName(st,L.removed.item)}”. The original file is unchanged.</span><span class="sp"></span><button class="sb" onClick=${()=>life(dispatch,'undoremove')}>Undo</button></div>`:null}
+    <h2 class="si-h row1"><span>Shelf<span class="si-hs">${items.length} of ${CAP.shelf} files. SwarmIsland keeps a reference, never a copy.</span></span>${items.length?html`<button class="sb" id="si-pick" onClick=${()=>dispatch({type:'SHEET',v:'samples'})}>Add files…</button>`:null}</h2>
+    ${items.length ? html`<div class="si-list files" role="list" onKeyDown=${listKeys}>${items.map(it=>{ const f = SRC[it.src], no = availOf(L,it.src)!=='ok', on = sel.includes(it.id), nm = fileName(st,it.src);
+      return html`<div key=${it.id} role="listitem" class=${'si-file '+(no?'bad ':'')+(on?'on':'')}>
+        <label><input type="checkbox" class="si-ck" checked=${on} aria-label=${'Select '+nm+(no?', unavailable':'')} onChange=${()=>life(dispatch,'shelfsel',{id:it.id})}/>
+        <span class="si-thumb" onPointerDown=${e=>!no && dispatch.drag(e, on?items.filter(x=>sel.includes(x.id)).map(x=>x.src):[it.src], 'shelf')}><${FileIcon} it=${f} s=${32} hide=${hide} bad=${no}/></span>
+        <span class="si-ft"><span class="si-t sm full">${nm}</span><span class="si-s wrap">${no?reason(it):(f.kind==='folder'?'Folder':f.ext.toUpperCase())+' · '+f.size}</span></span></label>
+        ${no ? html`<button class="sb" onClick=${()=>life(dispatch,'unstage',{ids:[it.id]})}>Remove from Shelf</button>`:null}
+      </div>`; })}</div>
+      ${bad.length?html`<div class="si-note after warn"><${Ic} n="warn" s=${14} c="#ffb340"/><span>${bad.length} of ${sel.length} selected ${sel.length===1?'is':'files is'} unavailable: ${bad.map(b=>fileName(st,b.src)).join(', ')}</span><span class="sp"></span><button class="sb" onClick=${()=>life(dispatch,'deselbad')}>Deselect</button></div>`:null}
+      <div class=${'si-acts '+(narrow?'grid2':'')} role="group" aria-label="Actions for selected files">
+        <button class="sb" disabled=${!ready} onClick=${()=>life(dispatch,'insert',{win:'Pages'})}>Insert in document</button>
+        <button class="sb" disabled=${!ready} onClick=${()=>life(dispatch,'insert',{win:'Mail'})}>Attach to Mail</button>
+        ${L.modules.share?html`<button class="sb" id="si-share" disabled=${!ready} onClick=${()=>life(dispatch,'share')}>Share…</button>`:null}
+        <button class="sb quiet" disabled=${!sel.length} onClick=${()=>life(dispatch,'unstage',{ids:sel})}>Remove</button></div>
+      <p class="si-foot">${sel.length?sel.length+' selected. You can also drag a picture from the list into a window.':'Select a file to use it, or drag its picture into a window.'}</p>`
+    : html`<div class="si-empty"><${Ic} n="tray" s=${22} c="#8e8e93"/><div><div class="si-t sm full">Drop a file on the ${st.env.display==='notch'?'notch':'menu bar panel'} to keep it here</div><div class="si-s wrap">Or try it with sample files.</div></div><button class="sb" onClick=${()=>life(dispatch,'stage',{srcs:['f1']})}>Add sample file</button><button class="sb" id="si-pick" onClick=${()=>dispatch({type:'SHEET',v:'samples'})}>Choose files…</button></div>`}
+    ${L.removed?html`<div class="si-note after" role="status"><span>Removed ${L.removed.items.length===1?'“'+fileName(st,L.removed.items[0].x.src)+'”':L.removed.items.length+' files'}. The original is unchanged.</span><span class="sp"></span><button class="sb" onClick=${()=>life(dispatch,'undoremove')}>Undo</button></div>`:null}
   </div>`;
 }
+function SampleSheet({st, dispatch}){
+  const L = st.life, [sel, setSel] = useState([]), room = CAP.shelf-L.shelf.length, has = s=>L.shelf.some(x=>x.src===s);
+  return html`<div role="group" aria-labelledby="smp-h" onKeyDown=${e=>moveIn(e, 'input[type=checkbox]:not(:disabled)')}>
+    <h2 class="si-h" id="smp-h">Choose sample files<span class="si-hs">Shelf holds ${CAP.shelf}. Room for ${room} more.</span></h2>
+    <div class="si-list">${DESK_FILES.map(f=>{ const on = sel.includes(f.id), off = has(f.id) || (!on && sel.length>=room); return html`<label key=${f.id} class=${'si-li '+(off?'off':'')}><input type="checkbox" class="si-ck" checked=${on} disabled=${off} onChange=${()=>setSel(on?sel.filter(x=>x!==f.id):sel.concat(f.id))}/><${FileIcon} it=${f} s=${28} hide=${priv(st)}/><span class="si-ft"><span class="si-t sm full">${fileName(st,f.id)}</span><span class="si-s">${has(f.id)?'Already on Shelf':f.size}</span></span></label>`; })}</div>
+    <div class="si-acts"><button class="sb" onClick=${()=>dispatch({type:'BACK'})}>Cancel</button><span class="sp"></span><button class="sb primary" disabled=${!sel.length} onClick=${()=>life(dispatch,'stage',{srcs:sel})}>${sel.length?'Add '+sel.length+' to Shelf':'Add to Shelf'}</button></div></div>`;
+}
+function ShareSheet({st, dispatch}){
+  const L = st.life, S = L.share, its = L.shelf.filter(x=>S.ids.includes(x.id)), bad = badOf(L, S.ids), to = RECIPIENTS.find(r=>r.id===S.to);
+  const what = its.length===1 ? '“'+fileName(st,its[0].src)+'”' : its.length+' files';
+  if(S.step==='sent') return html`<div role="group" aria-labelledby="sh-h"><h2 class="si-h" id="sh-h">Sent</h2><p class="si-s wrap" role="status">Sent ${S.n===1?'1 file':S.n+' files'} to ${recipient(st,to)}. This is a simulation, so nothing left your Mac.</p>
+    <div class="si-acts"><span class="sp"></span><button class="sb primary" onClick=${()=>dispatch({type:'BACK'})}>Done</button></div></div>`;
+  return html`<div role="group" aria-labelledby="sh-h"><h2 class="si-h" id="sh-h">Share ${what}<span class="si-hs">Choose who receives it. Nothing is sent until you press Send.</span></h2>
+    ${its.length>1?html`<p class="si-s wrap">${its.map(x=>fileName(st,x.src)).join(', ')}</p>`:null}
+    <fieldset class="si-list"><legend class="sr">Recipient</legend>${RECIPIENTS.map(r=>html`<label key=${r.id} class="si-li"><input type="radio" class="si-ck" name="to" checked=${S.to===r.id} onChange=${()=>life(dispatch,'shareto',{to:r.id})}/><span>${recipient(st,r)}</span></label>`)}</fieldset>
+    ${bad.length?html`<div class="si-note after warn" role="alert"><${Ic} n="warn" s=${14} c="#ffb340"/><span>File unavailable: ${bad.map(b=>fileName(st,b.src)).join(', ')}. Nothing was sent.</span><span class="sp"></span><button class="sb" onClick=${()=>life(dispatch,'unstage',{ids:bad.map(b=>b.id)})}>Remove from Shelf</button></div>`:null}
+    <div class="si-acts"><button class="sb" onClick=${()=>dispatch({type:'BACK'})}>Cancel</button><span class="sp"></span><button class="sb primary" disabled=${!S.to||bad.length>0} onClick=${()=>life(dispatch,'sharesend',{ix:S.ix})}>Send</button></div></div>`;
+}
+// Up and Down move inside one list only. They never leave it and never act.
+function moveIn(e, sel){
+  if((e.key!=='ArrowDown'&&e.key!=='ArrowUp')||!plain({metaKey:e.metaKey,ctrlKey:e.ctrlKey,altKey:e.altKey})||e.target.type==='radio'||e.target.tagName==='SELECT') return;
+  const items = Array.from(e.currentTarget.querySelectorAll(sel)), i = items.indexOf(e.target); if(i<0) return;
+  e.preventDefault(); items[Math.max(0, Math.min(items.length-1, i+(e.key==='ArrowDown'?1:-1)))].focus();
+}
 
+/* ---------- Timer ---------- */
 function TimerSurface({st, dispatch, t}){
   const L = st.life, T = L.timer, now = nowS(st, t);
-  const [mins, setMins] = useState(15);
-  if(st.ui.sheet==='custom') return html`<div class="si-sheet" role="group" aria-label="Custom timer">
-    <h2 class="si-h">Custom timer</h2>
-    <div class="si-step"><${B} kind="ic" label="Decrease by 5 minutes" disabled=${mins<=5} onClick=${()=>setMins(Math.max(5,mins-5))}>−<//>
-      <label class="si-num"><input id="si-mins" type="number" min="1" max="180" value=${mins} onChange=${e=>setMins(Math.max(1,Math.min(180,+e.target.value||1)))} aria-label="Minutes"/><span>min</span></label>
-      <${B} kind="ic" label="Increase by 5 minutes" disabled=${mins>=180} onClick=${()=>setMins(Math.min(180,mins+5))}>+<//></div>
-    <div class="si-acts"><button class="sb" onClick=${()=>dispatch({type:'UI',patch:{sheet:null}})}>Cancel</button><span class="sp"></span><button class="sb primary" onClick=${()=>{ life(dispatch,'tstart',{dur:mins*60, kind:'Timer'}); dispatch({type:'UI',patch:{sheet:null}}); }}>Start ${mins} min</button></div></div>`;
-  if(T){ const done = T.paused==null && T.deadline<=now; const rem = T.paused!=null ? T.paused : T.deadline-now;
-    return html`<div>
+  const [mins, setMins] = useState('15'), n = /^\d+$/.test(mins) ? +mins : 0, ok = n>=1 && n<=180;
+  if(st.ui.sheet==='custom') return html`<form aria-labelledby="cu-h" onSubmit=${e=>{ e.preventDefault(); if(ok) life(dispatch,'tstart',{dur:n*60, kind:'Timer'}); }}>
+    <h2 class="si-h" id="cu-h">Custom timer</h2>
+    <div class="si-step"><button type="button" class="sb ic" aria-label="Decrease by 5 minutes" disabled=${n<=5} onClick=${()=>setMins(String(Math.max(5,n-5)))}>−</button>
+      <label class="si-num"><input id="si-mins" type="text" inputMode="numeric" maxLength="3" value=${mins} onChange=${e=>setMins(e.target.value)} aria-label="Minutes" aria-invalid=${!ok} aria-describedby="cu-n"/><span>min</span></label>
+      <button type="button" class="sb ic" aria-label="Increase by 5 minutes" disabled=${n>=180} onClick=${()=>setMins(String(Math.min(180,n+5)))}>+</button></div>
+    <p class="si-foot" id="cu-n">From 1 to 180 minutes</p>
+    <div class="si-acts"><button type="button" class="sb" onClick=${()=>dispatch({type:'BACK'})}>Cancel</button><span class="sp"></span><button class="sb primary" disabled=${!ok}>${ok?'Start '+n+' min':'Start'}</button></div></form>`;
+  if(T) return html`<div>
       <h2 class="si-h">${T.kind}</h2>
-      <div class="si-timer">
-        <div class="si-big" aria-live="off">${done?'0:00':mmss(rem)}</div>
-        <div class="si-s">${done?'Finished at '+hm(T.deadline):T.paused!=null?'Paused':'Ends at '+hm(T.deadline)}</div>
-      </div>
-      <div class="si-acts">${done ? html`${T.kind==='Focus'?html`<button class="sb primary" onClick=${()=>life(dispatch,'tstart',{dur:300,kind:'Break'})}>Start break · 5 min</button>`:null}<button class="sb" onClick=${()=>life(dispatch,'tack')}>Dismiss</button>`
-        : html`<button class="sb primary" id="si-tpause" onClick=${()=>life(dispatch, T.paused!=null?'tresume':'tpause')}>${T.paused!=null?'Resume':'Pause'}</button>
-          <span class="sp"></span><button class="sb quiet" onClick=${()=>life(dispatch,'tend')}>End timer</button>`}</div>
-    </div>`; }
-  return html`<div>
-    <h2 class="si-h">Timer</h2>
+      <div class="si-big" role="timer">${T.done?'0:00':mmss(T.paused!=null?T.paused:T.deadline-now)}</div>
+      <div class="si-s">${T.done?'Finished at '+hm(T.deadline):T.paused!=null?'Paused':'Ends at '+hm(T.deadline)}</div>
+      ${T.done?html`<${TimerDone} T=${T} dispatch=${dispatch}/>`:html`<div class="si-acts"><button class="sb primary" id="si-tpause" onClick=${()=>life(dispatch, T.paused!=null?'tresume':'tpause')}>${T.paused!=null?'Resume':'Pause'}</button>
+          <span class="sp"></span><button class="sb quiet" onClick=${()=>life(dispatch,'tend')}>End timer</button></div>`}</div>`;
+  return html`<div><h2 class="si-h">Timer</h2>
     <div class="si-presets">
       <button class="sb primary big" id="si-focus" onClick=${()=>life(dispatch,'tstart',{dur:1500,kind:'Focus'})}><${Ic} n="timer" s=${16}/>Focus · 25 min</button>
       <button class="sb big" onClick=${()=>life(dispatch,'tstart',{dur:300,kind:'Break'})}>Break · 5 min</button>
-      <button class="sb big" onClick=${()=>dispatch({type:'UI',patch:{sheet:'custom'}})}>Custom…</button></div>
-    ${L.endedTimer?html`<div class="si-note" role="status"><span>${L.endedTimer.kind} timer ended</span><span class="sp"></span><button class="sb" onClick=${()=>life(dispatch,'tundo')}>Undo</button></div>`:null}
-  </div>`;
+      <button class="sb big" id="si-custom" onClick=${()=>dispatch({type:'SHEET',v:'custom'})}>Custom…</button></div>
+    ${L.endedTimer?html`<div class="si-note after" role="status"><span>${L.endedTimer.kind} timer ended</span><span class="sp"></span><button class="sb" onClick=${()=>life(dispatch,'tundo')}>Undo</button></div>`:null}</div>`;
 }
 
+/* ---------- Assistants ---------- */
+const KIND_LOOK = r => r.lost&&r.kind!=='p' ? ['unlink','#b0b0b5'] : KIND_ICON[r.kind];
+function Details({r, st}){
+  const P = PNAME[r.provider], conf = r.kind==='c' ? P+' reported '+(r.requests.length>1?r.requests.length+' independent requests.':'this request.')
+    : r.kind==='p' ? (r.lost?'The connection was lost while a request was open. It may already be answered.':'A notification arrived without a request ID. It may already be answered.')
+    : r.kind==='u' ? (r.note==='missing-start'?'SwarmIsland started watching after this task began.':r.lost?'No connection. This is the last known state.':'Reconnected. Waiting for the next event.')
+    : r.kind==='e' ? 'The session ended.' : 'Reported by '+P+'.';
+  return html`<dl class="det" aria-label="Details">
+    <dt>Runs in</dt><dd>${r.host==='desktop'?P+' app on this Mac':r.host==='tmux'?P+' in Terminal (tmux)':P+' in Terminal'}</dd>
+    ${wsLabel(st,r)?html`<dt>Workspace</dt><dd>${r.ws}</dd>`:null}
+    <dt>Status</dt><dd>${conf}</dd>
+    ${r.requests.map((q,i)=>html`<dt key=${q.rid}>Request ${i+1}</dt><dd key=${q.rid+'d'} class="reqline">${q.kind==='permission'?'Permission':'Question'}, waiting since ${fmt(q.at)} · ${q.rid}</dd>`)}
+    <dt>Opens</dt><dd>${r.route.why?WHY_TEXT[r.route.why]:DEST_TEXT[r.route.type]}</dd>
+    <dt>Last event</dt><dd>${fmt(Math.max(r.lastAt, ...r.requests.map(q=>q.at)))}</dd><dt>Session</dt><dd>${r.id} · ${r.pane}</dd></dl>`;
+}
+// One focus model: the row is one tab stop. Its buttons follow. Only the focused thing reacts to Return.
+function Row({r, st, dispatch, sel, stop}){
+  const open = st.ui.details===r.id, label = actionLabel(r), nm = title(st,r), [icon,col] = KIND_LOOK(r), p = r.parent && st.sessions.find(s=>s.id===r.parent);
+  return html`<div role="rowgroup"><div id=${'row-'+r.id} data-row=${r.id} role="row" aria-selected=${sel} tabIndex=${stop?0:-1} class="row"
+      aria-label=${nm+(wsLabel(st,r)?', '+r.ws:'')+'. '+statusText(r)+'. Return: '+label+'.'}
+      onFocus=${e=>{ if(e.target===e.currentTarget && !sel) dispatch({type:'SELECT', id:r.id}); }}
+      onKeyDown=${e=>{ if(e.target===e.currentTarget && e.key==='Enter' && plain(e)){ e.preventDefault(); dispatch({type:'ACTIVATE', id:r.id}); } }}>
+      <span role="gridcell" class="glyph"><${PGlyph} p=${r.provider} s=${20}/></span>
+      <span role="gridcell" class="main"><span class="ttl">${nm}${r.sample?html` <span class="newtag">Sample</span>`:null}</span>
+        <span class=${'st '+KIND_CLASS[r.kind]}><${Ic} n=${icon} s=${12} c=${col}/><span>${statusText(r)}</span></span>
+        <span class="src">${[p?'Subtask of '+title(st,p):null, wsLabel(st,r)].filter(Boolean).join(' · ')}</span></span>
+      <span role="gridcell" class="btns"><button class="info" tabIndex=${stop?0:-1} aria-label=${'Details for '+nm} aria-expanded=${open} onClick=${()=>dispatch({type:'DETAILS', id:r.id})}><${Ic} n="info" s=${16}/></button>
+        <button class="act" tabIndex=${stop?0:-1} onClick=${()=>dispatch({type:'ACTIVATE', id:r.id})}>${label}</button></span></div>
+    ${open?html`<div role="row"><div role="gridcell"><${Details} r=${r} st=${st}/></div></div>`:null}</div>`;
+}
 function AISurface({st, dispatch}){
-  const o = ordered(st), c = counts(o.rows);
-  return html`<div>
-    <h2 class="si-h">Assistants<span class="si-hs"><${SummaryLine} c=${c}/></span></h2>
-    <div class="si-ai" role="listbox" aria-label="Assistant tasks" aria-activedescendant=${st.ui.sel?'row-'+st.ui.sel:null}><${ActivityList} st=${st} dispatch=${dispatch} o=${o}/></div>
-    <p class="si-foot">SwarmIsland shows status and opens the right place. It never answers or approves for you.</p>
-  </div>`;
+  const o = ordered(st), c = counts(o.rows), ui = st.ui, n = ui.notice && noticeView(st, ui.notice);
+  const stop = o.flat.find(r=>r.id===ui.sel) ? ui.sel : o.flat[0] && o.flat[0].id, on = st.providers.claude.on||st.providers.codex.on;
+  const keys = e=>{ const d = {ArrowDown:1, ArrowUp:-1, Home:-999, End:999}[e.key]; if(!d || e.metaKey||e.ctrlKey||e.altKey) return;
+    const at = e.target.closest('[data-row]'); if(!at) return; e.preventDefault();
+    const i = o.flat.findIndex(r=>r.id===at.dataset.row), to = o.flat[Math.max(0, Math.min(o.flat.length-1, i+d))];
+    if(to) document.getElementById('row-'+to.id).focus(); };
+  const sum = [[c.sessC, c.sessC===1?'needs you':'need you'],[c.sessP,'may need you'],[c.run,'working'],[c.stop,'stopped'],[c.seen,'not reporting']].filter(x=>x[0]).map(x=>x.join(' ')).join(' · ');
+  const meta = k=>k==='new'?['new','New since you chose','At the end so your list stays in place']:SECTIONS.find(s=>s[0]===k);
+  return html`<div><h2 class="si-h">Assistants<span class="si-hs">${sum||(o.rows.length?'Nothing is running':on?'Connected. Waiting for activity.':'No assistant is connected')}</span></h2>
+    ${o.rows.length ? html`<div class="si-ai" onKeyDown=${keys}>${o.groups.map(g=>{ const [k,h,sub] = meta(g.k), rec = k==='recent', show = !rec || ui.recent;
+      return html`<section key=${k} class=${'sect '+k} aria-labelledby=${'sec-'+k}>
+        ${rec ? html`<div class="grp"><button class="sb plain" id="sec-recent" aria-expanded=${ui.recent} onClick=${()=>dispatch({type:'RECENT'})}><span class=${'tri '+(ui.recent?'on':'')}><${Ic} n="chev" s=${12}/></span>Recent · ${g.rows.filter(r=>!r.gone).length}</button>${show?html`<button class="sb plain" onClick=${()=>dispatch({type:'CLEAR_RECENT'})}>Clear</button>`:null}</div>`
+          : html`<div class="grp"><h3 id=${'sec-'+k}>${h}</h3>${sub?html`<span>${sub}</span>`:null}</div>`}
+        ${show?html`<div role="grid" aria-labelledby=${'sec-'+k}>${g.rows.map(r=>r.gone?html`<div key=${r.id} class="row gone">This task has ended</div>`:html`<${Row} key=${r.id} r=${r} st=${st} dispatch=${dispatch} sel=${ui.sel===r.id} stop=${stop===r.id}/>`)}</div>`:null}</section>`; })}</div>`
+      : html`<div class="si-empty"><div class="si-s wrap">${on?'Tasks appear here when an assistant reports them.':'Everything else works without an assistant.'}</div><button class="sb" onClick=${()=>dispatch({type:'ONBOARD', step:'aipick', patch:{interests:['ai']}})}>${on?'Connect another app':'Connect an app'}</button></div>`}
+    ${n?html`<div class=${'notice '+(n.warn?'warn':'')} role="status" tabIndex="-1" key=${ui.notice.n}><b>${n.title}</b>${n.body}${n.steps?html`<ol>${n.steps.map((s,i)=>html`<li key=${i}>${s}</li>`)}</ol>`:null}<div><button class="sb" onClick=${()=>dispatch({type:'DISMISS_NOTICE'})}>OK</button></div></div>`:null}
+    ${o.drift?html`<div class="frozenbar"><span>Order paused while you choose</span><button class="sb" onClick=${()=>dispatch({type:'SORT'})}>Sort now</button></div>`:null}
+    <p class="si-foot">SwarmIsland shows status and opens the right place. It never answers or approves for you.</p></div>`;
 }
 
+/* ---------- More and its views ---------- */
 function TodaySurface({st, dispatch, t}){
-  const L = st.life, now = nowS(st, t);
-  const evs = L.events.filter(e=>!e.dupOf).sort((a,b)=>a.s-b.s);
+  const L = st.life, now = nowS(st, t), evs = L.events.filter(e=>!e.dupOf).sort((a,b)=>a.s-b.s), dups = L.events.length-evs.length;
   const sh = st.ui.sheet && st.ui.sheet.startsWith('event:') ? L.events.find(e=>e.id===st.ui.sheet.slice(6)) : null;
-  if(L.perms.calendar!=='granted') return html`<div><h2 class="si-h">Today</h2><div class="si-empty"><div class="si-s">Allow calendar access to see today’s meetings. SwarmIsland never changes events.</div><button class="sb" onClick=${()=>life(dispatch,'askperm',{perm:'calendar'})}>Show meetings</button></div></div>`;
-  if(sh){ const ov = overlaps(L, sh);
-    return html`<div class="si-sheet" role="group" aria-label="Event details">
-      <h2 class="si-h">${evTitle(st,sh)}</h2>
+  if(L.perms.calendar!=='granted') return html`<div><h2 class="si-h">Today</h2><div class="si-empty"><div class="si-s wrap">${L.perms.calendar==='denied'?'Calendar access is off. Turn it on in System Settings › Privacy.':'Allow calendar access to see today’s meetings. SwarmIsland never changes events.'}</div>${L.perms.calendar==='denied'?null:html`<button class="sb" onClick=${()=>life(dispatch,'askperm',{perm:'calendar'})}>Show meetings</button>`}</div></div>`;
+  if(sh){ const ov = overlaps(L, sh), past = (sh.s+sh.d)*60<=now;
+    return html`<div role="group" aria-labelledby="ev-h"><h2 class="si-h" id="ev-h">${evTitle(st,sh)}</h2>
       <dl class="si-dl"><dt>Time</dt><dd>${fmt(sh.s)} to ${fmt(sh.s+sh.d)}</dd><dt>Where</dt><dd>${sh.app?sh.app+' (online)':sh.loc||'Not set'}${sh.app&&sh.loc?' · '+sh.loc:''}</dd>
         ${ov.length?html`<dt>Overlaps</dt><dd>${ov.map(x=>evTitle(st,x)+' at '+fmt(x.s)).join(', ')}</dd>`:null}
         ${!sh.app?html`<dt>Link</dt><dd>This event has no meeting link</dd>`:null}</dl>
-      <div class="si-acts"><button class="sb" onClick=${()=>dispatch({type:'UI',patch:{sheet:null}})}>Close</button><span class="sp"></span>${sh.app?html`<button class="sb primary" onClick=${()=>life(dispatch,'join',{id:sh.id})}>Join</button>`:null}</div></div>`; }
-  const dups = L.events.filter(e=>e.dupOf).length;
+      <div class="si-acts"><button class="sb" onClick=${()=>dispatch({type:'BACK'})}>Close</button><span class="sp"></span>${sh.app&&!past?html`<button class="sb primary" onClick=${()=>life(dispatch,'join',{id:sh.id})}>Join</button>`:null}</div></div>`; }
   return html`<div><h2 class="si-h">Today<span class="si-hs">${DAY_LONG}</span></h2>
-    <div class="si-list" role="list">${evs.map(e=>{ const past = (e.s+e.d)*60<=now; return html`<div key=${e.id} role="listitem" class=${'si-ev '+(past?'past':'')}>
-      <span class="si-evt">${fmt(e.s)}</span><div class="si-ft"><div class="si-t sm">${evTitle(st,e)}</div><div class="si-s">${e.app||e.loc||'No location'}${overlaps(L,e).length?' · overlaps':''}</div></div>
-      ${past?null:html`<button class="sb" data-item onClick=${()=>dispatch({type:'UI',patch:{sheet:'event:'+e.id}})}>${e.app?'Details':'View event'}</button>`}</div>`; })}</div>
+    <div class="si-list" role="list" onKeyDown=${e=>moveIn(e,'button')}>${evs.map(e=>{ const past = (e.s+e.d)*60<=now; return html`<div key=${e.id} role="listitem" class=${'si-ev '+(past?'past':'')}>
+      <span class="si-evt">${fmt(e.s)}</span><div class="si-ft"><div class="si-t sm full">${evTitle(st,e)}</div><div class="si-s">${past?'Ended · ':''}${e.app||e.loc||'No location'}${overlaps(L,e).length?' · overlaps':''}</div></div>
+      ${past?null:html`<button class="sb" id=${'ev-'+e.id} aria-label=${(e.app?'Details: ':'View event: ')+evTitle(st,e)} onClick=${()=>dispatch({type:'SHEET',v:'event:'+e.id})}>${e.app?'Details':'View event'}</button>`}</div>`; })}</div>
     ${dups?html`<p class="si-foot">${dups} duplicate invitation hidden.</p>`:null}</div>`;
 }
-
-function MoreSurface({st, dispatch, narrow}){
-  const env = st.env, L = st.life, M = L.modules; const crowded = M.ai && L.timer;
-  const row = (k, icon, label, sub, on)=>html`<button key=${k} class="si-li" data-item onClick=${on||(()=>go(dispatch,k))}><${Ic} n=${icon} s=${16}/><span class="si-ft"><span class="si-t sm">${label}</span>${sub?html`<span class="si-s">${sub}</span>`:null}</span><${Ic} n="chev" s=${12}/></button>`;
-  const tog = (k, label, sub)=>html`<label key=${k} class="si-li tog"><span class="si-ft"><span class="si-t sm">${label}</span><span class="si-s">${sub}</span></span><input type="checkbox" class="sw" checked=${!!env[k]} onChange=${e=>dispatch({type:'ENV',patch:{[k]:e.target.checked}})}/></label>`;
-  return html`<div><h2 class="si-h">More</h2>
-    <div class="si-list">
+function Toggle({env, dispatch, k, label, sub}){ return html`<label class="si-li tog"><span class="si-ft"><span class="si-t sm full">${label}</span><span class="si-s wrap">${sub}</span></span><input type="checkbox" class="sw" checked=${!!env[k]} onChange=${e=>dispatch({type:'ENV',patch:{[k]:e.target.checked}})}/></label>`; }
+function MoreSurface({st, dispatch}){
+  const env = st.env, L = st.life, M = L.modules;
+  const row = (k, icon, label, sub, on)=>html`<button key=${k} id=${'nav-'+k} class="si-li" onClick=${on||(()=>go(dispatch,k))}><${Ic} n=${icon} s=${16}/><span class="si-ft"><span class="si-t sm full">${label}</span><span class="si-s wrap">${sub}</span></span><${Ic} n="chev" s=${12}/></button>`;
+  return html`<div><h2 class="si-h row1"><span>More</span><button class="sb" onClick=${()=>dispatch({type:'SETTINGS',tab:'general'})}><${Ic} n="gear" s=${14}/>Settings</button></h2>
+    <div class="si-list" onKeyDown=${e=>moveIn(e,'button,input,select')}>
       ${M.calendar?row('today','cal','Today','All of today’s meetings'):null}
-      ${row('notes','note','Notes and reminders','Quick note, today’s reminders')}
-      ${row('weather','sun','Weather and clocks', L.city)}
-      ${row('mirror','cam','Camera check','Check how you look before a call')}
+      ${M.reminders?row('notes','note','Notes and reminders','Quick note, today’s reminders'):null}
+      ${M.weather||M.clock?row('weather','sun','Weather and clocks', L.city):null}
+      ${M.mirror?row('mirror','cam','Camera check','Check how you look before a call'):null}
       ${!M.ai?row('aiset','swarm','Assistants','Optional. Off until you connect one.',()=>dispatch({type:'SETTINGS',tab:'assistants'})):null}
-      ${tog('quiet','Quiet mode','No pop-up updates. Meetings and timers still show.')}
-      ${tog('privateMode','Private mode','Hides titles, names and file previews for screen sharing')}
-      ${narrow||crowded?row('settings','gear','Settings','Choose what appears in the island',()=>dispatch({type:'SETTINGS',tab:'general'})):null}
+      <label class="si-li tog"><span class="si-ft"><span class="si-t sm full">Closed island shows</span><span class="si-s wrap">Your choice stays while it is active</span></span><select class="si-selc" value=${L.chosen||''} onChange=${e=>life(dispatch,'choose',{v:e.target.value})}><option value="">Automatic</option><option value="music">Music</option><option value="meeting">Next meeting</option><option value="timer">Timer</option>${M.ai?html`<option value="assistants">Assistants</option>`:null}</select></label>
+      <${Toggle} env=${env} dispatch=${dispatch} k="privateMode" label="Private mode" sub="Hides titles, names and file previews for screen sharing"/>
+      <${Toggle} env=${env} dispatch=${dispatch} k="quiet" label="Quiet mode" sub="No charger or headphone messages. Meetings and timers still show."/>
     </div></div>`;
 }
 function NotesSurface({st, dispatch}){
-  const L = st.life; const [txt, setTxt] = useState('');
-  const save = kind=>{ life(dispatch,'capture',{kind, text:txt}); setTxt(''); };
+  const L = st.life, [txt, setTxt] = useState(''), save = kind=>{ life(dispatch,'capture',{kind, text:txt}); setTxt(''); };
   return html`<div><h2 class="si-h">Notes and reminders</h2>
-    <div class="si-cap"><input id="si-note" type="text" placeholder="Type a note" aria-label="Quick note" value=${txt} onInput=${e=>setTxt(e.target.value)} onKeyDown=${e=>{ if(e.key==='Enter' && txt.trim()){ e.preventDefault(); save('Note'); } }}/>
-      <button class="sb" disabled=${!txt.trim()} onClick=${()=>save('Note')}>Save note</button><button class="sb" disabled=${!txt.trim()} onClick=${()=>save('Reminder')}>Add reminder</button></div>
-    ${L.captures.length?html`<p class="si-foot">Saved: ${L.captures.slice(0,2).map(c=>c.kind+' “'+(priv(st)?'hidden':c.text)+'”').join(', ')}</p>`:null}
-    <div class="si-list" role="list" aria-label="Reminders">${L.reminders.map(r=>html`<label key=${r.id} class="si-li tog" role="listitem"><input type="checkbox" checked=${r.done} onChange=${()=>life(dispatch,'remdone',{id:r.id})}/><span class="si-ft"><span class=${'si-t sm '+(r.done?'done':'')}>${priv(st)?'Reminder':r.t}</span><span class=${'si-s '+(r.over&&!r.done?'warn':'')}>${r.due}</span></span></label>`)}</div></div>`;
+    <form class="si-cap" onSubmit=${e=>{ e.preventDefault(); if(txt.trim()) save('Note'); }}><input id="si-note" type="text" maxLength="200" placeholder="Type a note" aria-label="Quick note" value=${txt} onChange=${e=>setTxt(e.target.value)}/>
+      <button class="sb" disabled=${!txt.trim()}>Save note</button><button type="button" class="sb" disabled=${!txt.trim()} onClick=${()=>save('Reminder')}>Add reminder</button></form>
+    ${L.captures.length?html`<p class="si-foot" role="status">Saved: ${L.captures.slice(0,2).map(c=>c.kind+' “'+(priv(st)?'hidden':c.text)+'”').join(', ')}</p>`:null}
+    <div class="si-list" role="group" aria-label="Reminders" onKeyDown=${e=>moveIn(e,'input')}>${L.reminders.map(r=>html`<label key=${r.id} class="si-li tog"><input type="checkbox" class="si-ck" checked=${r.done} onChange=${()=>life(dispatch,'remdone',{id:r.id})}/><span class="si-ft"><span class=${'si-t sm full '+(r.done?'done':'')}>${priv(st)?'Reminder':r.t}</span><span class=${'si-s '+(r.over&&!r.done?'warn':'')}>${r.due}${r.over&&!r.done?' · overdue':''}</span></span></label>`)}</div></div>`;
 }
-function WeatherSurface({st, t}){
-  const L = st.life, C = CITIES[L.city], now = nowS(st, t);
+function WeatherSurface({st}){
+  const L = st.life, C = CITIES[L.city];
   return html`<div><h2 class="si-h">Weather and clocks</h2>
-    <div class="si-wx"><div><div class="si-big sm">${C.now[0]}°</div><div class="si-s">${L.city} · ${C.now[1]} · H ${C.hl[0]}° L ${C.hl[1]}°</div></div>
+    <div class="si-wx"><div><div class="si-big sm">${C.now[0]}°</div><div class="si-s wrap">${L.city} · ${C.now[1]} · H ${C.hl[0]}° L ${C.hl[1]}°</div></div>
       <div class="si-fc">${C.f.map(f=>html`<div key=${f[0]}><span class="si-s">${f[0]}</span><b>${f[1]}°</b><span class="si-s">${f[2]}</span></div>`)}</div></div>
-    <div class="si-clocks">${L.clocks.map(n=>{ const d = CITIES[n].off - CITIES[L.city].off; return html`<div key=${n}><span class="si-s">${n}</span><b>${hm(now + d*3600 + 86400)}</b></div>`; })}</div>
+    <div class="si-clocks">${L.clocks.map(n=>html`<div key=${n}><span class="si-s">${n}</span><b>${hm(L.shown+(CITIES[n].off-C.off)*3600+86400)}</b></div>`)}</div>
     <p class="si-foot">Uses the city you choose in Settings. Location is never used.</p></div>`;
 }
 function MirrorSurface({st, dispatch}){
   const L = st.life, p = L.perms.camera;
   return html`<div><h2 class="si-h">Camera check</h2>
-    ${L.mirror ? html`<div class="si-mirror" aria-label="Camera preview, synthetic image"><div class="face"></div></div>
-      <div class="si-acts"><span class="si-s">The camera is on only while this view is open.</span><span class="sp"></span><button class="sb" onClick=${()=>life(dispatch,'mirror',{v:false})}>Turn off camera</button></div>`
-    : html`<div class="si-empty"><${Ic} n="cam" s=${22} c="#8e8e93"/><div class="si-s">${p==='denied'?'Camera access is off. Turn it on in System Settings › Privacy.':'See yourself before a call. The camera turns off when you close the island.'}</div>
-      ${p==='denied'?null:html`<button class="sb primary" onClick=${()=>p==='granted'?life(dispatch,'mirror',{v:true}):life(dispatch,'askperm',{perm:'camera'})}>Turn on camera</button>`}</div>`}</div>`;
+    ${L.mirror ? html`<div class="si-mirror" role="img" aria-label="Camera preview, synthetic image"><div class="face"></div></div>
+      <div class="si-acts"><span class="si-s wrap">The camera is on only while this view is open.</span><span class="sp"></span><button class="sb" onClick=${()=>life(dispatch,'mirror',{v:false})}>Turn off camera</button></div>`
+    : html`<div class="si-empty"><${Ic} n="cam" s=${22} c="#8e8e93"/><div class="si-s wrap">${p==='denied'?'Camera access is off. Turn it on in System Settings › Privacy. You can still join meetings.':L.permWait?'Waiting for macOS…':'See yourself before a call. The camera turns off when you leave this view.'}</div>
+      ${p==='denied'?null:html`<button class="sb primary" id="si-askcam" disabled=${!!L.permWait} onClick=${()=>p==='granted'?life(dispatch,'mirror',{v:true}):life(dispatch,'askperm',{perm:'camera'})}>Turn on camera</button>`}</div>`}</div>`;
 }
 
-/* ---------- Menu bar + dropdown ---------- */
-function Dropdown({st, dispatch, listRef}){
-  const o = ordered(st); const c = counts(o.rows);
-  return html`<div class="drop" style=${{right:200}} role="dialog" aria-label="SwarmIsland activity">
-    <div class="dh"><b>SwarmIsland</b><span class="pill">${c.attn?c.attn+' need attention':'Up to date'}</span></div>
-    <div class="dsum"><${SummaryLine} c=${c} light=${true}/></div>
-    <div class="dl" role="listbox" tabIndex="0" ref=${listRef} aria-label="Tasks" aria-activedescendant=${st.ui.sel?'row-'+st.ui.sel:undefined}><${ActivityList} st=${st} dispatch=${dispatch} o=${o} light=${true}/></div>
-    <div class="df">
-      <button class="mitem" onClick=${()=>dispatch({type:'ENV', patch:{privateMode:!st.env.privateMode}})}><span>${st.env.privateMode?'Turn off private mode':'Private mode'}</span><span>⌥P</span></button>
-      <button class="mitem" onClick=${()=>dispatch({type:'SETTINGS', tab:'general'})}><span>Settings…</span><span>⌘,</span></button>
-      <button class="mitem" onClick=${()=>dispatch({type:'COLLAPSE'})}><span>Close</span><span>esc</span></button>
-    </div></div>`;
-}
-
-/* ---------- Onboarding ---------- */
+/* ---------- Setup window ---------- */
 const PROVIDERS = [
   {id:'claude-desktop', name:'Claude (desktop app)', note:'Code tab on this Mac', p:'claude'},
   {id:'codex-desktop', name:'Codex (desktop app)', note:'Local threads on this Mac', p:'codex'},
@@ -1335,16 +1136,12 @@ const PROVIDERS = [
   {id:'other', name:'Another app', note:'Chat, Cowork, cloud sessions and others', p:null},
 ];
 
-function Seg({value, opts, onChange, label}){
-  return html`<div class="seg" role="group" aria-label=${label}>${opts.map(([v,l])=>html`<button key=${v} aria-pressed=${value===v} onClick=${()=>onChange(v)}>${l}</button>`)}</div>`;
-}
 const EVENTS = [
   ['start','Start task',false],['complete','Complete task',true],['input','Request input',true],['permission','Request permission',true],
-  ['reminder','Duplicate reminder',true],['hint','Possible wait (no ID)',true],['resolve','Answer in original app',true],['fail','Fail task',true],
+  ['earlier','Earlier request',true],['reminder','Duplicate reminder',true],['hint','Possible wait (no ID)',true],['resolve','Answer in original app',true],['fail','Fail task',true],
   ['interrupt','Interrupt task',true],['child','Add child agent',true],['replace','Replace in same pane',true],['ambiguous','Ambiguous destination',true],
   ['gone','Destination closed',true],['unknown','Incomplete observation',true],['end','Session ended',true],['silence','One hour of silence',false],
 ];
-/* ---------- Onboarding ---------- */
 function Onboarding({st, dispatch}){
   const ob = st.onboarding; if(!ob) return null;
   const go = (step, patch)=>dispatch({type:'ONBOARD', step, patch});
@@ -1421,30 +1218,31 @@ function Onboarding({st, dispatch}){
 /* ---------- Extra desktop windows ---------- */
 function MailWin({st, active, onFocus}){
   const items = st.life.inserted.filter(x=>x.win==='Mail');
-  return html`<${Win} x=${880} y=${130} w=${470} h=${430} title="New Message" active=${active} onFocus=${onFocus} dropwin="Mail">
+  return html`<${Win} id="Mail" x=${880} y=${130} w=${470} h=${430} title="New Message" active=${active} onFocus=${onFocus} dropwin="Mail">
     <div class="mail"><div class="mf"><span>To:</span><b>Finance team</b></div><div class="mf"><span>Subject:</span><b>Q4 numbers</b></div>
       <div class="mbody">Hi all,<br/><br/>Attaching the latest files for Thursday’s review.<br/><br/>Thanks</div>
-      <div class="matt">${items.length?items.map((x,i)=>html`<span key=${i} class="attc"><${FileIcon} it=${x} s=${18}/>${fileName(st,x)}</span>`):html`<span class="note">Drag a file from the Shelf here to attach it</span>`}</div></div><//>`;
+      <div class="matt">${items.length?items.map(x=>html`<span key=${x.n} class="attc"><${FileIcon} it=${SRC[x.src]} s=${18} hide=${priv(st)}/>${fileName(st,x.src)}</span>`):html`<span class="note">Drag a file from the Shelf here to attach it</span>`}</div></div><//>`;
 }
 function MeetingWin({st, active, onFocus, dispatch}){
   const L = st.life, e = L.events.find(x=>x.id===L.joined);
-  return html`<${Win} x=${170} y=${96} w=${820} h=${560} title=${e?(priv(st)?'Meeting':e.t)+' · '+e.app:'Meeting'} active=${active} onFocus=${onFocus}>
+  return html`<${Win} id="Meeting" x=${170} y=${96} w=${820} h=${560} title=${e?evTitle(st,e)+' · '+e.app:'Meeting'} active=${active} onFocus=${onFocus}>
     <div class="meet">${['You','Hana','Minh','Linh'].map((n,i)=>html`<div key=${n} class="tile" style=${{background:['#2c3e50','#4a3b5c','#3b5c4a','#5c4a3b'][i]}}><span>${n}</span></div>`)}
       <div class="mbar"><span class="note" style=${{color:'#ccc'}}>Synthetic meeting window · no audio or video</span><button class="leave" onClick=${()=>dispatch({type:'LIFE',op:'leave'})}>Leave</button></div></div><//>`;
 }
 function PermDialog({st, dispatch}){
   const d = st.life.dialog; if(!d) return null;
-  const cal = d.perm==='calendar';
-  return html`<div class="alert" role="alertdialog" aria-label="Permission request"><div class="mark sm"><${Ic} n=${cal?'cal':'cam'} s=${26} c="#fff"/></div>
-    <b>“SwarmIsland” would like to access your ${cal?'calendar':'camera'}.</b>
-    <p>${cal?'SwarmIsland shows today’s meetings and a Join button. It never changes events.':'Used only for the mirror view, and only while it is open.'}</p>
-    <div class="ab"><button class="nbtn" onClick=${()=>dispatch({type:'LIFE',op:'perm',perm:d.perm,v:'denied'})}>Don’t Allow</button><button class="nbtn primary" onClick=${()=>dispatch({type:'LIFE',op:'perm',perm:d.perm,v:'granted'})}>Allow</button></div>
+  const cal = d.perm==='calendar', answer = v=>dispatch({type:'LIFE', op:'answer', ix:d.ix, v});
+  return html`<div class="scrim2"></div><div class="alert" role="alertdialog" aria-modal="true" aria-labelledby="ask-t" aria-describedby="ask-d"><div class="mark sm"><${Ic} n=${cal?'cal':'cam'} s=${26} c="#fff"/></div>
+    <b id="ask-t">“SwarmIsland” would like to access your ${cal?'calendar':'camera'}.</b>
+    <p id="ask-d">${cal?'SwarmIsland shows today’s meetings and a Join button. It never changes events.':'Used only for Camera check, and only while it is open.'}</p>
+    <div class="ab"><button class="nbtn" onClick=${()=>answer('denied')}>Don’t Allow</button><button class="nbtn primary" onClick=${()=>answer('granted')}>Allow</button></div>
     <span class="ptag" style=${{marginTop:'6px'}}>Simulated system dialog</span></div>`;
 }
 
 /* ---------- Window fitting: real pixels, no scaling ---------- */
+let viewport = {w:1512, h:982}; // set by App before each render
 function fitWin(id, x, y, w, h){
-  const vp = window.__vp || {w:1512, h:982};
+  const vp = viewport;
   const top = 44, bottom = vp.w < 900 ? 112 : vp.h < 560 ? 10 : 78, side = vp.w < 700 ? 8 : 16;
   const icons = vp.w >= 900 ? 116 : 0;
   const availW = vp.w - side*2 - (id==='Pages' ? icons : 0), availH = Math.max(120, vp.h - top - bottom);
@@ -1457,48 +1255,50 @@ function fitWin(id, x, y, w, h){
 }
 
 /* ---------- Menu bar ---------- */
-function MenuBar({st, dispatch, t, vp}){
-  const env = st.env, L = st.life;
-  const c = counts(view(st));
+// Real text widths, so a menu title never ends up behind the island.
+const ruler = document.createElement('canvas').getContext('2d');
+const textW = (s, weight)=>{ ruler.font = (weight||400)+' 13.5px -apple-system, BlinkMacSystemFont, system-ui, sans-serif'; return Math.ceil(ruler.measureText(s).width); };
+const ITEM = 20; // horizontal padding of one menu bar item and the gap after it
+function MenuBar({st, dispatch, vp, pick}){
+  const env = st.env, L = st.life, c = counts(view(st)), notch = env.display==='notch', open = isOpen(st);
   const app = st.settings||st.onboarding ? 'SwarmIsland' : st.focus;
-  const menus = {Pages:['File','Edit','Insert','Format','Arrange','View','Window','Help'], Claude:['File','Edit','View','Window','Help'], Codex:['File','Edit','View','Window','Help'], Terminal:['Shell','Edit','View','Window','Help'], SwarmIsland:['Window','Help'], Mail:['File','Edit','View','Mailbox','Message','Window','Help'], Meeting:['Meeting','View','Window','Help']}[app]||['File','Edit','View','Window','Help'];
-  const notch = env.display==='notch';
-  const half = notch ? (vp.w - camW(vp))/2 - 16 : vp.w/2 - 16;
-  let used = 30 + app.length*8.4 + 14; const left = [];
-  for(const m of menus){ const wv = m.length*7.6 + 16; if(used + wv > half) break; used += wv; left.push(m); }
-  const P = L.power, camOn = L.mirror || L.joined;
-  const statusItem = html`<button key="si" class="statusitem" aria-haspopup="dialog" aria-expanded=${notch?st.ui.surface==='expanded':st.ui.menu} aria-label=${'SwarmIsland'+(L.modules.ai&&c.sessC?'. '+aiLabel(c):'')}
-      onClick=${e=>{ e.stopPropagation(); if(notch){ st.ui.surface==='expanded' ? dispatch({type:'COLLAPSE'}) : dispatch({type:'EXPAND'}); } else dispatch({type:'MENU'}); }}>
-      <${Ic} n="swarm" s=${15}/>${L.modules.ai && c.sessC && !env.locked ? html`<span class="cnt">${c.sessC}</span>`:null}</button>`;
-  const rightAll = [
-    [44, html`<span key="clock" class="tab">${hm(nowS(st,t))}</span>`],
-    [36, env.menuEntry || !notch ? statusItem : null],
-    [40, html`<span key="batt" class="batt" aria-label=${'Battery '+P.level+'%'+(P.charging?', charging':'')}><svg width="24" height="12" viewBox="0 0 26 13" aria-hidden="true"><rect x=".5" y=".5" width="22" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".5"/><rect x="2.5" y="2.5" width=${Math.max(1.5,18*P.level/100)} height="8" rx="2" fill=${P.level<=10&&!P.charging?'#ff453a':'currentColor'}/></svg>${P.charging?html`<${Ic} n="bolt" s=${11}/>`:null}</span>`],
-    [26, html`<span key="wifi" aria-hidden="true"><${Ic} n="wifi" s=${15}/></span>`],
-    [74, html`<span key="day">${DAY_LABEL}</span>`],
-    [14, camOn ? html`<span key="cam" class="camdot" title="Camera in use" aria-label="Camera in use"></span>` : null],
-  ];
-  let ru = 0; const right = [];
-  for(const [wv, el] of rightAll){ if(!el) continue; if(ru + wv > half) break; ru += wv; right.unshift(el); }
-  return html`<div class="menubar" role="menubar" aria-label="Menu bar">
-    <div class="mb-left"><span aria-hidden="true"><${AppleGlyph}/></span><span><b>${app}</b></span>${left.map(m=>html`<span key=${m}>${m}</span>`)}</div>
-    <div class="mb-right">${right}</div></div>`;
+  const menus = {Pages:['File','Edit','Insert','Format','Arrange','View','Window','Help'], Terminal:['Shell','Edit','View','Window','Help'], SwarmIsland:['Window','Help'], Mail:['File','Edit','View','Mailbox','Message','Window','Help'], Meeting:['Meeting','View','Window','Help']}[app]||['File','Edit','View','Window','Help'];
+  const wing = notch && !open && pick ? (env.largerText?64:52) : 0;
+  const half = (notch ? (vp.w-camW(vp))/2-wing : vp.w/2)-(vp.w<480?10:26); // edge padding and a small gap
+  let used = 14+ITEM+textW(app, 700)+ITEM; const named = used<=half, left = [];
+  if(named) for(const m of menus){ const wv = textW(m)+ITEM; if(used+wv>half) break; used += wv; left.push(m); }
+  const P = L.power, camOn = L.mirror || L.joined, waits = L.modules.ai && c.sessC && !env.locked, wide = vp.w>=900;
+  const cp = !notch && pick && pick.kind!=='ai' && !env.locked ? compactOf(st, pick) : null;
+  // Home and the waiting task are separate targets. The second one stays available whatever the island shows.
+  const home = !env.locked && (env.menuEntry||!notch) ? html`<button key="si" class="statusitem" data-k="status" aria-haspopup="dialog" aria-expanded=${open} aria-label=${'SwarmIsland'+(cp?'. '+cp.t:'')+'. Opens Home.'} title="SwarmIsland" onClick=${()=>dispatch({type:open?'COLLAPSE':'EXPAND'})}>${cp?html`${cp.l}${cp.r}`:html`<${Ic} n="swarm" s=${15}/>`}</button>` : null;
+  const wait = waits ? html`<button key="wait" class="statusitem wait" data-k="waitbar" aria-label=${waitLabel(c)+'. Show it.'} title=${waitLabel(c)} onClick=${()=>{ if(open) dispatch({type:'VIEW',v:'ai'}); else dispatch({type:'EXPAND', via:'wait'}); }}>${waitGlyph(c)}<span class="cnt">${c.sessC}${wide?(c.sessC===1?' needs you':' need you'):''}</span></button>` : null;
+  const clock = html`<span key="clock" class="clock">${hm(L.shown)}</span>`;
+  const onWing = notch && pick && pick.kind==='ai'; // the island already shows it, and Home names it
+  const all = [
+    [16+5+ITEM+textW(c.sessC+(wide?(c.sessC===1?' needs you':' need you'):''), 600), onWing?null:wait], [cp?20+5+ITEM+(pick.kind==='media'?15:textW(hm(0)+'0', 600)):34, home], [textW(hm(L.shown))+ITEM, clock],
+    [24+ITEM+(P.charging?13:0), html`<span key="batt" class="batt" role="img" aria-label=${'Battery '+P.level+'%'+(P.charging?', charging':'')}><svg width="24" height="12" viewBox="0 0 26 13" aria-hidden="true"><rect x=".5" y=".5" width="22" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".5"/><rect x="2.5" y="2.5" width=${Math.max(1.5,18*P.level/100)} height="8" rx="2" fill=${P.level<=10&&!P.charging?'#ff453a':'currentColor'}/></svg>${P.charging?html`<${Ic} n="bolt" s=${11}/>`:null}</span>`],
+    [15+ITEM, html`<span key="wifi" aria-hidden="true"><${Ic} n="wifi" s=${15}/></span>`],
+    [textW(DAY_LABEL)+ITEM, html`<span key="day">${DAY_LABEL}</span>`]];
+  let ru = camOn?27:0; const got = {};
+  for(const [wv, el] of all){ if(!el) continue; if(ru+wv>half) continue; ru += wv; got[el.key]=el; }
+  return html`<div class="menubar" role="group" aria-label="Menu bar">
+    <div class="mb-left"><span aria-hidden="true"><${AppleGlyph}/></span>${named?html`<span><b>${app}</b></span>`:null}${left.map(m=>html`<span key=${m}>${m}</span>`)}</div>
+    <div class="mb-right">${camOn?html`<span key="cam" class="camdot" role="img" title="Camera in use" aria-label="Camera in use"></span>`:null}${['day','wifi','batt','wait','si','clock'].map(k=>got[k]||null)}</div></div>`;
 }
 
 /* ---------- Settings (trimmed) ---------- */
+function SetRow({env, dispatch, k, label, sub}){ return html`<div class="fr"><label for=${'set-'+k}>${label}${sub?html`<small>${sub}</small>`:null}</label><input type="checkbox" class="sw" id=${'set-'+k} checked=${!!env[k]} onChange=${e=>dispatch({type:'ENV', patch:{[k]:e.target.checked}})}/></div>`; }
 function Settings({st, dispatch}){
   const s = st.settings; if(!s) return null;
   const env = st.env, L = st.life;
-  const set = patch=>dispatch({type:'ENV', patch});
   const lf = (op,x)=>dispatch(Object.assign({type:'LIFE',op},x||{}));
   const tabs = [['general','General','gear'],['home','Island','app'],['assistants','Assistants','swarm'],['access','Accessibility','eye'],['privacy','Privacy','lock']];
   const tab = tabs.find(x=>x[0]===s.tab) ? s.tab : 'general';
-  const Sw = ({k, label, sub})=>html`<div class="fr"><label for=${'set-'+k}>${label}${sub?html`<small>${sub}</small>`:null}</label><input type="checkbox" class="sw" id=${'set-'+k} checked=${!!env[k]} onChange=${e=>set({[k]:e.target.checked})}/></div>`;
   let pane;
   if(tab==='general') pane = html`
-    <div class="fg"><${Sw} k="launch" label="Open at login"/><${Sw} k="menuEntry" label="Show in the menu bar" sub="Always shown on displays without a notch"/></div>
+    <div class="fg"><${SetRow} env=${env} dispatch=${dispatch} k="launch" label="Open at login"/><${SetRow} env=${env} dispatch=${dispatch} k="menuEntry" label="Show in the menu bar" sub="Always shown on displays without a notch"/></div>
     <div class="fg"><div class="fr"><label for="set-sc">Open the island<small>Clicking the notch or the menu bar icon does the same</small></label>
-      <select class="nsel" id="set-sc" value=${env.shortcut} onChange=${e=>set({shortcut:e.target.value})}>${['⌥ Space','⌃⌥ Space'].map(v=>html`<option key=${v} value=${v}>${v}</option>`)}</select></div></div>`;
+      <select class="nsel" id="set-sc" value=${env.shortcut} onChange=${e=>dispatch({type:'ENV', patch:{shortcut:e.target.value}})}>${['⌥ Space','⌃⌥ Space'].map(v=>html`<option key=${v} value=${v}>${v}</option>`)}</select></div></div>`;
   if(tab==='home') pane = html`
     <p class="note">Choose what can appear in the island. Anything off is hidden and stops updating.</p>
     <div class="fg">${MODULES.filter(([k])=>k!=='ai').map(([k,l,i])=>html`<div class="fr" key=${k}><label for=${'mod-'+k} style=${{display:'flex',gap:'10px',alignItems:'center'}}><${Ic} n=${i} s=${16}/>${l}</label><input type="checkbox" class="sw" id=${'mod-'+k} checked=${!!L.modules[k]} onChange=${e=>lf('module',{k,v:e.target.checked})}/></div>`)}</div>`;
@@ -1506,14 +1306,14 @@ function Settings({st, dispatch}){
     <div class="fg"><div class="fr"><label for="mod-ai">Show AI assistants<small>Optional. Everything else works without it.</small></label><input type="checkbox" class="sw" id="mod-ai" checked=${!!L.modules.ai} onChange=${e=>lf('module',{k:'ai',v:e.target.checked})}/></div></div>
     ${['claude','codex'].map(p=>{ const on = st.providers[p].on; return html`<div class="fg" key=${p}>
       <div class="fr"><span style=${{display:'flex',gap:'10px',alignItems:'center'}}><${PGlyph} p=${p} s=${22}/><span>${PNAME[p]}<small>${on?'Connected':st.providers[p].lost!=null?'Disconnected · last seen '+fmt(st.providers[p].lost):'Not connected'}</small></span></span>
-        ${on?html`<button class="nbtn" onClick=${()=>dispatch({type:'PROVIDER',p,op:'disconnect'})}>Disconnect</button>`:html`<button class="nbtn primary" onClick=${()=>{ dispatch({type:'SETTINGS',tab:null}); dispatch({type:'ONBOARD',step:'aipick',patch:{provider:p+'-desktop', interests:['ai']}}); }}>Connect…</button>`}</div></div>`; })}
+        ${on?html`<button class="nbtn" onClick=${()=>dispatch({type:'PROVIDER',p,op:'disconnect'})}>Disconnect</button>`:html`<button class="nbtn primary" onClick=${()=>{ dispatch({type:'ONBOARD',step:'aipick',patch:{provider:p+'-desktop', interests:['ai']}}); }}>Connect…</button>`}</div></div>`; })}
     <p class="note">SwarmIsland shows when an assistant needs you and opens the right place. It never answers, approves or types for you.</p>`;
   if(tab==='access') pane = html`
-    <div class="fg"><${Sw} k="reduceMotion" label="Reduce motion" sub="Opens and closes instantly"/><${Sw} k="largerText" label="Larger text"/><${Sw} k="reduceTransparency" label="Reduce transparency"/>
-      <div class="fr"><label for="set-ap">Appearance<small>The island stays black to match the camera housing</small></label><select class="nsel" id="set-ap" value=${env.appearance} onChange=${e=>set({appearance:e.target.value})}><option value="dark">Dark</option><option value="light">Light</option></select></div></div>`;
+    <div class="fg"><${SetRow} env=${env} dispatch=${dispatch} k="reduceMotion" label="Reduce motion" sub="Opens and closes instantly"/><${SetRow} env=${env} dispatch=${dispatch} k="largerText" label="Larger text"/><${SetRow} env=${env} dispatch=${dispatch} k="reduceTransparency" label="Reduce transparency"/>
+      <div class="fr"><label for="set-ap">Appearance<small>The island stays black to match the camera housing</small></label><select class="nsel" id="set-ap" value=${env.appearance} onChange=${e=>dispatch({type:'ENV', patch:{appearance:e.target.value}})}><option value="dark">Dark</option><option value="light">Light</option></select></div></div>`;
   if(tab==='privacy') pane = html`
-    <div class="fg"><${Sw} k="privateMode" label="Private mode" sub="For screen sharing. Hides meeting titles, file names, previews and task names."/><${Sw} k="quiet" label="Quiet mode" sub="No pop-up updates. Meetings and timers still show."/></div>
-    <div class="fg"><div class="fr"><span>Clear Shelf and notes<small>Original files are untouched</small></span><button class="nbtn" onClick=${()=>{ lf('clear'); lf('set',{k:'captures',v:[]}); }}>Clear</button></div>
+    <div class="fg"><${SetRow} env=${env} dispatch=${dispatch} k="privateMode" label="Private mode" sub="For screen sharing. Hides meeting titles, file names, previews and task names."/><${SetRow} env=${env} dispatch=${dispatch} k="quiet" label="Quiet mode" sub="No charger or headphone messages. Meetings and timers still show."/></div>
+    <div class="fg"><div class="fr"><span>Clear Shelf and notes<small>Original files are untouched</small></span><button class="nbtn" onClick=${()=>{ lf('clear'); }}>Clear</button></div>
       <div class="fr"><span>Developer tools<small>Event log and test scenarios live in the prototype’s Scenarios drawer</small></span><span class="pill">Prototype</span></div></div>`;
   return html`<${Win} id="sheet" x=${376} y=${120} w=${720} h=${540} title=${'Settings · '+tabs.find(x=>x[0]===tab)[1]} active=${true} extraClass="sheetwin setwin">
     <div class="set"><div class="tb" role="tablist" aria-label="Settings sections">${tabs.map(([k,l,i])=>html`<button key=${k} role="tab" class="tbb" aria-selected=${tab===k} onClick=${()=>dispatch({type:'SETTINGS',tab:k})}><${Ic} n=${i} s=${18}/><span>${l}</span></button>`)}
@@ -1522,214 +1322,183 @@ function Settings({st, dispatch}){
 }
 
 /* ---------- Desktop ---------- */
-function Desktop({st, dispatch, t, vp, panelRef}){
-  const env = st.env, L = st.life;
-  const notch = env.display==='notch';
+function Desktop({st, dispatch, t, vp, panelRef, dragApi}){
+  const env = st.env, L = st.life, ui = st.ui, notch = env.display==='notch', D = L.drag;
+  const macRef = useRef(null), live = useRef(null), [at, setAt] = useState(null);
+  // One pointer session owns the listeners and the ghost. cancel() is the only way it ends.
+  dragApi.current = dragApi.current || {
+    cancel(){ const d = live.current; if(!d) return false; live.current = null; d.off(); setAt(null); if(d.started) dispatch({type:'LIFE', op:'dragend', id:d.id}); return d.started; },
+    begin(e, items, from){
+      if(e.button!==0) return; this.cancel();
+      const box = ()=>macRef.current.getBoundingClientRect(), pos = ev=>{ const r = box(); return {x:ev.clientX-r.left, y:ev.clientY-r.top}; };
+      const d = live.current = {id:'d'+(++dragSeq), started:false, zone:null, win:null}, p0 = pos(e);
+      const move = ev=>{ if(live.current!==d) return; const p = pos(ev);
+        if(!d.started){ if(Math.hypot(p.x-p0.x, p.y-p0.y)<6) return; d.started=true; dispatch({type:'LIFE', op:'dragstart', id:d.id, items, from}); }
+        setAt(p);
+        const els = document.elementsFromPoint(ev.clientX, ev.clientY), z = els.find(x=>x.dataset && x.dataset.zone), w = els.find(x=>x.dataset && x.dataset.dropwin);
+        const zone = from==='desk' && z ? z.dataset.zone : null; d.win = from==='shelf' && w ? w.dataset.dropwin : null;
+        if(zone!==d.zone){ d.zone=zone; dispatch({type:'LIFE', op:'dragzone', id:d.id, zone}); } };
+      const up = ()=>{ if(live.current!==d) return; live.current=null; d.off(); setAt(null); if(d.started) dispatch({type:'LIFE', op:'drop', id:d.id, zone:d.zone, win:d.win}); };
+      const stop = ()=>this.cancel();
+      const on = [['pointermove',move],['pointerup',up],['pointercancel',stop],['blur',stop]];
+      on.forEach(([k,f])=>window.addEventListener(k,f)); d.off = ()=>on.forEach(([k,f])=>window.removeEventListener(k,f));
+    }};
+  useEffect(()=>{ if(!D) dragApi.current.cancel(); }, [D===null]);
+  useEffect(()=>()=>{ dragApi.current.cancel(); }, [env.locked, env.display, st.epoch]);
   const focusWin = app=>()=>{ if(st.focus!==app) dispatch({type:'FOCUS', app}); };
-  const macRef = useRef(null), dragRef = useRef(null);
-  const [ghost, setGhost] = useState(null);
-  const toMac = e=>{ const r = macRef.current.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; };
-  const beginDrag = (e, item, src)=>{
-    if(e.button!==0 || !macRef.current) return;
-    dragRef.current = {item, src, p0:toMac(e), started:false, zone:null, win:null};
-    const move = ev=>{ const d = dragRef.current; if(!d) return; const p = toMac(ev);
-      if(!d.started){ if(Math.hypot(p.x-d.p0.x, p.y-d.p0.y)<6) return; d.started=true; if(src==='shelf') dispatch({type:'COLLAPSE',restore:false}); dispatch({type:'LIFE', op:'drag', d:{item, src, zone:null}}); }
-      setGhost({x:p.x, y:p.y, item});
-      const els = document.elementsFromPoint(ev.clientX, ev.clientY);
-      const zEl = els.find(x=>x.dataset && x.dataset.zone), wEl = els.find(x=>x.dataset && x.dataset.dropwin);
-      const zone = src==='desk' && zEl ? zEl.dataset.zone : null; d.win = wEl ? wEl.dataset.dropwin : null;
-      if(zone!==d.zone){ d.zone=zone; dispatch({type:'LIFE', op:'drag', d:{item, src, zone}}); } };
-    const up = ()=>{ window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); const d = dragRef.current; dragRef.current=null; setGhost(null);
-      if(!d || !d.started) return;
-      if(!stRefGlobal.current.life.drag) return; // cancelled with Escape
-      if(d.src==='desk' && d.zone) dispatch({type:'LIFE', op:'drop', zone:d.zone});
-      else if(d.src==='shelf' && d.win){ dispatch({type:'LIFE', op:'drag', d:null}); dispatch({type:'LIFE', op:'insert', id:d.item.id, win:d.win}); }
-      else dispatch({type:'LIFE', op:'drag', d:null}); };
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
-  };
-  useEffect(()=>{ window.__beginDrag = beginDrag; });
-  const now = nowS(st, t);
-  const wide = vp.w >= 900;
-  const files = wide ? DESK_FILES.slice(0,3) : DESK_FILES.slice(0,1);
-  const showDock = env.dock && vp.w >= 480 && vp.h >= 520;
-  return html`<div class="mac" ref=${macRef} data-appearance=${env.appearance} data-rm=${env.reduceMotion} data-rt=${env.reduceTransparency} data-large=${env.largerText} data-display=${env.display} data-narrow=${vp.w<480}>
-    <${Wallpaper} dark=${env.appearance==='dark'}/>
-    <div class=${'deskfiles '+(wide?'':'corner')} aria-label="Desktop files">${files.map((f,i)=>html`<button key=${f.id} class="deskfile" style=${wide?{top:52+i*96}:null} aria-label=${f.name+'. Drag it to the notch to keep it in Shelf, or press Return.'}
-        onPointerDown=${e=>beginDrag(e, f, 'desk')} onKeyDown=${e=>{ if(e.key==='Enter'){ e.preventDefault(); dispatch({type:'LIFE',op:'stage',item:f}); } }}>
-        <span class="dfi"><${FileIcon} it=${f} s=${wide?42:34}/></span><span class="dfn">${f.name}</span></button>`)}</div>
-    ${st.windows.map(w=>{ const active = st.focus===w && !st.settings && !st.onboarding && st.ui.surface!=='expanded' && !st.ui.menu;
-      if(w==='Pages') return html`<${PagesWin} key=${w} st=${st} active=${active} onFocus=${focusWin(w)}/>`;
-      if(w==='Terminal') return html`<${TermWin} key=${w} st=${st} active=${active} onFocus=${focusWin(w)}/>`;
-      if(w==='Claude') return html`<${ProviderWin} key=${w} st=${st} p="claude" active=${active} onFocus=${focusWin(w)} dispatch=${dispatch}/>`;
-      if(w==='Codex') return html`<${ProviderWin} key=${w} st=${st} p="codex" active=${active} onFocus=${focusWin(w)} dispatch=${dispatch}/>`;
-      if(w==='Mail') return html`<${MailWin} key=${w} st=${st} active=${active} onFocus=${focusWin(w)}/>`;
-      if(w==='Meeting') return html`<${MeetingWin} key=${w} st=${st} active=${active} onFocus=${focusWin(w)} dispatch=${dispatch}/>`;
-      return null; })}
-    <${Onboarding} st=${st} dispatch=${dispatch}/>
-    <${Settings} st=${st} dispatch=${dispatch}/>
-    ${showDock ? html`<div class="dock" aria-label="Dock">${[['Finder','#2d7ff9','F'],['Pages','#f29c38','P'],['Mail','#3e8ef7','✉'],['Claude','#c96442','C'],['Terminal','#1b1b1d','$']].map(([n,bg,tx])=>html`<button key=${n} class=${'dk '+(st.windows.includes(n)?'run':'')} style=${{background:bg}} aria-label=${n} onClick=${()=>n!=='Finder'&&dispatch({type:'FOCUS',app:n})}>${tx}</button>`)}</div>`:null}
-    <${MenuBar} st=${st} dispatch=${dispatch} t=${t} vp=${vp}/>
-    ${notch && !env.locked ? html`<${Island} st=${st} dispatch=${dispatch} t=${t} vp=${vp} panelRef=${panelRef}/>`:null}
-    ${!notch && st.ui.menu && !env.locked ? html`<div class="si-pop" style=${{width:Math.min(400, vp.w-16)}}>
-        <div class="si-popbar">${(st.ui.view||'home')!=='home'?html`<button class="sb plain si-back" onClick=${()=>dispatch({type:'LIFE',op:'view',v:SURF_PARENT[st.ui.view]||'home'})}><${Ic} n="back" s=${14}/>${SURF_PARENT[st.ui.view]?'More':'Home'}</button>`:html`<span class="si-s">SwarmIsland</span>`}</div>
-        <div class="si-panel" role="dialog" aria-label="SwarmIsland" tabIndex="-1" ref=${panelRef}><${PanelBody} st=${st} dispatch=${dispatch} t=${t} narrow=${true} tiny=${vp.w<380}/></div></div>`:null}
-    ${notch ? html`<div class="notch" style=${{width:camW(vp), marginLeft:-camW(vp)/2}} aria-hidden="true"><div class="cam"></div></div>`:null}
+  const wide = vp.w>=900, files = wide ? DESK_FILES.slice(0,3) : DESK_FILES.slice(0,1);
+  const now = nowS(st, t), pick = env.locked ? null : compactPick(st, now);
+  const frame = body=>html`<div class="mac" ref=${macRef} data-appearance=${env.appearance} data-rm=${env.reduceMotion} data-rt=${env.reduceTransparency} data-large=${env.largerText} data-display=${env.display} data-narrow=${vp.w<480}>
+    <${Wallpaper} dark=${env.appearance==='dark'}/>${body}${notch?html`<div class="notch" style=${{width:camW(vp), marginLeft:-camW(vp)/2}} aria-hidden="true"><div class="cam"></div></div>`:null}</div>`;
+  if(env.locked) return frame(html`<div class="lock" role="dialog" aria-label="Lock screen"><div class="d">${DAY_LONG}</div><div class="t">${hm(L.shown)}</div><button onClick=${()=>dispatch({type:'ENV',patch:{locked:false}})}>Unlock</button></div>`);
+  const pop = !notch && (D && D.from==='desk' ? 'drop' : isOpen(st) ? 'open' : hudFits(st, pick) ? 'hud' : null), popW = Math.min(400, vp.w-16);
+  const dragged = D && D.items;
+  return frame(html`
+    <div class=${'deskfiles '+(wide?'':'corner')} role="group" aria-label="Desktop files">${files.map((f,i)=>{ const on = L.deskSel.includes(f.id), set = on ? L.deskSel : [f.id];
+      return html`<button key=${f.id} class=${'deskfile '+(on?'on':'')} style=${wide?{top:52+i*96}:null} aria-pressed=${on} aria-label=${f.name+'. Space selects. Return keeps the selection in Shelf.'}
+        onPointerDown=${e=>dispatch.drag(e, set, 'desk')} onClick=${e=>life(dispatch,'desksel',{src:f.id, only:!(e.shiftKey||e.metaKey)})}
+        onKeyDown=${e=>{ if(!plain(e)) return; if(e.key==='Enter'){ e.preventDefault(); life(dispatch,'stage',{srcs:set}); } if(e.key===' '){ e.preventDefault(); life(dispatch,'desksel',{src:f.id}); } }} onKeyUp=${e=>{ if(e.key===' ') e.preventDefault(); }}>
+        <span class="dfi"><${FileIcon} it=${f} s=${wide?42:34}/></span><span class="dfn">${f.name}</span></button>`; })}</div>
+    ${st.windows.map(w=>{ const p = {key:w, st, dispatch, active:st.focus===w && !modal(st) && !isOpen(st), onFocus:focusWin(w)};
+      if(w==='Claude'||w==='Codex') return html`<${ProviderWin} ...${p} p=${w.toLowerCase()}/>`;
+      const C = {Pages:PagesWin, Terminal:TermWin, Mail:MailWin, Meeting:MeetingWin}[w]; return C ? html`<${C} ...${p}/>` : null; })}
+    <${Onboarding} st=${st} dispatch=${dispatch}/><${Settings} st=${st} dispatch=${dispatch}/>
+    ${env.dock && vp.w>=480 && vp.h>=520 ? html`<div class="dock" role="group" aria-label="Dock">${[['Finder','#2d7ff9','F'],['Pages','#f29c38','P'],['Mail','#3e8ef7','✉'],['Claude','#c96442','C'],['Terminal','#1b1b1d','$']].map(([n,bg,tx])=>html`<button key=${n} class=${'dk '+(st.windows.includes(n)?'run':'')} style=${{background:bg}} aria-label=${n} onClick=${()=>n!=='Finder'&&dispatch({type:'FOCUS',app:n})}>${tx}</button>`)}</div>`:null}
+    <${MenuBar} st=${st} dispatch=${dispatch} vp=${vp} pick=${pick}/>
+    ${notch ? html`<${Island} key=${st.epoch} st=${st} dispatch=${dispatch} t=${t} vp=${vp} pick=${pick} panelRef=${panelRef}/>`:null}
+    ${pop ? html`<div class="si-pop" data-mode=${pop} style=${{width:popW}}>${pop==='drop'?html`<${DropZone} st=${st}/>`:pop==='hud'?html`<${HudLine} st=${st}/>`:html`<${Panel} st=${st} dispatch=${dispatch} t=${t} vp=${vp} panelRef=${panelRef} width=${popW} top=${84}/>`}</div>`:null}
     <${PermDialog} st=${st} dispatch=${dispatch}/>
-    ${ghost ? html`<div class="ghost" style=${{left:ghost.x, top:ghost.y}}><${FileIcon} it=${ghost.item} s=${36}/><span>${fileName(st, ghost.item)}</span></div>`:null}
-    ${env.locked ? html`<div class="lock"><div class="d">${DAY_LONG}</div><div class="t">${hm(now)}</div><button onClick=${()=>dispatch({type:'ENV',patch:{locked:false}})}>Unlock</button></div>`:null}
-  </div>`;
+    ${D && at ? html`<div class="ghost" style=${{left:at.x, top:at.y}}><${FileIcon} it=${SRC[dragged[0]]} s=${36} hide=${priv(st)}/><span>${dragged.length>1?dragged.length+' files':fileName(st, dragged[0])}</span></div>`:null}`);
 }
+let dragSeq = 0;
 
 /* ---------- Scenarios drawer (prototype only, outside the simulated Mac) ---------- */
+function Tg({env, dispatch, k, label}){ return html`<label class="pt"><input type="checkbox" checked=${!!env[k]} onChange=${e=>dispatch({type:'ENV', patch:{[k]:e.target.checked}})}/>${label}</label>`; }
 function Scenarios({st, dispatch, onClose}){
-  const env = st.env, L = st.life;
-  const set = patch=>dispatch({type:'ENV', patch});
-  const lf = (op,x)=>dispatch(Object.assign({type:'LIFE',op},x||{}));
-  const ai = ev=>{ const rows = view(st); let r;
-    if(ev==='resolve'||ev==='reminder') r = rows.find(x=>x.kind==='c'||x.kind==='p');
-    if(!r) r = rows.find(x=>(x.kind==='r'||x.kind==='u') && !x.parent && !x.requests.length);
-    if(ev==='complete') r = rows.find(x=>(x.kind==='r'||x.kind==='u') && !x.requests.length && !x.parent) || r;
-    if(!r && (ev==='resolve'||ev==='reminder')) return;
-    if(!L.modules.ai) lf('module',{k:'ai',v:true});
-    if(!st.providers.claude.on && !st.providers.codex.on){ dispatch({type:'PROVIDER',p:'claude',op:'connect'}); }
-    if(!r){ dispatch({type:'AIQUICK', op:ev==='hint'?'hint':ev}); return; }
-    dispatch({type:'EVENT', ev, target:r.id}); };
-  const Tg = ({k, label})=>html`<label class="pt"><input type="checkbox" checked=${!!env[k]} onChange=${e=>set({[k]:e.target.checked})}/>${label}</label>`;
+  const env = st.env, L = st.life, rows = view(st), [target, setTarget] = useState('');
+  const set = patch=>dispatch({type:'ENV', patch}), lf = (op,x)=>life(dispatch, op, x);
+  const tgt = st.sessions.find(s=>s.id===target && s.status!=='removed') ? target : rows[0] ? rows[0].id : '';
+  const ensureAI = ()=>{ if(!L.modules.ai) lf('module',{k:'ai',v:true}); if(!st.providers.claude.on && !st.providers.codex.on) dispatch({type:'PROVIDER',p:'claude',op:'connect'}); };
+  const ai = ev=>{ const free = x=>(x.kind==='r'||x.kind==='u') && !x.parent && !x.requests.length;
+    const r = ev==='resolve'||ev==='reminder' ? rows.find(x=>x.kind==='c'||x.kind==='p') : ev==='gone' ? rows.find(x=>x.kind==='c'||x.kind==='r') : rows.find(free);
+    ensureAI(); if(r) dispatch({type:'EVENT', ev, target:r.id}); else if(ev==='input'||ev==='hint') dispatch({type:'EVENT', ev:'start'}); };
+  const P = (label, on, x)=>html`<button class="pb" onClick=${on} ...${x||{}}>${label}</button>`;
   return html`<aside class="scen" aria-label="Prototype scenarios">
     <header><h2>Scenarios</h2><span class="sp"></span><button class="pb" onClick=${onClose}>Close</button></header>
     <section><h3>Start from</h3>${JOURNEYS.map(([id,l,d])=>html`<button key=${id} class=${'pc '+(st.scenario===id?'on':'')} aria-pressed=${st.scenario===id} onClick=${()=>dispatch({type:'SCENARIO', id})}><b>${l}</b><small>${d}</small></button>`)}
       <button class="pc" onClick=${()=>dispatch({type:'ONBOARD', step:'welcome'})}><b>First-run setup</b><small>The setup window a new user sees.</small></button></section>
-    <section><h3>Time</h3><div class="pr"><button class="pb" onClick=${()=>lf('jump',{s:300})}>+5 min</button><button class="pb" onClick=${()=>lf('jump',{s:900})}>+15 min</button><button class="pb" disabled=${!L.timer} onClick=${()=>lf('tfinish')}>Finish timer</button></div>
-      <p class="pn">Simulated ${hm(nowS(st))}</p></section>
+    <section><h3>Time</h3><div class="pr">${P('+1 min',()=>lf('jump',{s:60}))}${P('+5 min',()=>lf('jump',{s:300}))}${P('+15 min',()=>lf('jump',{s:900}))}${P('Finish timer',()=>lf('tfinish'),{disabled:!L.timer||L.timer.done})}</div>
+      <p class="pn">The simulated clock moves only with these buttons and with real events. It shows ${hm(L.shown)}.</p></section>
     <section><h3>Things that happen</h3><div class="pr">
-      <button class="pb" onClick=${()=>lf('charger',{v:!L.power.charging})}>${L.power.charging?'Unplug charger':'Plug in charger'}</button>
-      <button class="pb" onClick=${()=>lf('lowbat')}>Battery low</button>
-      <button class="pb" onClick=${()=>lf('hp',{v:!L.headphones})}>${L.headphones?'Disconnect':'Connect'} headphones</button>
-      <button class="pb" onClick=${()=>lf('soon')}>Meeting in 5 min</button>
-      <button class="pb" disabled=${!L.shelf.find(x=>x.state==='ok'&&x.kind!=='url')} onClick=${()=>lf('sstate',{v:'missing'})}>Shelf file goes missing</button>
-      <button class="pb" onClick=${()=>L.media?lf('mstop'):lf('mstart',{idx:0})}>${L.media?'Stop music':'Start music'}</button></div></section>
+      ${P(L.power.charging?'Unplug charger':'Plug in charger',()=>lf('charger',{v:!L.power.charging}))}${P('Battery low',()=>lf('lowbat'))}${P((L.headphones?'Disconnect':'Connect')+' headphones',()=>lf('hp',{v:!L.headphones}))}
+      ${P('Meeting in 5 min',()=>lf('soon'))}${P(L.media?'Stop music':'Start music',()=>lf(L.media?'mstop':'mstart'))}</div>
+      <div class="pr">${P('Shelf file goes missing',()=>lf('avail',{v:'missing'}),{disabled:!L.shelf.length&&!L.removed})}${P('Revoke file access',()=>lf('avail',{v:'denied'}),{disabled:!L.shelf.length&&!L.removed})}${P('Restore files',()=>lf('avail',{v:'ok'}))}</div></section>
     <section><h3>Assistants</h3><div class="pr">
-      <button class="pb" onClick=${()=>ai('input')}>Asks a question</button>
-      <button class="pb" onClick=${()=>ai('hint')}>Unconfirmed hint</button>
-      <button class="pb" onClick=${()=>ai('reminder')}>Repeat reminder</button>
-      <button class="pb" onClick=${()=>ai('resolve')}>Answered elsewhere</button>
-      <button class="pb" onClick=${()=>ai('complete')}>Task finishes</button>
-      <button class="pb" onClick=${()=>{ const r = view(st).find(x=>x.kind==='c'||x.kind==='r'); if(r) dispatch({type:'EVENT',ev:'gone',target:r.id}); }}>Window closes (stale)</button>
-      <button class="pb" onClick=${()=>dispatch({type:'EVENT',ev:st.providers.claude.on?'disconnect':'reconnect',provider:'claude'})}>${st.providers.claude.on?'Lose':'Restore'} connection</button></div></section>
+      ${P('Asks a question',()=>ai('input'))}${P('Unconfirmed hint',()=>ai('hint'))}${P('Repeat reminder',()=>ai('reminder'))}${P('Answered elsewhere',()=>ai('resolve'))}${P('Task finishes',()=>ai('complete'))}${P('Window closes (stale)',()=>ai('gone'))}
+      ${P((st.providers.claude.on?'Lose':'Restore')+' connection',()=>dispatch({type:'EVENT',ev:st.providers.claude.on?'disconnect':'reconnect',provider:'claude'}))}</div></section>
     <section><h3>Display and access</h3>
-      <div class="pr"><button class="pb" aria-pressed=${env.display==='notch'} onClick=${()=>set({display:'notch'})}>Notch</button><button class="pb" aria-pressed=${env.display!=='notch'} onClick=${()=>set({display:'external'})}>No notch</button>
-        <button class="pb" aria-pressed=${env.appearance==='light'} onClick=${()=>set({appearance:env.appearance==='dark'?'light':'dark'})}>${env.appearance==='dark'?'Light wallpaper':'Dark wallpaper'}</button></div>
-      <${Tg} k="locked" label="Lock screen"/><${Tg} k="privateMode" label="Private mode"/><${Tg} k="quiet" label="Quiet mode"/><${Tg} k="reduceMotion" label="Reduce motion"/><${Tg} k="largerText" label="Larger text"/></section>
-    <section><h3>Keyboard</h3><p class="pn">${env.shortcut} opens or closes the island. Tab and Shift-Tab move, Return activates. Escape closes the island from any screen and returns you to the app you were using. Back or ⌘[ returns to Home. If your browser takes ${env.shortcut}, use this button.</p>
-      <div class="pr"><button class="pb" onClick=${()=>st.ui.surface==='expanded'||st.ui.menu?dispatch({type:'COLLAPSE'}):dispatch({type:env.display==='notch'?'EXPAND':'MENU', via:'shortcut'})}>Press ${env.shortcut}</button></div></section>
+      <div class="pr">${P('Notch',()=>set({display:'notch'}),{'aria-pressed':env.display==='notch'})}${P('No notch',()=>set({display:'external'}),{'aria-pressed':env.display!=='notch'})}${P(env.appearance==='dark'?'Light wallpaper':'Dark wallpaper',()=>set({appearance:env.appearance==='dark'?'light':'dark'}))}${P('Forget permissions',()=>lf('askagain'))}</div>
+      ${[['locked','Lock screen'],['privateMode','Private mode'],['quiet','Quiet mode'],['reduceMotion','Reduce motion'],['reduceTransparency','Reduce transparency'],['largerText','Larger text'],['slowPerm','Delay permission replies']].map(([k,l])=>html`<${Tg} key=${k} env=${env} dispatch=${dispatch} k=${k} label=${l}/>`)}</section>
+    <section><h3>Keyboard</h3><p class="pn">${env.shortcut} shows the oldest task that needs you, or Home. Press it again to close. Escape closes a chooser first, then the island. Back or ⌘[ goes up one level. If your browser takes ${env.shortcut}, use this button.</p>
+      <div class="pr">${P('Press '+env.shortcut,()=>dispatch(isOpen(st)?{type:'COLLAPSE'}:{type:'EXPAND', via:'shortcut'}))}</div></section>
     <section><details><summary>Developer tools</summary>
-      <p class="pn">Assistant edge cases from the first prototype.</p>
       <select class="psel" aria-label="Assistant edge case" value="" onChange=${e=>{ if(e.target.value) dispatch({type:'SCENARIO', id:e.target.value}); }}><option value="">Choose an edge case…</option>${SCENARIOS.map(([id,l])=>html`<option key=${id} value=${id}>${l}</option>`)}</select>
-      <div class="plog" aria-label="Event log">${st.log.slice(0,12).map((l,i)=>html`<div key=${i}>${l}</div>`)}</div></details></section>
-    <section class="pfoot"><button class="pb" onClick=${()=>dispatch({type:'RESET'})}>Reset</button><button class="pb" onClick=${()=>{ set({controls:false}); onClose(); }}>Hide prototype controls</button></section>
+      <p class="pn">Send one event to one task.</p>
+      <select class="psel" aria-label="Target task" value=${tgt} onChange=${e=>setTarget(e.target.value)}>${rows.map(r=>html`<option key=${r.id} value=${r.id}>${r.id} · ${title(st,r)}</option>`)}</select>
+      <div class="pr dev">${EVENTS.map(([ev,l,needs])=>P(l,()=>{ ensureAI(); dispatch({type:'EVENT', ev, target:tgt}); },{key:ev, disabled:needs&&!tgt}))}</div>
+      <div class="plog" role="group" aria-label="Event log">${priv(st)?html`<div>Hidden in private mode</div>`:st.log.slice(0,20).map((l,i)=>html`<div key=${i}>${l}</div>`)}</div></details></section>
+    <section class="pfoot">${P('Reset',()=>dispatch({type:'RESET'}))}${P('Hide prototype controls',()=>{ set({controls:false}); onClose(); })}</section>
   </aside>`;
 }
 
 /* ---------- App ---------- */
-const stRefGlobal = {current:null};
+const useLatest = v=>{ const r = useRef(v); r.current = v; return r; };
 function App({boot}){
-  const [st, rawDispatch] = useReducer(reducer, boot);
-  const dispatch = useCallback(a=>rawDispatch(Object.assign({real:Date.now()}, a)), []);
-  const [t, setT] = useState(Date.now());
-  const [vp, setVp] = useState({w:900, h:600});
-  const [drawer, setDrawer] = useState(false);
-  const wrapRef = useRef(null), panelRef = useRef(null), restoreRef = useRef(null);
-  const stRef = useRef(st); stRef.current = st; stRefGlobal.current = st; window.__st = st; window.__vp = vp;
-  useLayoutEffect(()=>{ const el = wrapRef.current; if(!el) return;
-    const fit = ()=>setVp({w:Math.round(el.clientWidth), h:Math.round(el.clientHeight)});
-    const ro = new ResizeObserver(fit); ro.observe(el); fit(); return ()=>ro.disconnect(); }, []);
-  useEffect(()=>{ try{ window.claude && window.claude.hot && window.claude.hot.snapshot(()=>stRef.current); }catch(e){} }, []);
-  // One-shot boundary scheduler: next minute, timer end, HUD end. No repeating timer while idle.
+  const [st, send] = useReducer(reducer, boot), stRef = useLatest(st);
+  const [vp, setVp] = useState({w:900, h:600}), [drawer, setDrawer] = useState(false), [, beat] = useState(0), [shown, setShown] = useState(()=>document.visibilityState!=='hidden');
+  const wrapRef = useRef(null), panelRef = useRef(null), dragApi = useRef(null), opener = useRef(null), was = useRef({layer:null}), outside = useRef(false);
+  const dispatch = useRef(null);
+  if(!dispatch.current){ const d = a=>{ const s = stRef.current;
+      if(['EXPAND','SETTINGS','ONBOARD'].includes(a.type) && !isOpen(s) && !modal(s)){ const e = document.activeElement; opener.current = e===document.body ? null : {el:e, k:e.dataset.k}; outside.current=false; }
+      send(Object.assign({real:Date.now()}, a)); };
+    d.drag = (e, items, from)=>dragApi.current.begin(e, items, from);
+    d.ifPeek = ()=>{ if(stRef.current.ui.surface==='peek') d({type:'UNPEEK'}); };
+    dispatch.current = d; }
+  const dis = dispatch.current, L = st.life, ui = st.ui, real = Date.now(); viewport = vp;
+  useLayoutEffect(()=>{ const el = wrapRef.current, fit = ()=>setVp(v=>v.w===Math.round(el.clientWidth)&&v.h===Math.round(el.clientHeight)?v:{w:Math.round(el.clientWidth), h:Math.round(el.clientHeight)}); const ro = new ResizeObserver(fit); ro.observe(el); fit(); return ()=>ro.disconnect(); }, []);
+
+  // One timeout for the earliest real event. None exists when nothing is ahead.
+  const due = nextDue(st, real);
+  useEffect(()=>{ if(due==null) return; const id = setTimeout(()=>dis({type:'LIFE', op:'settle'}), Math.max(0, due-Date.now())+5); return ()=>clearTimeout(id); }, [due, L.tick]);
+  // A simulated slow system prompt. The reply carries the number of the prompt that asked.
+  const wait = st.env.slowPerm && L.permWait ? L.permWait.ix : null;
+  useEffect(()=>{ if(wait==null) return; const id = setTimeout(()=>dis({type:'LIFE', op:'permreply', ix:wait}), 1500); return ()=>clearTimeout(id); }, [wait]);
+  // Second by second only while a running countdown is really on screen.
+  const ticking = shown && isOpen(st) && ui.view==='timer' && ui.sheet!=='custom' && !!L.timer && !L.timer.done && L.timer.paused==null;
+  useEffect(()=>{ if(!ticking) return; const id = setInterval(()=>beat(x=>x+1), 1000); return ()=>clearInterval(id); }, [ticking]);
+  useEffect(()=>{ const f = ()=>{ const v = document.visibilityState!=='hidden'; setShown(v); if(v) dis({type:'LIFE', op:'settle'}); }; document.addEventListener('visibilitychange', f); return ()=>document.removeEventListener('visibilitychange', f); }, []);
+
+  // Focus follows the top layer. It returns to the opener, stays on a new destination, and respects an outside click.
+  const layer = L.dialog ? 'dialog' : st.onboarding ? 'setup' : st.settings ? 'settings' : isOpen(st) ? 'panel' : null;
+  const now = {layer, view:ui.view, sheet:ui.sheet, go:ui.go&&ui.go.n, notice:ui.notice&&ui.notice.user?ui.notice.n:null, epoch:st.epoch, sel:ui.sel};
+  useLayoutEffect(()=>{
+    const p = was.current, a = document.activeElement, panel = panelRef.current, lost = !a || a===document.body || !a.isConnected, put = el=>{ if(el) el.focus({preventScroll:false}); return !!el; };
+    const $ = s=>document.querySelector(s); was.current = now;
+    const enter = ()=>{ // the natural starting point of the current view
+      if(now.notice && put($('.notice'))) return;
+      if(now.sheet && put($('.si-panel input:not(:disabled)'))) return;
+      if(now.view==='ai' && now.sel && put(document.getElementById('row-'+now.sel))) return;
+      put(panel); };
+    if(layer!==p.layer){
+      if(layer==='dialog'){ p.ask = a; was.current.ask = a; put($('.alert button')); return; }
+      if(layer==='setup'||layer==='settings'){ put($('.sheetwin')); return; }
+      if(layer==='panel'){ if(p.layer==='dialog' && p.ask && p.ask.isConnected && !p.ask.disabled) put(p.ask); else if(!(a && a.closest && a.closest('.scenbar'))) enter(); return; }
+      if(now.go && now.go!==p.go) { put($('[data-app="'+ui.go.app+'"]')); return; }
+      const o = opener.current; opener.current = null;
+      if(!outside.current && lost) put(o && o.el.isConnected ? o.el : o && $('[data-k="'+(o.k||'none')+'"]') || $('[data-app="'+st.focus+'"]'));
+      return; }
+    if(layer==='dialog') was.current.ask = p.ask;
+    if(layer==='panel'){
+      if(now.notice && now.notice!==p.notice){ put($('.notice')); return; }
+      if(now.view!==p.view){ const back = now.view==='home' || SURF_PARENT[p.view]===now.view; if(!(back && put(document.getElementById('nav-'+p.view)))) enter(); return; }
+      if(now.sheet!==p.sheet){ if(now.sheet) enter(); else { const el = document.getElementById({share:'si-share',custom:'si-custom',samples:'si-pick'}[p.sheet]||String(p.sheet).replace('event:','ev-')); if(!(el && !el.disabled && put(el))) put(panel); } return; }
+      if(lost && p.inside) put(panel);
+    }
+  });
+  useLayoutEffect(()=>{ const a = document.activeElement; was.current.inside = !!(a && a.closest && a.closest('.si-panel')); });
+  useEffect(()=>{ const track = e=>{ was.current.inside = !!e.target.closest('.si-panel'); }; document.addEventListener('focusin', track); return ()=>document.removeEventListener('focusin', track); }, []);
+
   useEffect(()=>{
-    const real = Date.now(), L = st.life, now = nowS(st, real), c = [60 - (now % 60)];
-    if(L.timer && L.timer.paused==null){ const rem = L.timer.deadline-now; if(rem>0) c.push(rem); }
-    if(L.hud){ const d = (L.hud.until-real)/1000; if(d>0) c.push(d); }
-    const id = setTimeout(()=>setT(Date.now()), Math.max(50, Math.min(...c)*1000+20));
-    return ()=>clearTimeout(id);
-  }, [st, t]);
-  // Per-second updates only while the running timer is on screen.
-  const L = st.life, open = st.ui.surface==='expanded' || st.ui.menu;
-  const live = open && st.ui.view==='timer' && L.timer && L.timer.paused==null;
-  useEffect(()=>{ if(!live) return; const id = setInterval(()=>setT(Date.now()), 1000); return ()=>clearInterval(id); }, [live]);
-  // Assistant navigation confirmations use the island's own confirmation line.
-  useEffect(()=>{ const h = st.ui.hud; if(h) dispatch({type:'LIFE', op:'hudset', h:{icon:h.exact?'check':'open', title:h.title, sub:h.sub}}); }, [st.ui.hudKey]);
-  // Focus: move into the panel on open, restore on close.
-  const wasOpen = useRef(false);
-  useEffect(()=>{
-    if(open && !wasOpen.current){ const a = document.activeElement; restoreRef.current = a && a!==document.body && !a.closest('.si,.si-pop') ? a : null; if(panelRef.current) panelRef.current.focus({preventScroll:true}); }
-    if(!open && wasOpen.current){ const r = restoreRef.current; restoreRef.current=null; const a = document.activeElement;
-      if((!a || a===document.body || !a.isConnected || a.closest('.si,.si-pop')) && r && r.isConnected) r.focus({preventScroll:true}); }
-    wasOpen.current = open; }, [open]);
-  useEffect(()=>{ if(open && panelRef.current && !panelRef.current.contains(document.activeElement)) panelRef.current.focus({preventScroll:true}); }, [st.ui.view, st.ui.sheet]);
-  // Outside click dismisses without swallowing the click.
-  useEffect(()=>{
-    const down = e=>{ const s = stRef.current; if(!(s.ui.surface==='expanded'||s.ui.menu)) return;
-      if(e.target.closest && e.target.closest('.si,.si-pop,.statusitem,.scen,.scenbar,.alert,.sheetwin')) return;
-      dispatch({type:'COLLAPSE', restore:false}); };
-    document.addEventListener('pointerdown', down, true); return ()=>document.removeEventListener('pointerdown', down, true); }, []);
-  useEffect(()=>{
+    // An outside click closes the island and still reaches its target.
+    const down = e=>{ if(!isOpen(stRef.current) || e.target.closest('.si,.si-pop,.statusitem,.scen,.scenbar,.alert,.scrim2')) return; outside.current=true; dis({type:'COLLAPSE'}); };
     const onKey = e=>{
-      const s = stRef.current, L = s.life;
-      const inProto = e.target.closest && e.target.closest('.scen,.scenbar');
-      const typing = e.target.tagName==='INPUT' && (e.target.type==='text'||e.target.type==='number') || e.target.tagName==='TEXTAREA' || e.target.tagName==='SELECT';
-      const isOpen = s.ui.surface==='expanded'||s.ui.menu;
-      const sc = s.env.shortcut;
-      if(e.altKey && e.code==='Space' && (sc==='⌥ Space' ? !e.ctrlKey : e.ctrlKey)){ e.preventDefault(); if(isOpen) dispatch({type:'COLLAPSE'}); else dispatch({type:s.env.display==='notch'?'EXPAND':'MENU', via:'shortcut'}); return; }
-      if(e.altKey && e.shiftKey && e.code==='KeyP'){ e.preventDefault(); dispatch({type:'ENV',patch:{controls:true}}); return; }
-      if(inProto) return;
-      if(e.key==='Escape'){
-        if(L.drag){ e.preventDefault(); dispatch({type:'LIFE',op:'drag',d:null}); return; }
-        if(L.dialog || s.onboarding) return;
-        if(s.settings){ dispatch({type:'SETTINGS',tab:null}); return; }
-        if(s.ui.surface==='peek'){ dispatch({type:'UNPEEK'}); return; }
-        if(!isOpen) return;
-        e.preventDefault();
-        // Owner decision 2026-12-20: Escape dismisses the whole island from any screen
-        // (Home, Timer, More, a sheet or a detail) and returns focus to the previous app.
-        // Back or Cmd-[ is the way to go up one level.
-        dispatch({type:'COLLAPSE'}); return; }
-      if(isOpen && e.metaKey && !e.altKey && !e.ctrlKey && (e.code==='BracketLeft'||e.key==='[')){
-        e.preventDefault();
-        if(s.ui.surface==='expanded' && s.ui.view && s.ui.view!=='home') dispatch({type:'LIFE',op:'view',v:SURF_PARENT[s.ui.view]||'home'});
-        return; }
-      if(!isOpen || typing) return;
-      if(s.ui.view==='ai'){
-        if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); dispatch({type:'MOVE', d:e.key==='ArrowDown'?1:-1}); }
-        else if(e.key==='Enter' && e.target.tagName!=='BUTTON'){ e.preventDefault(); dispatch({type:'ACTIVATE', id:s.ui.sel}); }
-        return; }
-      if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-        const root = panelRef.current; if(!root) return;
-        const items = Array.from(root.querySelectorAll('[data-item],.si-li')); if(!items.length) return;
-        e.preventDefault(); const i = items.indexOf(document.activeElement.closest('[data-item],.si-li'));
-        const n = i<0 ? 0 : Math.max(0, Math.min(items.length-1, i+(e.key==='ArrowDown'?1:-1)));
-        const el = items[n]; (el.matches('button')?el:el.querySelector('input,button')||el).focus(); }
-    };
-    window.addEventListener('keydown', onKey); return ()=>window.removeEventListener('keydown', onKey); }, []);
-  const timerDone = L.timer && L.timer.paused==null && L.timer.deadline <= nowS(st, t);
-  const controls = st.env.controls !== false;
+      const s = stRef.current, sc = s.env.shortcut;
+      if(e.altKey && !e.metaKey && e.code==='Space' && (sc==='⌥ Space' ? !e.ctrlKey : e.ctrlKey)){ e.preventDefault(); if(e.repeat || modal(s)) return; dis(isOpen(s)?{type:'COLLAPSE'}:{type:'EXPAND', via:'shortcut'}); return; }
+      if(e.altKey && e.shiftKey && e.code==='KeyP'){ e.preventDefault(); dis({type:'ENV',patch:{controls:true}}); return; }
+      if(e.key==='Tab' && s.life.dialog){ const b = Array.from(document.querySelectorAll('.alert button')), i = b.indexOf(document.activeElement); e.preventDefault(); b[(i+(e.shiftKey?b.length-1:1)+b.length)%b.length].focus(); return; }
+      if(e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey && (e.code==='BracketLeft'||e.key==='[')){ if(isOpen(s)){ e.preventDefault(); if(!modal(s) && !e.repeat) dis({type:'BACK'}); } return; }
+      if(e.key!=='Escape' || e.repeat || e.isComposing) return;
+      if(dragApi.current.cancel()){ e.preventDefault(); return; }
+      if(e.target.tagName==='SELECT' && e.target.closest('.scen')) return;
+      const act = s.env.locked ? null : s.life.dialog ? {type:'LIFE',op:'askcancel'} : s.onboarding ? {type:'ONBOARD',step:'later'} : s.settings ? {type:'SETTINGS',tab:null}
+        : s.ui.surface==='peek' ? {type:'UNPEEK'} : !isOpen(s) ? null : TEMP_SHEETS.includes(s.ui.sheet) ? {type:'BACK'} : {type:'COLLAPSE'};
+      if(act){ e.preventDefault(); dis(act); } };
+    document.addEventListener('pointerdown', down, true); window.addEventListener('keydown', onKey);
+    return ()=>{ document.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', onKey); }; }, []);
+
+  const controls = st.env.controls;
   return html`<div class="app" data-drawer=${drawer && controls}>
     <div class="col">
-      <div class="macwrap" ref=${wrapRef}><${Desktop} st=${st} dispatch=${dispatch} t=${Math.max(t, Date.now())} vp=${vp} panelRef=${panelRef}/></div>
+      <div class="macwrap" ref=${wrapRef}><${Desktop} st=${st} dispatch=${dis} t=${real} vp=${vp} panelRef=${panelRef} dragApi=${dragApi}/></div>
       ${controls ? html`<div class="scenbar"><span class="pn">SwarmIsland prototype · simulated Mac</span><span class="sp"></span>
-        <button class="pb" onClick=${()=>dispatch({type:'RESET'})}>Reset</button>
+        <button class="pb" onClick=${()=>dis({type:'RESET'})}>Reset</button>
         <button class="pb primary" aria-expanded=${drawer} onClick=${()=>setDrawer(!drawer)}>Scenarios</button></div>`
-      : html`<button class="scenpeek" aria-label="Show prototype controls" title="Show prototype controls (⌥⇧P)" onClick=${()=>dispatch({type:'ENV',patch:{controls:true}})}>•••</button>`}
+      : html`<button class="scenpeek" aria-label="Show prototype controls" title="Show prototype controls (⌥⇧P)" onClick=${()=>dis({type:'ENV',patch:{controls:true}})}>•••</button>`}
     </div>
-    ${drawer && controls ? html`<${Scenarios} st=${st} dispatch=${dispatch} onClose=${()=>setDrawer(false)}/>`:null}
-    <div class="sr" aria-live="polite">${st.ui.announce}</div>
-    <div class="sr" aria-live="assertive">${timerDone?L.timer.kind+' timer finished':''}</div>
+    ${drawer && controls ? html`<${Scenarios} st=${st} dispatch=${dis} onClose=${()=>setDrawer(false)}/>`:null}
+    <div class="sr" aria-live="polite">${sayText(st)}</div>
   </div>`;
 }
-
-function start(data){
-  const boot = data && data.sessions && data.env && data.life && data.life.endedTimer!==undefined && data.ui && 'sheet' in data.ui ? data : journey('jE', ENV0);
-  ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} boot=${boot}/>`);
-}
-try{ window.claude && window.claude.hot && window.claude.hot.ready ? window.claude.hot.ready(start) : start(window.claude && window.claude.hot && window.claude.hot.data || {}); }
+try { ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} boot=${journey('jE', ENV0)}/>`); }
 catch(e){ document.getElementById('root').textContent = 'The prototype could not start: '+e.message; }
 }
