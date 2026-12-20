@@ -1,4 +1,4 @@
-/* SwarmIsland interactive prototype, V4.
+/* SwarmIsland interactive prototype, V4.1.
    Disposable design work with synthetic data only. Not production code.
    One reducer owns every state change. The notch and the menu bar show the same panel state. */
 {
@@ -28,6 +28,15 @@ const LIB = [
   {key:'flags',  provider:'codex',  alias:'Clean up feature flags', ws:'billing-api · hotfix', host:'terminal', dest:'tab'},
   {key:'fixt',   provider:'claude', alias:'Generate test fixtures', ws:'billing-api', host:'tmux', dest:'pane'},
 ];
+// What a finished or failed task has to say, in one line
+const RESULT = {
+  report:['The draft is ready: 6 pages and 4 charts.','The sales spreadsheet could not be opened.'],
+  review:['12 files reviewed. 2 comments to read.','The project could not be reached.'],
+  auth:['Sign-in works again. All 48 checks pass.','Sign-in still fails after 3 attempts.'],
+  tests:['All 214 tests pass.','3 of 214 tests failed.'],
+  travel:['3 options compared, with prices.','The booking site did not respond.'],
+  notes:['One page with 5 action items.','The recording could not be read.'],
+};
 const CHILD_ALIASES = ['Check test results','Search the codebase','Draft a summary','Verify the build'];
 const PNAME = {claude:'Claude', codex:'Codex'};
 const fmt = m => Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
@@ -40,15 +49,15 @@ const ENV0 = {appearance:'dark', display:'notch', locked:false, reduceMotion:fal
   launch:true, menuEntry:true, outcome:'success', slowPerm:false};
 function fresh(env){
   return {ix:0, epoch:0, seq:0, clock:T0, sessions:[], providers:{claude:{on:true,lost:null}, codex:{on:true,lost:null}},
-    ui:{surface:'collapsed', view:'home', sheet:null, sel:null, frozen:null, details:null, notice:null, recent:false, say:null, go:null, meet:null},
-    focus:'Pages', windows:['Terminal','Pages'], target:null,
+    ui:{surface:'collapsed', view:'home', sheet:null, sel:null, frozen:null, details:null, notice:null, recent:false, say:null, go:null, meet:null, seen:[], peekAI:false},
+    note:null, demo:null, focus:'Pages', windows:['Terminal','Pages'], target:null,
     onboarding:null, settings:null, log:[], sample:false, scenario:'q2', env:env||ENV0, life:lifeDefault()};
 }
 function mk(st,key,status,o){
   const d = LIB.find(l=>l.key===key), n = ++st.seq;
   return Object.assign({id:'s'+n, n, pane:'pane-'+n, key, provider:d.provider, alias:d.alias, ws:d.ws, host:d.host, dest:d.dest,
     status, requests:[], possible:null, startedAt:st.clock, endedAt:null, lastAt:st.clock, parent:null,
-    ambiguous:false, destGone:false, sample:false}, o||{});
+    ambiguous:false, destGone:false, sample:false, unread:false}, o||{});
 }
 function req(st,kind,at){ return {rid:'r'+(++st.seq), kind, at:at!=null?at:st.clock}; }
 function tick(st,n){ st.clock += (n||1); }
@@ -60,6 +69,8 @@ function log(st,msg){ st.log = [fmt(st.clock)+'  '+msg].concat(st.log).slice(0,C
 function release(st){
   const ui = st.ui, L = st.life;
   st.ix++;
+  if(ui.seen.length) st.sessions.forEach(s=>{ if(ui.seen.includes(s.id)) s.unread=false; }); // read once you leave, so nothing moves while you look
+  ui.seen=[]; ui.peekAI=false;
   ui.sheet=null; ui.sel=null; ui.frozen=null; ui.details=null; ui.notice=null; ui.recent=false;
   L.share=null; L.mirror=false; L.dialog=null; L.permWait=null; L.drag=null; L.sel=[];
 }
@@ -88,6 +99,7 @@ const SCENARIOS = [
 ];
 function scenario(id, env){
   if(id && id[0]==='j') return journey(id, env);
+  if(id && id[0]==='d') return demo(id, env);
   const e = Object.assign({}, env, {display:'notch', privateMode:false, locked:false});
   const st = fresh(e); st.scenario = id; st.clock = T0;
   const add = (key,status,o)=>{ const s = mk(st,key,status,o); st.sessions.push(s); tick(st,2); return s; };
@@ -157,9 +169,10 @@ function view(st){
     return Object.assign({}, s, {kind, lost, waitAt, route:route(st,s)});
   });
 }
+const isFresh = r => r.unread && (r.kind==='d'||r.kind==='f');
 function counts(rows){
-  const c = {sessC:0, sessP:0, run:0, stop:0, done:0, seen:0, by:[]};
-  rows.forEach(r=>{ const k = {c:'sessC',p:'sessP',r:'run',f:'stop',i:'stop',e:'stop',d:'done',u:'seen'}[r.kind]; c[k]++; if(r.kind==='c' && !c.by.includes(r.provider)) c.by.push(r.provider); });
+  const c = {sessC:0, sessP:0, run:0, stop:0, done:0, seen:0, fresh:0, by:[]};
+  rows.forEach(r=>{ if(isFresh(r)){ c.fresh++; return; } const k = {c:'sessC',p:'sessP',r:'run',f:'stop',i:'stop',e:'stop',d:'done',u:'seen'}[r.kind]; c[k]++; if(r.kind==='c' && !c.by.includes(r.provider)) c.by.push(r.provider); });
   return c;
 }
 const byWait = (a,b)=>a.waitAt-b.waitAt || a.n-b.n;
@@ -167,11 +180,12 @@ function oldestWait(rows){ // confirmed requests only, verified route first
   const c = rows.filter(r=>r.kind==='c').sort(byWait);
   return c.find(r=>r.route.exact) || c[0] || null;
 }
-const SECTIONS = [['need','Needs you','Needs an answer in its own app'],['hint','May need you','Not confirmed by the app'],['run','In progress'],['stop','Stopped'],['seen','Last seen','No current report'],['recent','Recent']];
+const SECTIONS = [['need','Needs you','Needs an answer in its own app'],['fresh','New results',null],['hint','May need you','Not confirmed by the app'],['run','In progress'],['stop','Stopped'],['seen','Last seen','No current report'],['recent','Recent']];
 const SECT_OF = {c:'need',p:'hint',r:'run',f:'stop',i:'stop',e:'stop',u:'seen',d:'recent'};
+const sectOf = r => isFresh(r) ? 'fresh' : SECT_OF[r.kind];
 function liveSections(rows){
   const cmp = {need:byWait, hint:byWait, run:(a,b)=>a.startedAt-b.startedAt||a.n-b.n}, late=(a,b)=>(b.endedAt||b.lastAt)-(a.endedAt||a.lastAt)||a.n-b.n;
-  return SECTIONS.map(([k])=>({k, rows:rows.filter(r=>SECT_OF[r.kind]===k).sort(cmp[k]||late).slice(0, k==='recent'?8:undefined)})).filter(g=>g.rows.length);
+  return SECTIONS.map(([k])=>({k, rows:rows.filter(r=>sectOf(r)===k).sort(cmp[k]||late).slice(0, k==='recent'?8:undefined)})).filter(g=>g.rows.length);
 }
 // While a task is selected the list keeps its order. New rows go to the end and ended rows keep their place.
 function ordered(st){
@@ -204,7 +218,41 @@ function statusText(r){
   if(r.kind==='c') return P+' needs your input'+(r.requests.length>1 ? ' · '+r.requests.length+' requests' : '');
   if(r.kind==='p') return r.lost ? 'May need you · connection lost' : P+' may need you';
   if(r.kind==='u') return r.lost ? 'Last seen '+fmt(r.lastAt) : (r.note==='missing-start'?'Status unknown':'Waiting for an update');
-  return {r:'Working', f:'Stopped with an error', i:'Interrupted', e:'Session ended', d:'Done'}[r.kind]||'';
+  return {r:'Working', f:'Stopped with an error', i:'Interrupted', e:'Session ended', d:'Finished'}[r.kind]||'';
+}
+const resultText = (st, r) => priv(st) || !'df'.includes(r.kind) ? null : RESULT[r.key] ? RESULT[r.key][r.kind==='d'?0:1] : r.kind==='d' ? 'Open it to see the result.' : 'Open it to see what happened.';
+
+/* ---------- What assistants have to say: one wording for the message, the marker, Peek and the live region ---------- */
+function assistants(st){ // the groups the marker shows, most important first. Null when there is nothing.
+  if(!st.life.modules.ai || st.env.locked) return null;
+  const rows = view(st), need = rows.filter(r=>r.kind==='c').sort(byWait), fresh = rows.filter(isFresh), work = rows.filter(r=>r.kind==='r' && !r.parent), g = [];
+  if(need.length) g.push({k:'need', rows:need});
+  if(fresh.length) g.push({k:'result', rows:fresh});
+  if(!g.length && work.length) g.push({k:'work', rows:work});
+  return g.length ? g : null;
+}
+const provs = rows => [...new Set(rows.map(r=>r.provider))];
+const markOf = g => g.k==='need' ? 'c' : g.k==='work' ? null : g.rows.some(r=>r.kind==='f') ? 'f' : 'd';
+function describe(st, g){
+  const n = g.rows.length, r = g.rows[0], P = PNAME[r.provider], bad = g.rows.filter(x=>x.kind==='f').length, nm = g.rows.map(x=>title(st,x));
+  if(n===1) return {title:{need:P+' needs your input', work:P+' is working', result:bad?P+' task failed':P+' finished'}[g.k], sub:nm[0]};
+  return {title:{need:n+' tasks need you', work:n+' tasks in progress', result:!bad?n+' tasks finished':bad===n?n+' tasks failed':(n-bad)+' finished, '+bad+' failed'}[g.k],
+    sub:priv(st) ? provs(g.rows).map(p=>PNAME[p]).join(' and ') : nm[0]+' and '+(n-1)+' more'};
+}
+function noteGroup(st){ // the live message, rebuilt from current state. A task that moved on leaves it.
+  const N = st.note; if(!N) return null;
+  const rows = view(st).filter(r=>N.ids.includes(r.id) && (N.k==='need' ? r.kind==='c' : isFresh(r)));
+  return rows.length ? {k:N.k, rows} : null;
+}
+// A message opens the island for a moment only when that cannot get in the way. The marker changes every time.
+function announce(st, s, k, a){
+  const L = st.life, T = L.timer, focus = T && !T.done && T.paused==null && T.kind==='Focus';
+  const why = st.env.locked ? 'locked' : st.env.quiet ? 'Quiet mode' : L.drag ? 'a file is being dragged' : isOpen(st)||modal(st) ? 'something is open' : a.near || st.ui.surface==='peek' ? 'the pointer is at the island'
+    : L.joined ? 'you are in a meeting' : focus && k==='result' ? 'a Focus timer is running' : null;
+  if(why){ log(st,'Marker only, because '+why); return; }
+  const N = st.note, until = a.real+(k==='need'?7000:5200);
+  if(N && N.k==='need' && k==='result') return; // a request keeps the floor
+  st.note = N && N.k===k ? Object.assign(N, {ids:N.ids.filter(i=>i!==s.id).concat(s.id), until}) : {k, ids:[s.id], until, held:false, n:++st.seq};
 }
 function actionLabel(r){
   if(r.route.why) return 'How to find it';
@@ -236,6 +284,7 @@ function sayText(st){
   const s = st.ui.say; if(!s || st.env.locked) return '';
   if(s.k==='timer') return s.kind+' timer finished';
   if(s.k==='text') return s.text;
+  const g = noteGroup(st); if(g && g.rows.some(r=>r.id===s.id)){ const d = describe(st,g); return d.title+'. '+d.sub; }
   const r = view(st).find(x=>x.id===s.id); return r ? PNAME[r.provider]+': '+statusText(r) : '';
 }
 function hudView(st, h){
@@ -333,30 +382,34 @@ function homeMeeting(st, now){ // the event shown when the panel opened stays un
   return up.find(e=>e.id===st.ui.meet) || urgentMeeting(L, now) || up.find(e=>e.id===L.joined) || up.find(e=>e.s*60-now>-300) || up[0] || null;
 }
 
-/* One documented priority. A valid explicit choice wins. Nothing rotates. */
+/* The main area belongs to the day: music, meetings, timers. Assistants have their own marker beside it.
+   A valid explicit choice wins. Nothing rotates. */
 function compactPick(st, now){
-  const L = st.life, M = L.modules, c = M.ai ? counts(view(st)) : null, T = M.timer ? L.timer : null, um = urgentMeeting(L, now);
+  const L = st.life, M = L.modules, T = M.timer ? L.timer : null, um = urgentMeeting(L, now);
   const timer = T && {kind:T.done?'timerdone':'timer', T};
-  const ai = c && c.sessC ? {kind:'ai', c} : null;
   const media = M.media && L.media ? {kind:'media'} : null;
   const next = calOn(L) ? homeMeeting(st, now) : null;
-  const chosen = {timer, music:media, meeting:next && {kind:'meeting', ev:next}, assistants:ai || (c && c.run+c.sessP ? {kind:'aiwork', c} : null)}[L.chosen];
-  const auto = (T && T.done && timer) || (um && {kind:'meeting', ev:um}) || ai || timer || media || null;
+  const chosen = {timer, music:media, meeting:next && {kind:'meeting', ev:next}}[L.chosen];
+  const auto = (T && T.done && timer) || (um && {kind:'meeting', ev:um}) || timer || media || null;
   if(!chosen) return auto;
   return Object.assign({}, chosen, {also:auto && auto.kind!==chosen.kind && auto.kind!=='media' && auto.kind!=='timer' ? auto : null});
 }
 
 /* Work that is due. A finished timer fires once because the done flag is stored. */
-function settle(st, real){
+function settle(st, real, near){
   const L = st.life, T = L.timer, now = nowS(st, real);
   if(T && !T.done && T.paused==null && T.deadline<=now){ T.done=true; L.shown=now; st.ui.say={k:'timer', kind:T.kind}; log(st, T.kind+' timer reached its deadline'); }
   if(L.hud && L.hud.until<=real) L.hud=null;
+  if(st.note && !st.note.held && st.note.until<=real) st.note=null;
+  while(st.demo && st.demo.length && st.demo[0].at<=real){ const d = st.demo.shift(), s = st.sessions.find(x=>x.key===d.key); event(st, {ev:d.ev, key:d.key, target:s&&s.id, real, near}); }
 }
 // The earliest real event ahead, or null. A passing minute is not an event.
 function nextDue(st, real){
   const L = st.life, now = nowS(st, real), at = s=>L.realAt+(s-L.base)*1000, due = [];
   if(L.timer && !L.timer.done && L.timer.paused==null) due.push(at(L.timer.deadline));
   if(L.hud) due.push(L.hud.until);
+  if(st.note && !st.note.held) due.push(st.note.until);
+  if(st.demo && st.demo.length) due.push(st.demo[0].at);
   if(calOn(L)) L.events.forEach(e=>{ if(!e.dupOf) [e.s*60-120, e.s*60, e.s*60+300, (e.s+e.d)*60].forEach(s=>{ if(s>now) due.push(at(s)); }); });
   return due.length ? Math.max(real, Math.min(...due)) : null;
 }
@@ -480,17 +533,52 @@ function journey(id, env){
 }
 const JOURNEYS = [['jE','Everyday','Music, a meeting at 10:30, no AI. Island open.'],['jB','Busy day','Music, a timer, a meeting, an assistant request and a charger update.'],['jA','With assistants','Everyday plus two assistant tasks, one waiting for you.'],['jQ','Quiet afternoon','Nothing playing and no meetings left.'],['jN','Display without a notch','The same features from the menu bar.']];
 
+/* Short scenes for assistant activity. Each one sets the desk, then plays its events. Display, Private and Quiet stay as chosen. */
+const DEMOS = [
+  ['dLife','A task starts, works and finishes','Claude starts, shows as working, then finishes.','Watch the right side of the notch. Keep your pointer away from it.'],
+  ['dOne','One task finishes','Music keeps playing while Claude finishes.','Claude finishes in a moment. Keep your pointer away from the notch.'],
+  ['dFail','A task fails','Codex stops with an error.','Codex fails in a moment. Keep your pointer away from the notch.'],
+  ['dNeed','A task needs you','Claude asks a question.','Claude asks something in a moment. Keep your pointer away from the notch.'],
+  ['dMany','Three finish together','One message counts up to three.','Three tasks finish within two seconds.'],
+  ['dMixed','One waits, another finishes','Claude still needs you when Codex finishes.','Codex finishes while Claude waits. Both stay visible beside the notch.'],
+  ['dFocus','During a Focus timer','Results wait quietly. A request may still speak up.','First Codex finishes without a message. Then Claude asks a question.'],
+  ['dMeet','Two minutes before a meeting','The meeting keeps its place.','Claude finishes. The meeting time stays beside the camera.'],
+  ['dCall','During a call','Nothing opens over the call.','Claude asks a question. Only the marker changes.'],
+  ['dType','While you type','Type in Pages. Your words keep going to Pages.','Click the last paragraph and keep typing. Claude finishes in 5 seconds.'],
+  ['dDrag','While you drag a file','The drop area stays still.','Start dragging a desktop file now and hold it. Claude finishes in 4 seconds.'],
+];
+function demo(id, env){
+  const st = fresh(Object.assign({}, env, {locked:false})), L = st.life, t0 = Date.now(); st.scenario = id; st.windows = ['Pages'];
+  const at = (h,m)=>{ L.base=L.shown=h*3600+m*60; L.realAt=t0; st.clock=h*60+m-10; };
+  const run = key=>{ const s = mk(st,key,'running'); st.sessions.push(s); tick(st,2); return s; }, plan = (...x)=>{ st.demo = x.map(([ms,ev,key])=>({at:t0+ms, ev, key})); };
+  at(10,5); L.media = {idx:0, playing:true, pos:62, at:t0};
+  switch(id){
+    case 'dLife': plan([1500,'start','report'],[7000,'complete','report']); break;
+    case 'dOne': run('report'); run('auth'); plan([2500,'complete','report']); break;
+    case 'dFail': run('tests'); run('report'); plan([2500,'fail','tests']); break;
+    case 'dNeed': run('report'); plan([2500,'input','report']); break;
+    case 'dMany': run('report'); run('review'); run('auth'); plan([2500,'complete','report'],[3300,'complete','review'],[4200,'complete','auth']); break;
+    case 'dMixed': run('report').requests.push(req(st,'permission')); run('auth'); plan([2500,'complete','auth']); break;
+    case 'dFocus': run('auth'); run('report'); L.timer={id:'t0', kind:'Focus', dur:1500, deadline:L.base+1080, paused:null, done:false}; plan([2500,'complete','auth'],[6500,'input','report']); break;
+    case 'dMeet': at(10,28); run('report'); plan([2500,'complete','report']); break;
+    case 'dCall': at(10,34); L.media=null; L.joined='e2'; st.windows=['Pages','Meeting']; st.focus='Meeting'; run('report'); plan([2500,'input','report']); break;
+    case 'dType': run('report'); plan([5000,'complete','report']); break;
+    case 'dDrag': run('report'); plan([4000,'complete','report']); break;
+  }
+  st.log=[]; log(st,'Scene: '+DEMOS.find(d=>d[0]===id)[1]); return st;
+}
+
 /* ---------- Reducer ---------- */
 const TEMP_SHEETS = ['share','custom','samples'];
-function enterAI(st, explain){
-  const w = oldestWait(view(st)); st.ui.view='ai'; if(!w) return;
+function enterAI(st, explain, id){
+  const rows = view(st), w = rows.find(r=>r.id===id) || oldestWait(rows) || rows.filter(isFresh).sort((a,b)=>b.endedAt-a.endedAt)[0]; st.ui.view='ai'; if(!w) return;
   select(st, w.id);
-  if(explain && !w.route.exact) st.ui.notice = {code:w.route.why||'app', id:w.id, n:++st.seq, user:true};
+  if(explain && w.kind==='c' && !w.route.exact) st.ui.notice = {code:w.route.why||'app', id:w.id, n:++st.seq, user:true};
 }
 function reducer(prev, a){
   let st = JSON.parse(JSON.stringify(prev));
   const ui = st.ui, env = st.env, L = st.life;
-  settle(st, a.real);
+  settle(st, a.real, a.near);
   switch(a.type){
   case 'SCENARIO': case 'RESET': {
     const n = a.type==='RESET' ? journey('jE', Object.assign({}, ENV0, {controls:env.controls})) : scenario(a.id, env);
@@ -499,18 +587,25 @@ function reducer(prev, a){
   case 'ENV': {
     Object.assign(env, a.patch);
     if('display' in a.patch || 'locked' in a.patch){
-      closePanel(st); L.hud=null;
+      closePanel(st); L.hud=null; st.note=null;
       if(a.patch.locked){ st.settings=null; L.removed=null; L.deskSel=[]; ui.say=null; if(st.onboarding) st.onboarding.consent=false; }
       log(st, 'display' in a.patch?'Display changed. Pending actions cancelled.':a.patch.locked?'Locked. Pending actions cancelled.':'Unlocked. The island stays closed.');
     }
     return st; }
-  case 'PEEK': if(ui.surface==='collapsed' && !env.locked && !modal(st) && !L.drag) ui.surface='peek'; return st;
+  case 'PEEK': if(ui.surface==='collapsed' && !env.locked && !modal(st) && !L.drag){ ui.surface='peek'; ui.peekAI=!!a.ai; } else if(ui.surface==='peek') ui.peekAI=!!a.ai; return st;
   case 'UNPEEK': if(ui.surface==='peek') ui.surface='collapsed'; return st;
+  case 'NOTE_HOLD': if(st.note){ st.note.held=a.v; if(!a.v) st.note.until=a.real+1500; } return st;
+  case 'NOTE_CLOSE': st.note=null; return st;
+  case 'NOTE_OPEN': { const g = noteGroup(st); if(!g) return st; const r = g.rows[0];
+    if(g.rows.length===1 && !r.route.why){ st.note=null; ui.surface='expanded'; return activate(st, r.id, a.real); }
+    a = {type:'EXPAND', via:'note', real:a.real}; }
+  // falls through
   case 'EXPAND': {
     if(env.locked || L.drag || L.dialog || st.onboarding || isOpen(st) || (st.settings && a.via==='shortcut')) return st;
-    st.settings=null; closePanel(st); L.hud=null; ui.surface='expanded';
+    const g = noteGroup(st), said = g && (a.via==='note'||a.via==='shortcut') ? g.rows[g.rows.length-1].id : null;
+    st.settings=null; closePanel(st); L.hud=null; st.note=null; ui.surface='expanded';
     const m = calOn(L) && homeMeeting(st, nowS(st, a.real)); ui.meet = m ? m.id : null;
-    if((a.via==='shortcut' || a.via==='wait') && L.modules.ai && oldestWait(view(st))) enterAI(st, true);
+    if(L.modules.ai && (said || a.via==='wait' || (a.via==='shortcut' && oldestWait(view(st))))) enterAI(st, true, said);
     return st; }
   case 'COLLAPSE': closePanel(st); return st;
   case 'VIEW': if(!isOpen(st)) return st; release(st); if(a.v==='ai') enterAI(st); else ui.view=a.v; return st;
@@ -520,10 +615,11 @@ function reducer(prev, a){
     if(ui.sheet){ ui.sheet=null; L.share=null; return st; }
     { const p = SURF_PARENT[ui.view]||'home'; if(ui.view!=='home'){ release(st); ui.view=p; } return st; }
   case 'SELECT': if(view(st).find(r=>r.id===a.id)){ select(st, a.id); ui.notice=null; } return st;
-  case 'SORT': ui.frozen=null; if(ui.sel) freeze(st); return st;
+  case 'SEEN': ui.seen = [...new Set(ui.seen.concat(a.ids))]; return st;
+  case 'SORT': ui.frozen=null; if(a.id) ui.sel=a.id; if(ui.sel) freeze(st); return st;
   case 'DETAILS': ui.details = ui.details===a.id?null:a.id; select(st, a.id); return st;
   case 'RECENT': ui.recent=!ui.recent; return st;
-  case 'CLEAR_RECENT': { const gone = st.sessions.filter(s=>s.status==='completed').map(s=>s.id); st.sessions.forEach(s=>{ if(gone.includes(s.id)) s.status='removed'; });
+  case 'CLEAR_RECENT': { const gone = st.sessions.filter(s=>s.status==='completed' && !s.unread).map(s=>s.id); st.sessions.forEach(s=>{ if(gone.includes(s.id)) s.status='removed'; });
     if(ui.frozen) ui.frozen = ui.frozen.map(g=>({k:g.k, ids:g.ids.filter(i=>!gone.includes(i))})).filter(g=>g.ids.length); if(gone.includes(ui.sel)) ui.sel=null; ui.recent=false; log(st,'Recent completions cleared'); return st; }
   case 'ACTIVATE': return activate(st, a.id, a.real);
   case 'DISMISS_NOTICE': ui.notice=null; if(!ui.sel) ui.frozen=null; return st;
@@ -545,10 +641,11 @@ function activate(st, id, real){
     if(!['manual','lost'].includes(to.why)){ ui.sel=null; log(st,'Navigation refused ('+to.why+'). Focus unchanged.'); } else log(st,'Showed instructions. Focus unchanged.');
     return st;
   }
-  closePanel(st);
+  closePanel(st); s.unread=false;
   goTo(st, to.exact && s.host!=='desktop' ? 'Terminal' : PNAME[s.provider]);
   st.target = {id, type:to.type, key:++st.seq};
-  st.life.hud = {n:st.seq, k:'nav', id, type:to.type, until:real+2400};
+  // The window that comes forward is the confirmation. Only an app without a known conversation needs words.
+  if(!to.exact) st.life.hud = {n:st.seq, k:'nav', id, type:to.type, until:real+3200};
   log(st, {conversation:'Opened conversation', app:'Opened '+PNAME[s.provider]+' (app only, not exact)', tab:'Opened terminal tab', pane:'Opened tmux pane'}[to.type]);
   return st;
 }
@@ -562,6 +659,8 @@ function event(st, a){
   const ui = st.ui, s = st.sessions.find(x=>x.id===a.target && x.status!=='removed');
   const name = s ? '“'+s.alias+'”' : '', live = s && (s.status==='running'||s.status==='unknown');
   const say = ()=>{ ui.say = {k:'status', id:s.id}; };
+  const watching = s && st.target && st.target.id===s.id && ['Claude','Codex','Terminal'].includes(st.focus) && !isOpen(st); // already in front of you
+  const result = ()=>{ if(s.parent || watching) return; s.unread=true; announce(st, s, 'result', a); };
   tick(st,2);
   const end = status=>{ s.status=status; s.endedAt=s.lastAt=st.clock; s.requests=[]; s.possible=null; };
   const lostSelection = code=>{ if(ui.sel===s.id){ ui.sel=null; ui.notice={code, id:s.id, n:++st.seq}; } };
@@ -569,16 +668,16 @@ function event(st, a){
   switch(a.ev){
     case 'start': {
       const used = st.sessions.filter(x=>x.status!=='removed').map(x=>x.key);
-      const d = LIB.find(l=>!used.includes(l.key)) || LIB[st.seq%LIB.length];
+      const d = LIB.find(l=>l.key===a.key) || LIB.find(l=>!used.includes(l.key)) || LIB[st.seq%LIB.length];
       const n = mk(st,d.key,'running'); st.sessions.push(n);
       while(st.sessions.length>CAP.sessions){ const i = st.sessions.findIndex(x=>x.status==='removed'); st.sessions.splice(i<0?st.sessions.findIndex(x=>x.id!==ui.sel):i, 1); }
       log(st,'Started '+PNAME[n.provider]+' · '+n.alias); ui.say={k:'status', id:n.id}; return st; }
     case 'complete': if(!live){ log(st,'Completion for '+name+' ignored: task is not running'); return st; }
-      end('completed'); log(st,'Completed '+name); say(); return st;
+      end('completed'); log(st,'Completed '+name); say(); result(); return st;
     case 'input': case 'permission': case 'earlier':
       if(!live){ log(st,'Request ignored: '+name+' is not running'); return st; }
       s.status='running'; s.requests.push(req(st, a.ev==='permission'?'permission':'input', a.ev==='earlier'?st.clock-60:null)); s.possible=null; s.lastAt=st.clock;
-      log(st,(a.ev==='permission'?'Permission request':'Question')+' from '+name+' (confirmed)'); say(); return st;
+      log(st,(a.ev==='permission'?'Permission request':'Question')+' from '+name+' (confirmed)'); say(); if(!watching) announce(st, s, 'need', a); return st;
     case 'hint':
       if(s.requests.length||s.possible){ log(st,'Hint for '+name+' merged. Counts unchanged.'); return st; }
       if(!live){ log(st,'Hint ignored: '+name+' is not running'); return st; }
@@ -587,7 +686,7 @@ function event(st, a){
     case 'resolve':
       if(s.requests.length) s.requests.shift(); else if(s.possible) s.possible=null; else return st;
       s.lastAt=st.clock; log(st,'Oldest request for '+name+' answered in the original app'); say(); return st;
-    case 'fail': if(!live) return st; end('failed'); log(st,name+' failed. SwarmIsland will not retry it.'); say(); return st;
+    case 'fail': if(!live) return st; end('failed'); log(st,name+' failed. SwarmIsland will not retry it.'); say(); result(); return st;
     case 'interrupt': if(!live) return st; end('interrupted'); log(st,name+' was interrupted'); say(); return st;
     case 'disconnect': { const p = st.providers[a.provider]; if(!p.on) return st; p.on=false; p.lost=st.clock;
       log(st,PNAME[a.provider]+' connection lost. Rows keep their last known state.'); ui.say={k:'text', text:PNAME[a.provider]+' disconnected'}; return st; }
@@ -684,6 +783,7 @@ function Win({id, x, y, w, h, title, active, children, onFocus, extraClass, drop
     <div class="titlebar"><div class="lights"><i></i><i></i><i></i></div><div class="ttl">${title}</div></div>
     <div class="wbody">${children}</div></div>`;
 }
+const DRAFT = {__html:'Next quarter we will focus on retention, a simpler pricing page and the regional launch'}; // typed text stays in the page only
 function PagesWin({st, active, onFocus, full}){
   const pos = full ? {x:0,y:37,w:1512,h:945} : {x:150,y:84,w:760,h:640};
   return html`<${Win} id="Pages" ...${pos} title="Quarterly report — Edited" active=${active} onFocus=${onFocus} dropwin="Pages">
@@ -691,7 +791,7 @@ function PagesWin({st, active, onFocus, full}){
       <h1>Quarterly report</h1><div class="sub">Draft · Finance team · Sample document</div>
       <p>Revenue grew steadily through the quarter, led by renewals in the mid-market segment. Support volume fell after the September release, and response times improved for the third month in a row.</p>
       <p>Two risks remain open. Hiring for the platform team is behind plan, and the data migration moved into next quarter. Both are covered in the appendix with owners and dates.</p>
-      <p>Next quarter we will focus on retention, a simpler pricing page and the regional launch<span class="caret"></span></p>
+      <p class="typing" contentEditable="true" suppressContentEditableWarning=${true} spellCheck="false" role="textbox" aria-multiline="true" aria-label="Document text" dangerouslySetInnerHTML=${DRAFT}></p>
       ${st.life.inserted.filter(x=>x.win==='Pages').map(x=>html`<div key=${x.n} class="inserted"><${FileIcon} it=${SRC[x.src]} s=${28} hide=${priv(st)}/><span>${fileName(st,x.src)}</span></div>`)}
     </div></div><//>`;
 }
@@ -711,7 +811,7 @@ function ProviderWin({st, p, active, onFocus, dispatch}){
         ${shown.kind==='c' ? shown.requests.map(rq=>html`<div class="ask" key=${rq.rid}>
           <b>${rq.kind==='permission'? PNAME[p]+' asks for permission to edit 3 files' : PNAME[p]+' has a question for you'}</b>
           <span style=${{color:'var(--wink2)'}}>${rq.kind==='permission'?'This decision stays in '+PNAME[p]+'. SwarmIsland only brought you here.':'Which quarter should the comparison use?'}</span>
-          <div class="row"><button class="pbtn" onClick=${()=>dispatch({type:'EVENT',ev:'resolve',target:shown.id})}>${rq.kind==='permission'?'Deny':'Skip'}</button><button class="pbtn primary" onClick=${()=>dispatch({type:'EVENT',ev:'resolve',target:shown.id})}>${rq.kind==='permission'?'Allow':'Answer'}</button></div></div>`) : html`<div class="bubble">${shown.kind==='d'?'Done. The result is ready to review.':shown.kind==='f'?'The task stopped with an error.':'Working on it…'}</div>`}`
+          <div class="row"><button class="pbtn" onClick=${()=>dispatch({type:'EVENT',ev:'resolve',target:shown.id})}>${rq.kind==='permission'?'Deny':'Skip'}</button><button class="pbtn primary" onClick=${()=>dispatch({type:'EVENT',ev:'resolve',target:shown.id})}>${rq.kind==='permission'?'Allow':'Answer'}</button></div></div>`) : html`<div class="bubble">${shown.kind==='d'?'Done. '+(resultText(st,shown)||''):shown.kind==='f'?'I had to stop. '+(resultText(st,shown)||''):'Working on it…'}</div>`}`
       : html`<div class="empty-app"><b>${PNAME[p]}</b><br/>${st.target&&st.target.type==='app'?'SwarmIsland opened the app only. Choose your task in the sidebar.':'Choose a conversation in the sidebar.'}</div>`}
     </div><//>`;
 }
@@ -724,8 +824,8 @@ function TermWin({st, active, onFocus}){
   const paneRows = tgt && tgt.host==='tmux' ? rows.filter(r=>r.ws===tgt.ws && r.host==='tmux').slice(0,4) : [];
   return html`<${Win} id="Terminal" x=${720} y=${300} w=${700} h=${430} title="Terminal" active=${active} onFocus=${onFocus}>
     <div class="term"><div class="tabs">${tabs.length?tabs.map(t=>html`<div key=${t.label} class=${'tab '+(t.label===curLabel?'on ':'')+(tgt&&t.label===curLabel?'target':'')}>${t.label}</div>`):html`<div class="tab on">zsh</div>`}</div>
-      ${tgt && tgt.host==='tmux' ? html`<div class=${'panes arrive'} key=${st.target.key}>${[0,1,2,3].map(i=>{ const pr = paneRows[i]; const isT = pr && pr.id===tgt.id; return html`<div key=${i} class=${'pane '+(isT?'target':'')}>${pr? html`<span class="dim">${PNAME[pr.provider].toLowerCase()} · ${priv(st)?'task':pr.alias.toLowerCase()}</span><br/>${pr.kind==='c'?html`<span class="warn">? Waiting for your input</span>`:pr.kind==='f'?html`<span class="bad">✗ Failed</span>`:pr.kind==='d'?html`<span class="ok">✓ Done</span>`:html`<span>… working</span>`}`:html`<span class="dim">$ </span>`}</div>`; })}</div>`
-      : html`<div class=${'tout '+(tgt?'arrive':'')} key=${st.target?st.target.key:'t'}>${tgt? html`<span class="dim">${PNAME[tgt.provider].toLowerCase()} · ${priv(st)?'task':tgt.alias.toLowerCase()}</span><br/><br/>${tgt.kind==='c'?html`<span class="warn">${PNAME[tgt.provider]} is waiting for you in this tab.</span><br/>Answer the prompt here. SwarmIsland did not type anything.`:tgt.kind==='d'?html`<span class="ok">Task complete.</span>`:tgt.kind==='f'?html`<span class="bad">The task failed. Review the output above.</span>`:'Working…'}` : html`<span class="dim">Last login: Sat Dec 19 09:12 on ttys002</span><br/>$ `}</div>`}
+      ${tgt && tgt.host==='tmux' ? html`<div class=${'panes arrive'} key=${st.target.key}>${[0,1,2,3].map(i=>{ const pr = paneRows[i]; const isT = pr && pr.id===tgt.id; return html`<div key=${i} class=${'pane '+(isT?'target':'')}>${pr? html`<span class="dim">${PNAME[pr.provider].toLowerCase()} · ${priv(st)?'task':pr.alias.toLowerCase()}</span><br/>${pr.kind==='c'?html`<span class="warn">? Waiting for your input</span>`:pr.kind==='f'?html`<span class="bad">✗ ${resultText(st,pr)||'Failed'}</span>`:pr.kind==='d'?html`<span class="ok">✓ ${resultText(st,pr)||'Finished'}</span>`:html`<span>… working</span>`}`:html`<span class="dim">$ </span>`}</div>`; })}</div>`
+      : html`<div class=${'tout '+(tgt?'arrive':'')} key=${st.target?st.target.key:'t'}>${tgt? html`<span class="dim">${PNAME[tgt.provider].toLowerCase()} · ${priv(st)?'task':tgt.alias.toLowerCase()}</span><br/><br/>${tgt.kind==='c'?html`<span class="warn">${PNAME[tgt.provider]} is waiting for you in this tab.</span><br/>Answer the prompt here. SwarmIsland did not type anything.`:tgt.kind==='d'?html`<span class="ok">Finished. ${resultText(st,tgt)}</span>`:tgt.kind==='f'?html`<span class="bad">Stopped. ${resultText(st,tgt)}</span>`:'Working…'}` : html`<span class="dim">Last login: Sat Dec 19 09:12 on ttys002</span><br/>$ `}</div>`}
     </div><//>`;
 }
 /* ---------- Everyday icons (original line glyphs) ---------- */
@@ -799,13 +899,36 @@ const plain = e => !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey;
 
 function aiShort(c){
   if(c.sessC) return c.sessC+(c.sessC===1?' needs you':' need you');
+  if(c.fresh) return c.fresh+(c.fresh===1?' new result':' new results');
   if(c.sessP) return c.sessP+' may need you';
-  if(c.stop) return c.stop+' stopped';
   if(c.run) return c.run+' working';
+  if(c.stop) return c.stop+' stopped';
   return c.seen ? 'No report' : 'Quiet';
 }
-const waitLabel = c => (c.by.length===1?PNAME[c.by[0]]+': ':'')+c.sessC+(c.sessC===1?' task needs you':' tasks need you');
-const waitGlyph = c => c.by.length===1 ? html`<${PGlyph} p=${c.by[0]} s=${16}/>` : html`<${Ic} n="swarm" s=${15} c="#ffb340"/>`;
+/* The assistants' marker: a small drop beside the notch. It has its own click and never takes the main area. */
+const sideW = (st, vp) => vp.w<480 ? (st.env.largerText?46:42) : (st.env.largerText?64:52);
+function Badged({p, k, s=18}){ // a provider icon with its state in the corner
+  return html`<span class="si-bg" style=${{width:s, height:s}}><${PGlyph} p=${p} s=${s}/>${k?html`<i class=${'bd '+k} style=${{'--b':Math.round(s*.56)+'px'}}><${Ic} n=${KIND_ICON[k][0]} s=${Math.round(s*.56)} c=${KIND_ICON[k][1]}/></i>`:null}</span>`; }
+function markW(gs, vp, large){ const tight = vp.w<480; return (tight?10:12)+(gs.length-1)*(tight?3:8)+gs.reduce((w,g)=>w+(g.rows.length===1?(tight?16:18):g.k==='work'&&provs(g.rows).length>1?30:tight?16:18+(large?20:16)), 0); }
+function Mark({gs, vp}){
+  const tight = vp.w<480;
+  return gs.map(g=>{ const n = g.rows.length, k = markOf(g), P = provs(g.rows);
+    if(n===1) return html`<${Badged} key=${g.k} p=${P[0]} k=${k} s=${tight?16:18}/>`;
+    if(!k) return P.length>1 ? html`<span key=${g.k} class="si-stack">${P.map(p=>html`<${PGlyph} key=${p} p=${p} s=${18}/>`)}</span>` : html`<span key=${g.k} class="si-mk"><${PGlyph} p=${P[0]} s=${16}/>${tight?null:n}</span>`;
+    return html`<span key=${g.k} class=${'si-mk '+k}><${Ic} n=${KIND_ICON[k][0]} s=${16} c=${KIND_ICON[k][1]}/>${tight?null:n}</span>`; });
+}
+const markLabel = (st, gs) => gs.map(g=>{ const d = describe(st,g); return d.title+(g.rows.length===1?': '+d.sub:''); }).join('. ')+'. Opens Assistants.';
+const markSig = gs => gs.map(g=>g.k+g.rows.map(r=>r.id+r.kind).join()).join('|');
+
+// The message. It never takes focus. Resting the pointer on it keeps it open.
+function Note({st, dispatch, g, tight}){
+  const d = describe(st, g), one = g.rows.length===1 ? g.rows[0] : null, P = provs(g.rows), k = markOf(g), stop = f=>e=>{ e.stopPropagation(); f(); };
+  return html`<div class="si-nt"><button class="si-nb" onClick=${stop(()=>dispatch({type:'EXPAND', via:'note'}))} aria-label=${d.title+'. '+d.sub+'. Shows it in Assistants.'}>
+      ${one ? html`<${Badged} p=${P[0]} k=${k} s=${32}/>` : html`<span class="si-ng">${P.map(p=>html`<${PGlyph} key=${p} p=${p} s=${P.length>1?24:32}/>`)}<i class=${'bd '+k} style=${{'--b':'18px'}}><${Ic} n=${KIND_ICON[k][0]} s=${18} c=${KIND_ICON[k][1]}/></i></span>`}
+      <span class="si-nx"><span class="si-pt">${d.title}</span><span class="si-ps">${d.sub}</span></span></button>
+    <button class=${'sb '+(g.k==='need'?'white':'')} onClick=${stop(()=>dispatch({type:'NOTE_OPEN'}))}>${one&&!one.route.why?(tight?'Open':actionLabel(one).replace(' conversation','')):'Show'}</button>
+    ${tight?null:html`<button class="si-nc" aria-label="Dismiss message" title="Dismiss (Esc)" onClick=${stop(()=>dispatch({type:'NOTE_CLOSE'}))}><${Ic} n="x" s=${12}/></button>`}</div>`;
+}
 // What the closed island says: l and r are the two small areas beside the camera.
 function compactOf(st, a){
   const L = st.life, I = (n,c)=>html`<${Ic} n=${n} s=${15} c=${c}/>`, V = x=>html`<span class="si-cv">${x}</span>`;
@@ -814,8 +937,6 @@ function compactOf(st, a){
     case 'meeting': return {l:I('cal','#6cb4ff'), r:V(fmt(a.ev.s)), t:evTitle(st,a.ev), sub:fmt(a.ev.s)+' · '+(a.ev.app||a.ev.loc||'No meeting link')};
     case 'timer': { const T=a.T, p=T.paused!=null; return {l:I(p?'pause':'timer','#ffb340'), r:V(p?mmss(T.paused):hm(T.deadline)), t:T.kind+(p?' paused':' until '+hm(T.deadline)), sub:p?mmss(T.paused)+' left':'Ends at '+hm(T.deadline)}; }
     case 'timerdone': return {l:I('check','#63d978'), r:V('Done'), t:a.T.kind+' finished', sub:a.T.kind==='Focus'?'Start a break or dismiss':'Dismiss when you are ready'};
-    case 'ai': return {l:waitGlyph(a.c), r:V(a.c.sessC), t:waitLabel(a.c), sub:'Your answer stays in the original app'};
-    case 'aiwork': return {l:I('swarm','#d1d1d6'), r:V(a.c.run||a.c.sessP), t:aiShort(a.c), sub:'Assistants'};
   }
 }
 
@@ -827,7 +948,9 @@ function PanelBody({st, dispatch, t, narrow, width}){
 // Back and the panel look the same in both hosts.
 function Panel({st, dispatch, t, vp, panelRef, width, top}){
   const ui = st.ui, b = backTo(ui);
-  return html`<div class=${'si-band'+(ui.view==='home'?' bare':'')}>${ui.view!=='home'?html`<button class="sb plain si-back" onClick=${()=>dispatch({type:'BACK'})} aria-label=${'Back to '+b} title=${'Back to '+b+' (⌘[)'} aria-keyshortcuts="Meta+BracketLeft"><${Ic} n="back" s=${14}/>${b}</button>`:null}</div>
+  // The label stays only where it clears the camera. The arrow alone keeps its name for assistive technology.
+  const room = st.env.display==='notch' ? (width-camW(vp))/2-24 : width, full = 36+textW(b, 500)*(st.env.largerText?1.2:1) <= room;
+  return html`<div class=${'si-band'+(ui.view==='home'?' bare':'')}>${ui.view!=='home'?html`<button class="sb plain si-back" onClick=${()=>dispatch({type:'BACK'})} aria-label=${'Back to '+b} title=${'Back to '+b+' (⌘[)'} aria-keyshortcuts="Meta+BracketLeft"><${Ic} n="back" s=${14}/>${full?b:null}</button>`:null}</div>
     <div class="si-panel" role="dialog" aria-label=${'SwarmIsland, '+SURF_TITLE[ui.view]} tabIndex="-1" ref=${panelRef} style=${{maxHeight:Math.max(120, vp.h-top-8)}}><${PanelBody} st=${st} dispatch=${dispatch} t=${t} narrow=${width<480} width=${width}/></div>`;
 }
 function DropZone({st}){ const n = st.life.drag.items.length;
@@ -835,7 +958,7 @@ function DropZone({st}){ const n = st.life.drag.items.length;
 function HudLine({st}){ const h = hudView(st, st.life.hud);
   return html`<div class="si-peek hud" role="status"><span class="si-hi"><${Ic} n=${h.icon} s=${16} c=${h.icon==='warn'?'#ffb340':'#63d978'}/></span><div><div class="si-pt">${h.title}</div>${h.sub?html`<div class="si-ps">${h.sub}</div>`:null}</div></div>`; }
 // A charger or headphone message waits for a calm moment. A result of your own action always shows.
-function hudFits(st, pick){ const h = st.life.hud; return !!h && !isOpen(st) && !st.life.drag && !modal(st) && (!h.system || (st.ui.surface!=='peek' && (!pick || pick.kind==='media' || pick.kind==='timer'))); }
+function hudFits(st, pick){ const h = st.life.hud; return !!h && !(st.note && h.system) && !isOpen(st) && !st.life.drag && !modal(st) && (!h.system || (st.ui.surface!=='peek' && (!pick || pick.kind==='media' || pick.kind==='timer'))); }
 
 function Island({st, dispatch, t, vp, panelRef, pick:live}){
   const ui = st.ui, cam = camW(vp), open = isOpen(st), drop = st.life.drag && st.life.drag.from==='desk';
@@ -845,36 +968,44 @@ function Island({st, dispatch, t, vp, panelRef, pick:live}){
   const held = heldRef.current, keep = (foc || ui.surface==='peek') && held && stillValid(st, held, t);
   const pick = keep ? refresh(st, held, live) : live;
   useEffect(()=>{ heldRef.current = pick; });
-  const hud = hudFits(st, foc ? {kind:'held'} : pick);
-  const mode = drop ? 'drop' : open ? 'open' : ui.surface==='peek' ? 'peek' : hud ? 'hud' : pick ? 'compact' : 'idle';
+  const hud = hudFits(st, foc ? {kind:'held'} : pick), say = !open && !drop && ui.surface!=='peek' && !hud ? noteGroup(st) : null;
+  const mode = drop ? 'drop' : open ? 'open' : ui.surface==='peek' ? 'peek' : hud ? 'hud' : say ? 'note' : pick ? 'compact' : 'idle';
+  const gs = assistants(st), bw = gs ? markW(gs, vp, st.env.largerText) : 0, onMark = useRef(false), base = useRef(0);
   useLayoutEffect(()=>{ const el = inner.current, nh = Math.ceil(el.offsetHeight); if(Math.abs(nh-h)>1) setH(nh); });
   useEffect(()=>{ const el = inner.current, ro = new ResizeObserver(()=>{ const nh = Math.ceil(el.offsetHeight); setH(x=>Math.abs(x-nh)>1?nh:x); }); ro.observe(el); return ()=>{ ro.disconnect(); clearTimeout(dwell.current); }; }, []);
   useEffect(()=>{ if(open || drop) clearTimeout(dwell.current); }, [open, drop]);
   // A focused element that leaves the page sends no blur event, so check after each render.
   useLayoutEffect(()=>{ if(foc && !inner.current.contains(document.activeElement)) setFoc(false); });
-  const side = st.env.largerText ? 64 : 52, fit = x=>Math.min(x, vp.w-24);
-  const w = {open:fit(520), drop:fit(380), peek:fit(360), hud:fit(360), compact:cam+side*2, idle:cam}[mode];
+  const side = sideW(st, vp), fit = x=>Math.min(x, vp.w-24);
+  if(!(onMark.current && gs)) base.current = cam/2+(pick?side:0)+12; // the marker stays where it is while the pointer is on it
+  if(!gs) onMark.current = false;
+  const w = {open:fit(520), drop:fit(380), peek:Math.min(vp.w-8, Math.max(360, gs?2*(base.current+bw+8):0)), note:fit(st.env.largerText?480:430), hud:fit(360), compact:cam+side*2, idle:cam}[mode];
   const height = (mode==='compact'||mode==='idle') ? 32 : h;
-  const enter = ()=>{ if(mode!=='compact' && mode!=='idle') return; clearTimeout(dwell.current); dwell.current = setTimeout(()=>dispatch({type:'PEEK'}), 180); };
-  const leave = ()=>{ clearTimeout(dwell.current); dispatch.ifPeek(); };
+  const enter = ()=>{ if(mode==='note'){ dispatch({type:'NOTE_HOLD', v:true}); return; } if((mode!=='compact' && mode!=='idle') || dispatch.settled()) return; clearTimeout(dwell.current); dwell.current = setTimeout(()=>dispatch({type:'PEEK', ai:onMark.current}), 180); };
+  const leave = ()=>{ clearTimeout(dwell.current); dispatch.ifPeek(); if(st.note && st.note.held) dispatch({type:'NOTE_HOLD', v:false}); };
   const expand = via=>e=>{ e.stopPropagation(); clearTimeout(dwell.current); dispatch({type:'EXPAND', via}); };
   const cp = pick ? compactOf(st, pick) : null;
   const also = pick && pick.also ? compactOf(st, pick.also).t : null;
-  const wings = cp && html`<div class="si-crow"><button class="si-wing" data-k="home" style=${{width:side}} aria-label=${'SwarmIsland. '+cp.t+', '+cp.sub+'.'+(also?' Also: '+also+'.':'')+' Opens Home.'} onClick=${expand()}>${cp.l}</button><span style=${{width:cam}}></span>${
-    pick.kind==='ai' ? html`<button class="si-wing" data-k="wait" style=${{width:side}} aria-label=${waitLabel(pick.c)+'. Show it.'} onClick=${expand('wait')}>${cp.r}</button>` : html`<span class="si-wing" style=${{width:side}} aria-hidden="true">${cp.r}</span>`}</div>`;
+  // The row beside the camera is the same element in every closed state, so focus and position survive a message.
+  const row = html`<div key="row" class=${cp?'si-crow':'si-band'}>${cp?html`<button class="si-wing" data-k="home" style=${{width:side}} aria-label=${'SwarmIsland. '+cp.t+', '+cp.sub+'.'+(also?' Also: '+also+'.':'')+' Opens Home.'} onClick=${expand()}>${cp.l}</button><span style=${{width:cam}}></span><span class="si-wing" style=${{width:side}} aria-hidden="true">${cp.r}</span>`:null}</div>`;
+  const ds = gs && gs.map(g=>describe(st,g)), aiPeek = ui.peekAI && ds;
   let body = null;
-  if(mode==='compact') body = wings;
-  else if(mode==='peek') body = html`${wings||html`<div class="si-band"></div>`}<div class="si-peek"><div class="si-pt">${cp?cp.t:'SwarmIsland'}</div><div class="si-ps">${cp?cp.sub:'Music, meetings, files and timers'}</div>${also?html`<div class="si-ps">Also: ${also}</div>`:null}
-    <div class="si-ps">${pick&&pick.kind==='ai'?'Click the number to show the task, or here for Home':'Click to open Home'}</div></div>`;
+  if(mode==='compact') body = row;
+  else if(mode==='peek') body = [row, html`<div key="peek" class="si-peek">${aiPeek ? html`${ds.map((d,i)=>html`<div key=${i} class="si-pl"><div class="si-pt">${d.title}</div><div class="si-ps">${d.sub}</div></div>`)}<div class="si-ps">Click to see ${gs[0].k==='work'?'what is running':'the details'}</div>`
+    : html`<div class="si-pt">${cp?cp.t:'SwarmIsland'}</div><div class="si-ps">${cp?cp.sub:'Music, meetings, files and timers'}</div>${also?html`<div class="si-ps">Also: ${also}</div>`:null}<div class="si-ps">Click to open Home</div>`}</div>`];
+  else if(mode==='note') body = [row, html`<${Note} key="note" st=${st} dispatch=${dispatch} g=${say} tight=${vp.w<480}/>`];
   else if(mode==='hud') body = html`<div class="si-band"></div><${HudLine} st=${st}/>`;
   else if(mode==='drop') body = html`<${DropZone} st=${st}/>`;
   else if(mode==='open') body = html`<${Panel} st=${st} dispatch=${dispatch} t=${t} vp=${vp} panelRef=${panelRef} width=${w} top=${38}/>`;
+  const seeMark = gs && (mode==='compact' || mode==='idle' || mode==='peek' || onMark.current || (open && ui.view!=='home' && ui.view!=='ai'));
+  const mark = gs && html`<button class=${'si-mark '+(seeMark?'':'away')} data-k="wait" tabIndex=${seeMark?0:-1} aria-hidden=${!seeMark} style=${{width:bw, marginLeft:open?Math.min(base.current, w/2-bw-10):base.current}} aria-label=${markLabel(st,gs)}
+    onPointerEnter=${()=>{ onMark.current=true; if(ui.surface==='peek') dispatch({type:'PEEK', ai:true}); }} onPointerLeave=${()=>{ onMark.current=false; }}
+    onClick=${e=>{ e.stopPropagation(); clearTimeout(dwell.current); onMark.current=false; dispatch(open?{type:'VIEW', v:'ai'}:{type:'EXPAND', via:'wait'}); }}><span class="in" key=${markSig(gs)}><${Mark} gs=${gs} vp=${vp}/></span></button>`;
   return html`<div class="si" data-mode=${mode} style=${{width:w, height}} onPointerEnter=${enter} onPointerLeave=${leave} onFocus=${()=>setFoc(true)} onBlur=${()=>setFoc(false)}
-      onClick=${mode==='open'||mode==='drop'?null:expand()}><div class="si-clip"><div class="si-in" ref=${inner} style=${{width:w}}>${body}</div></div></div>`;
+      onClick=${mode==='open'||mode==='drop'?null:expand(mode==='note'?'note':ui.peekAI?'wait':undefined)}><div class="si-clip"><div class="si-in" ref=${inner} style=${{width:w}}>${body}</div></div>${mark}</div>`;
 }
 function refresh(st, p, live){ // same activity, current numbers
   const L = st.life; if(p.kind===live?.kind) return live;
-  if(p.kind==='ai') return {kind:'ai', c:counts(view(st))};
   if(p.kind==='timer') return {kind:'timer', T:L.timer};
   return p;
 }
@@ -883,7 +1014,6 @@ function stillValid(st, p, t){
   if(p.kind==='media') return !!(L.modules.media && L.media);
   if(p.kind==='timer') return !!(L.timer && !L.timer.done);
   if(p.kind==='timerdone') return !!(L.timer && L.timer.done);
-  if(p.kind==='ai') return L.modules.ai && counts(view(st)).sessC>0;
   if(p.kind==='meeting') return calOn(L) && L.joined!==p.ev.id && ahead(L, now).some(e=>e.id===p.ev.id);
   return false;
 }
@@ -924,7 +1054,7 @@ function HomeSurface({st, dispatch, t, narrow, width}){
   const tiles = [];
   if(M.shelf) tiles.push(['shelf','tray','Shelf', L.shelf.length ? L.shelf.length+(L.shelf.length===1?' file':' files') : 'Empty']);
   tiles.push(['timer','timer','Timer', !T ? 'Off' : T.done ? 'Finished' : T.paused!=null ? 'Paused' : 'Until '+hm(T.deadline)]);
-  if(M.ai) tiles.push(['ai','swarm','Assistants', aiShort(c), c.sessC?'attn':'']);
+  if(M.ai) tiles.push(['ai','swarm','Assistants', aiShort(c), c.sessC?'attn':c.fresh?'new':'']);
   tiles.push(['more','more','More','Settings']);
   const cols = (width-20)/tiles.length < (st.env.largerText?132:98) ? 2 : tiles.length;
   return html`<div class="si-home">
@@ -1034,18 +1164,20 @@ function Details({r, st}){
     <dt>Last event</dt><dd>${fmt(Math.max(r.lastAt, ...r.requests.map(q=>q.at)))}</dd><dt>Session</dt><dd>${r.id} · ${r.pane}</dd></dl>`;
 }
 // One focus model: the row is one tab stop. Its buttons follow. Only the focused thing reacts to Return.
-function Row({r, st, dispatch, sel, stop}){
-  const open = st.ui.details===r.id, label = actionLabel(r), nm = title(st,r), [icon,col] = KIND_LOOK(r), p = r.parent && st.sessions.find(s=>s.id===r.parent);
-  return html`<div role="rowgroup"><div id=${'row-'+r.id} data-row=${r.id} role="row" aria-selected=${sel} tabIndex=${stop?0:-1} class="row"
-      aria-label=${nm+(wsLabel(st,r)?', '+r.ws:'')+'. '+statusText(r)+'. Return: '+label+'.'}
+// A row that no longer waits keeps its place, but its old action is gone. Return only updates the list.
+function Row({r, st, dispatch, sel, stop, moved}){
+  const open = st.ui.details===r.id, label = moved ? ('df'.includes(r.kind)?'See result':'Update list') : actionLabel(r), act = ()=>dispatch(moved?{type:'SORT', id:r.id}:{type:'ACTIVATE', id:r.id}), res = resultText(st,r), nm = title(st,r), [icon,col] = KIND_LOOK(r), p = r.parent && st.sessions.find(s=>s.id===r.parent);
+  return html`<div role="rowgroup"><div id=${'row-'+r.id} data-row=${r.id} role="row" aria-selected=${sel} tabIndex=${stop?0:-1} class=${'row'+(moved?' moved':'')} data-new=${isFresh(r)?r.id:null}
+      aria-label=${nm+(wsLabel(st,r)?', '+r.ws:'')+'. '+statusText(r)+'.'+(res?' '+res:'')+' Return: '+label+'.'}
       onFocus=${e=>{ if(e.target===e.currentTarget && !sel) dispatch({type:'SELECT', id:r.id}); }}
-      onKeyDown=${e=>{ if(e.target===e.currentTarget && e.key==='Enter' && plain(e)){ e.preventDefault(); dispatch({type:'ACTIVATE', id:r.id}); } }}>
+      onKeyDown=${e=>{ if(e.target===e.currentTarget && e.key==='Enter' && plain(e)){ e.preventDefault(); act(); } }}>
       <span role="gridcell" class="glyph"><${PGlyph} p=${r.provider} s=${20}/></span>
       <span role="gridcell" class="main"><span class="ttl">${nm}${r.sample?html` <span class="newtag">Sample</span>`:null}</span>
         <span class=${'st '+KIND_CLASS[r.kind]}><${Ic} n=${icon} s=${12} c=${col}/><span>${statusText(r)}</span></span>
+        ${res?html`<span class="res">${res}</span>`:null}
         <span class="src">${[p?'Subtask of '+title(st,p):null, wsLabel(st,r)].filter(Boolean).join(' · ')}</span></span>
       <span role="gridcell" class="btns"><button class="info" tabIndex=${stop?0:-1} aria-label=${'Details for '+nm} aria-expanded=${open} onClick=${()=>dispatch({type:'DETAILS', id:r.id})}><${Ic} n="info" s=${16}/></button>
-        <button class="act" tabIndex=${stop?0:-1} onClick=${()=>dispatch({type:'ACTIVATE', id:r.id})}>${label}</button></span></div>
+        <button class="act" tabIndex=${stop?0:-1} onClick=${act}>${label}</button></span></div>
     ${open?html`<div role="row"><div role="gridcell"><${Details} r=${r} st=${st}/></div></div>`:null}</div>`;
 }
 function AISurface({st, dispatch}){
@@ -1055,14 +1187,19 @@ function AISurface({st, dispatch}){
     const at = e.target.closest('[data-row]'); if(!at) return; e.preventDefault();
     const i = o.flat.findIndex(r=>r.id===at.dataset.row), to = o.flat[Math.max(0, Math.min(o.flat.length-1, i+d))];
     if(to) document.getElementById('row-'+to.id).focus(); };
-  const sum = [[c.sessC, c.sessC===1?'needs you':'need you'],[c.sessP,'may need you'],[c.run,'working'],[c.stop,'stopped'],[c.seen,'not reporting']].filter(x=>x[0]).map(x=>x.join(' ')).join(' · ');
+  const sum = [[c.sessC, c.sessC===1?'needs you':'need you'],[c.fresh, c.fresh===1?'new result':'new results'],[c.sessP,'may need you'],[c.run,'working'],[c.stop,'stopped'],[c.seen,'not reporting']].filter(x=>x[0]).map(x=>x.join(' ')).join(' · ');
+  const box = useRef(null);
+  useEffect(()=>{ // a result counts as read only after it was really in view
+    const look = ()=>{ const p = box.current && box.current.closest('.si-panel'); if(!p) return; const v = p.getBoundingClientRect();
+      const ids = Array.from(p.querySelectorAll('[data-new]')).filter(e=>{ const b = e.getBoundingClientRect(); return b.top>=v.top-2 && b.top+24<=v.bottom; }).map(e=>e.dataset.new).filter(i=>!ui.seen.includes(i)); if(ids.length) dispatch({type:'SEEN', ids}); };
+    const id = setTimeout(look, 250); document.addEventListener('scroll', look, true); return ()=>{ clearTimeout(id); document.removeEventListener('scroll', look, true); }; });
   const meta = k=>k==='new'?['new','New since you chose','At the end so your list stays in place']:SECTIONS.find(s=>s[0]===k);
-  return html`<div><h2 class="si-h">Assistants<span class="si-hs">${sum||(o.rows.length?'Nothing is running':on?'Connected. Waiting for activity.':'No assistant is connected')}</span></h2>
-    ${o.rows.length ? html`<div class="si-ai" onKeyDown=${keys}>${o.groups.map(g=>{ const [k,h,sub] = meta(g.k), rec = k==='recent', show = !rec || ui.recent;
-      return html`<section key=${k} class=${'sect '+k} aria-labelledby=${'sec-'+k}>
+  return html`<div ref=${box}><h2 class="si-h">Assistants<span class="si-hs">${sum||(o.rows.length?'Nothing is running':on?'Connected. Waiting for activity.':'No assistant is connected')}</span></h2>
+    ${o.rows.length ? html`<div class="si-ai" onKeyDown=${keys}>${o.groups.map(g=>{ const [k,h0,sub0] = meta(g.k), past = k==='need' && !g.rows.some(r=>r.kind==='c'), h = past?'No longer waiting':h0, sub = past?'Still here so your list stays in place':sub0, rec = k==='recent', show = !rec || ui.recent;
+      return html`<section key=${k} class=${'sect '+k+(past?' past':'')} aria-labelledby=${'sec-'+k}>
         ${rec ? html`<div class="grp"><button class="sb plain" id="sec-recent" aria-expanded=${ui.recent} onClick=${()=>dispatch({type:'RECENT'})}><span class=${'tri '+(ui.recent?'on':'')}><${Ic} n="chev" s=${12}/></span>Recent · ${g.rows.filter(r=>!r.gone).length}</button>${show?html`<button class="sb plain" onClick=${()=>dispatch({type:'CLEAR_RECENT'})}>Clear</button>`:null}</div>`
           : html`<div class="grp"><h3 id=${'sec-'+k}>${h}</h3>${sub?html`<span>${sub}</span>`:null}</div>`}
-        ${show?html`<div role="grid" aria-labelledby=${'sec-'+k}>${g.rows.map(r=>r.gone?html`<div key=${r.id} class="row gone">This task has ended</div>`:html`<${Row} key=${r.id} r=${r} st=${st} dispatch=${dispatch} sel=${ui.sel===r.id} stop=${stop===r.id}/>`)}</div>`:null}</section>`; })}</div>`
+        ${show?html`<div role="grid" aria-labelledby=${'sec-'+k}>${g.rows.map(r=>r.gone?html`<div key=${r.id} class="row gone">This task has ended</div>`:html`<${Row} key=${r.id} r=${r} st=${st} dispatch=${dispatch} sel=${ui.sel===r.id} stop=${stop===r.id} moved=${k==='need' && r.kind!=='c'}/>`)}</div>`:null}</section>`; })}</div>`
       : html`<div class="si-empty"><div class="si-s wrap">${on?'Tasks appear here when an assistant reports them.':'Everything else works without an assistant.'}</div><button class="sb" onClick=${()=>dispatch({type:'ONBOARD', step:'aipick', patch:{interests:['ai']}})}>${on?'Connect another app':'Connect an app'}</button></div>`}
     ${n?html`<div class=${'notice '+(n.warn?'warn':'')} role="status" tabIndex="-1" key=${ui.notice.n}><b>${n.title}</b>${n.body}${n.steps?html`<ol>${n.steps.map((s,i)=>html`<li key=${i}>${s}</li>`)}</ol>`:null}<div><button class="sb" onClick=${()=>dispatch({type:'DISMISS_NOTICE'})}>OK</button></div></div>`:null}
     ${o.drift?html`<div class="frozenbar"><span>Order paused while you choose</span><button class="sb" onClick=${()=>dispatch({type:'SORT'})}>Sort now</button></div>`:null}
@@ -1097,9 +1234,9 @@ function MoreSurface({st, dispatch}){
       ${M.weather||M.clock?row('weather','sun','Weather and clocks', L.city):null}
       ${M.mirror?row('mirror','cam','Camera check','Check how you look before a call'):null}
       ${!M.ai?row('aiset','swarm','Assistants','Optional. Off until you connect one.',()=>dispatch({type:'SETTINGS',tab:'assistants'})):null}
-      <label class="si-li tog"><span class="si-ft"><span class="si-t sm full">Closed island shows</span><span class="si-s wrap">Your choice stays while it is active</span></span><select class="si-selc" value=${L.chosen||''} onChange=${e=>life(dispatch,'choose',{v:e.target.value})}><option value="">Automatic</option><option value="music">Music</option><option value="meeting">Next meeting</option><option value="timer">Timer</option>${M.ai?html`<option value="assistants">Assistants</option>`:null}</select></label>
+      <label class="si-li tog"><span class="si-ft"><span class="si-t sm full">Closed island shows</span><span class="si-s wrap">Your choice stays while it is active</span></span><select class="si-selc" value=${L.chosen||''} onChange=${e=>life(dispatch,'choose',{v:e.target.value})}><option value="">Automatic</option><option value="music">Music</option><option value="meeting">Next meeting</option><option value="timer">Timer</option></select></label>
       <${Toggle} env=${env} dispatch=${dispatch} k="privateMode" label="Private mode" sub="Hides titles, names and file previews for screen sharing"/>
-      <${Toggle} env=${env} dispatch=${dispatch} k="quiet" label="Quiet mode" sub="No charger or headphone messages. Meetings and timers still show."/>
+      <${Toggle} env=${env} dispatch=${dispatch} k="quiet" label="Quiet mode" sub="No pop-ups from the charger, headphones or assistants. The marker beside the notch still updates."/>
     </div></div>`;
 }
 function NotesSurface({st, dispatch}){
@@ -1260,27 +1397,27 @@ const ruler = document.createElement('canvas').getContext('2d');
 const textW = (s, weight)=>{ ruler.font = (weight||400)+' 13.5px -apple-system, BlinkMacSystemFont, system-ui, sans-serif'; return Math.ceil(ruler.measureText(s).width); };
 const ITEM = 20; // horizontal padding of one menu bar item and the gap after it
 function MenuBar({st, dispatch, vp, pick}){
-  const env = st.env, L = st.life, c = counts(view(st)), notch = env.display==='notch', open = isOpen(st);
+  const env = st.env, L = st.life, notch = env.display==='notch', open = isOpen(st);
   const app = st.settings||st.onboarding ? 'SwarmIsland' : st.focus;
   const menus = {Pages:['File','Edit','Insert','Format','Arrange','View','Window','Help'], Terminal:['Shell','Edit','View','Window','Help'], SwarmIsland:['Window','Help'], Mail:['File','Edit','View','Mailbox','Message','Window','Help'], Meeting:['Meeting','View','Window','Help']}[app]||['File','Edit','View','Window','Help'];
-  const wing = notch && !open && pick ? (env.largerText?64:52) : 0;
+  const wing = notch && !open && pick ? sideW(st, vp) : 0, gs = assistants(st);
   const half = (notch ? (vp.w-camW(vp))/2-wing : vp.w/2)-(vp.w<480?10:26); // edge padding and a small gap
+  const halfR = half-(notch && gs && !open ? markW(gs, vp, env.largerText)+12 : 0);
   let used = 14+ITEM+textW(app, 700)+ITEM; const named = used<=half, left = [];
   if(named) for(const m of menus){ const wv = textW(m)+ITEM; if(used+wv>half) break; used += wv; left.push(m); }
-  const P = L.power, camOn = L.mirror || L.joined, waits = L.modules.ai && c.sessC && !env.locked, wide = vp.w>=900;
-  const cp = !notch && pick && pick.kind!=='ai' && !env.locked ? compactOf(st, pick) : null;
+  const P = L.power, camOn = L.mirror || L.joined, waits = !notch && gs, sum = waits && gs[0].k!=='work' && vp.w>=900 ? describe(st, gs[0]).title : '';
+  const cp = !notch && pick && !env.locked ? compactOf(st, pick) : null;
   // Home and the waiting task are separate targets. The second one stays available whatever the island shows.
   const home = !env.locked && (env.menuEntry||!notch) ? html`<button key="si" class="statusitem" data-k="status" aria-haspopup="dialog" aria-expanded=${open} aria-label=${'SwarmIsland'+(cp?'. '+cp.t:'')+'. Opens Home.'} title="SwarmIsland" onClick=${()=>dispatch({type:open?'COLLAPSE':'EXPAND'})}>${cp?html`${cp.l}${cp.r}`:html`<${Ic} n="swarm" s=${15}/>`}</button>` : null;
-  const wait = waits ? html`<button key="wait" class="statusitem wait" data-k="waitbar" aria-label=${waitLabel(c)+'. Show it.'} title=${waitLabel(c)} onClick=${()=>{ if(open) dispatch({type:'VIEW',v:'ai'}); else dispatch({type:'EXPAND', via:'wait'}); }}>${waitGlyph(c)}<span class="cnt">${c.sessC}${wide?(c.sessC===1?' needs you':' need you'):''}</span></button>` : null;
+  const wait = waits ? html`<button key="wait" class="statusitem wait" data-k="waitbar" aria-label=${markLabel(st,gs)} title=${gs.map(g=>describe(st,g).title).join(', ')} onClick=${()=>dispatch(open?{type:'VIEW',v:'ai'}:{type:'EXPAND', via:'wait'})}><${Mark} gs=${gs} vp=${vp}/>${sum?html`<span>${sum}</span>`:null}</button>` : null;
   const clock = html`<span key="clock" class="clock">${hm(L.shown)}</span>`;
-  const onWing = notch && pick && pick.kind==='ai'; // the island already shows it, and Home names it
   const all = [
-    [16+5+ITEM+textW(c.sessC+(wide?(c.sessC===1?' needs you':' need you'):''), 600), onWing?null:wait], [cp?20+5+ITEM+(pick.kind==='media'?15:textW(hm(0)+'0', 600)):34, home], [textW(hm(L.shown))+ITEM, clock],
+    [waits?markW(gs, vp, false)+ITEM+(sum?textW(sum, 600)+6:0):0, wait], [cp?20+5+ITEM+(pick.kind==='media'?15:textW(hm(0)+'0', 600)):34, home], [textW(hm(L.shown))+ITEM, clock],
     [24+ITEM+(P.charging?13:0), html`<span key="batt" class="batt" role="img" aria-label=${'Battery '+P.level+'%'+(P.charging?', charging':'')}><svg width="24" height="12" viewBox="0 0 26 13" aria-hidden="true"><rect x=".5" y=".5" width="22" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".5"/><rect x="2.5" y="2.5" width=${Math.max(1.5,18*P.level/100)} height="8" rx="2" fill=${P.level<=10&&!P.charging?'#ff453a':'currentColor'}/></svg>${P.charging?html`<${Ic} n="bolt" s=${11}/>`:null}</span>`],
     [15+ITEM, html`<span key="wifi" aria-hidden="true"><${Ic} n="wifi" s=${15}/></span>`],
     [textW(DAY_LABEL)+ITEM, html`<span key="day">${DAY_LABEL}</span>`]];
   let ru = camOn?27:0; const got = {};
-  for(const [wv, el] of all){ if(!el) continue; if(ru+wv>half) continue; ru += wv; got[el.key]=el; }
+  for(const [wv, el] of all){ if(!el) continue; if(ru+wv>halfR) continue; ru += wv; got[el.key]=el; }
   return html`<div class="menubar" role="group" aria-label="Menu bar">
     <div class="mb-left"><span aria-hidden="true"><${AppleGlyph}/></span>${named?html`<span><b>${app}</b></span>`:null}${left.map(m=>html`<span key=${m}>${m}</span>`)}</div>
     <div class="mb-right">${camOn?html`<span key="cam" class="camdot" role="img" title="Camera in use" aria-label="Camera in use"></span>`:null}${['day','wifi','batt','wait','si','clock'].map(k=>got[k]||null)}</div></div>`;
@@ -1312,7 +1449,7 @@ function Settings({st, dispatch}){
     <div class="fg"><${SetRow} env=${env} dispatch=${dispatch} k="reduceMotion" label="Reduce motion" sub="Opens and closes instantly"/><${SetRow} env=${env} dispatch=${dispatch} k="largerText" label="Larger text"/><${SetRow} env=${env} dispatch=${dispatch} k="reduceTransparency" label="Reduce transparency"/>
       <div class="fr"><label for="set-ap">Appearance<small>The island stays black to match the camera housing</small></label><select class="nsel" id="set-ap" value=${env.appearance} onChange=${e=>dispatch({type:'ENV', patch:{appearance:e.target.value}})}><option value="dark">Dark</option><option value="light">Light</option></select></div></div>`;
   if(tab==='privacy') pane = html`
-    <div class="fg"><${SetRow} env=${env} dispatch=${dispatch} k="privateMode" label="Private mode" sub="For screen sharing. Hides meeting titles, file names, previews and task names."/><${SetRow} env=${env} dispatch=${dispatch} k="quiet" label="Quiet mode" sub="No charger or headphone messages. Meetings and timers still show."/></div>
+    <div class="fg"><${SetRow} env=${env} dispatch=${dispatch} k="privateMode" label="Private mode" sub="For screen sharing. Hides meeting titles, file names, previews and task names."/><${SetRow} env=${env} dispatch=${dispatch} k="quiet" label="Quiet mode" sub="No pop-ups from the charger, headphones or assistants. The marker beside the notch still updates."/></div>
     <div class="fg"><div class="fr"><span>Clear Shelf and notes<small>Original files are untouched</small></span><button class="nbtn" onClick=${()=>{ lf('clear'); }}>Clear</button></div>
       <div class="fr"><span>Developer tools<small>Event log and test scenarios live in the prototype’s Scenarios drawer</small></span><span class="pill">Prototype</span></div></div>`;
   return html`<${Win} id="sheet" x=${376} y=${120} w=${720} h=${540} title=${'Settings · '+tabs.find(x=>x[0]===tab)[1]} active=${true} extraClass="sheetwin setwin">
@@ -1351,7 +1488,7 @@ function Desktop({st, dispatch, t, vp, panelRef, dragApi}){
   const frame = body=>html`<div class="mac" ref=${macRef} data-appearance=${env.appearance} data-rm=${env.reduceMotion} data-rt=${env.reduceTransparency} data-large=${env.largerText} data-display=${env.display} data-narrow=${vp.w<480}>
     <${Wallpaper} dark=${env.appearance==='dark'}/>${body}${notch?html`<div class="notch" style=${{width:camW(vp), marginLeft:-camW(vp)/2}} aria-hidden="true"><div class="cam"></div></div>`:null}</div>`;
   if(env.locked) return frame(html`<div class="lock" role="dialog" aria-label="Lock screen"><div class="d">${DAY_LONG}</div><div class="t">${hm(L.shown)}</div><button onClick=${()=>dispatch({type:'ENV',patch:{locked:false}})}>Unlock</button></div>`);
-  const pop = !notch && (D && D.from==='desk' ? 'drop' : isOpen(st) ? 'open' : hudFits(st, pick) ? 'hud' : null), popW = Math.min(400, vp.w-16);
+  const pop = !notch && (D && D.from==='desk' ? 'drop' : isOpen(st) ? 'open' : hudFits(st, pick) ? 'hud' : noteGroup(st) ? 'note' : null), popW = Math.min(400, vp.w-16);
   const dragged = D && D.items;
   return frame(html`
     <div class=${'deskfiles '+(wide?'':'corner')} role="group" aria-label="Desktop files">${files.map((f,i)=>{ const on = L.deskSel.includes(f.id), set = on ? L.deskSel : [f.id];
@@ -1366,7 +1503,7 @@ function Desktop({st, dispatch, t, vp, panelRef, dragApi}){
     ${env.dock && vp.w>=480 && vp.h>=520 ? html`<div class="dock" role="group" aria-label="Dock">${[['Finder','#2d7ff9','F'],['Pages','#f29c38','P'],['Mail','#3e8ef7','✉'],['Claude','#c96442','C'],['Terminal','#1b1b1d','$']].map(([n,bg,tx])=>html`<button key=${n} class=${'dk '+(st.windows.includes(n)?'run':'')} style=${{background:bg}} aria-label=${n} onClick=${()=>n!=='Finder'&&dispatch({type:'FOCUS',app:n})}>${tx}</button>`)}</div>`:null}
     <${MenuBar} st=${st} dispatch=${dispatch} vp=${vp} pick=${pick}/>
     ${notch ? html`<${Island} key=${st.epoch} st=${st} dispatch=${dispatch} t=${t} vp=${vp} pick=${pick} panelRef=${panelRef}/>`:null}
-    ${pop ? html`<div class="si-pop" data-mode=${pop} style=${{width:popW}}>${pop==='drop'?html`<${DropZone} st=${st}/>`:pop==='hud'?html`<${HudLine} st=${st}/>`:html`<${Panel} st=${st} dispatch=${dispatch} t=${t} vp=${vp} panelRef=${panelRef} width=${popW} top=${84}/>`}</div>`:null}
+    ${pop ? html`<div class="si-pop" data-mode=${pop} style=${{width:popW}} onPointerEnter=${()=>pop==='note'&&dispatch({type:'NOTE_HOLD',v:true})} onPointerLeave=${()=>pop==='note'&&dispatch({type:'NOTE_HOLD',v:false})}>${pop==='drop'?html`<${DropZone} st=${st}/>`:pop==='hud'?html`<${HudLine} st=${st}/>`:pop==='note'?html`<${Note} st=${st} dispatch=${dispatch} g=${noteGroup(st)} tight=${vp.w<480}/>`:html`<${Panel} st=${st} dispatch=${dispatch} t=${t} vp=${vp} panelRef=${panelRef} width=${popW} top=${84}/>`}</div>`:null}
     <${PermDialog} st=${st} dispatch=${dispatch}/>
     ${D && at ? html`<div class="ghost" style=${{left:at.x, top:at.y}}><${FileIcon} it=${SRC[dragged[0]]} s=${36} hide=${priv(st)}/><span>${dragged.length>1?dragged.length+' files':fileName(st, dragged[0])}</span></div>`:null}`);
 }
@@ -1381,25 +1518,28 @@ function Scenarios({st, dispatch, onClose}){
   const ensureAI = ()=>{ if(!L.modules.ai) lf('module',{k:'ai',v:true}); if(!st.providers.claude.on && !st.providers.codex.on) dispatch({type:'PROVIDER',p:'claude',op:'connect'}); };
   const ai = ev=>{ const free = x=>(x.kind==='r'||x.kind==='u') && !x.parent && !x.requests.length;
     const r = ev==='resolve'||ev==='reminder' ? rows.find(x=>x.kind==='c'||x.kind==='p') : ev==='gone' ? rows.find(x=>x.kind==='c'||x.kind==='r') : rows.find(free);
-    ensureAI(); if(r) dispatch({type:'EVENT', ev, target:r.id}); else if(ev==='input'||ev==='hint') dispatch({type:'EVENT', ev:'start'}); };
+    ensureAI(); if(ev==='start') dispatch({type:'EVENT', ev}); else if(r) dispatch({type:'EVENT', ev, target:r.id}); else if(ev==='input'||ev==='hint') dispatch({type:'EVENT', ev:'start'}); };
   const P = (label, on, x)=>html`<button class="pb" onClick=${on} ...${x||{}}>${label}</button>`;
   return html`<aside class="scen" aria-label="Prototype scenarios">
     <header><h2>Scenarios</h2><span class="sp"></span><button class="pb" onClick=${onClose}>Close</button></header>
     <section><h3>Start from</h3>${JOURNEYS.map(([id,l,d])=>html`<button key=${id} class=${'pc '+(st.scenario===id?'on':'')} aria-pressed=${st.scenario===id} onClick=${()=>dispatch({type:'SCENARIO', id})}><b>${l}</b><small>${d}</small></button>`)}
       <button class="pc" onClick=${()=>dispatch({type:'ONBOARD', step:'welcome'})}><b>First-run setup</b><small>The setup window a new user sees.</small></button></section>
+    <section><h3>Assistant moments</h3><p class="pn">Each scene plays by itself. The bar below the Mac says what to watch.</p>
+      <div class="pr">${P('Notch',()=>set({display:'notch'}),{'aria-pressed':env.display==='notch'})}${P('No notch',()=>set({display:'external'}),{'aria-pressed':env.display!=='notch'})}${P('Private',()=>set({privateMode:!env.privateMode}),{'aria-pressed':env.privateMode})}${P('Quiet',()=>set({quiet:!env.quiet}),{'aria-pressed':env.quiet})}</div>
+      ${DEMOS.map(([id,l,d])=>html`<button key=${id} class=${'pc '+(st.scenario===id?'on':'')} aria-pressed=${st.scenario===id} onClick=${()=>dispatch({type:'SCENARIO', id})}><b>${l}</b><small>${d}</small></button>`)}</section>
     <section><h3>Time</h3><div class="pr">${P('+1 min',()=>lf('jump',{s:60}))}${P('+5 min',()=>lf('jump',{s:300}))}${P('+15 min',()=>lf('jump',{s:900}))}${P('Finish timer',()=>lf('tfinish'),{disabled:!L.timer||L.timer.done})}</div>
       <p class="pn">The simulated clock moves only with these buttons and with real events. It shows ${hm(L.shown)}.</p></section>
     <section><h3>Things that happen</h3><div class="pr">
       ${P(L.power.charging?'Unplug charger':'Plug in charger',()=>lf('charger',{v:!L.power.charging}))}${P('Battery low',()=>lf('lowbat'))}${P((L.headphones?'Disconnect':'Connect')+' headphones',()=>lf('hp',{v:!L.headphones}))}
       ${P('Meeting in 5 min',()=>lf('soon'))}${P(L.media?'Stop music':'Start music',()=>lf(L.media?'mstop':'mstart'))}</div>
       <div class="pr">${P('Shelf file goes missing',()=>lf('avail',{v:'missing'}),{disabled:!L.shelf.length&&!L.removed})}${P('Revoke file access',()=>lf('avail',{v:'denied'}),{disabled:!L.shelf.length&&!L.removed})}${P('Restore files',()=>lf('avail',{v:'ok'}))}</div></section>
-    <section><h3>Assistants</h3><div class="pr">
-      ${P('Asks a question',()=>ai('input'))}${P('Unconfirmed hint',()=>ai('hint'))}${P('Repeat reminder',()=>ai('reminder'))}${P('Answered elsewhere',()=>ai('resolve'))}${P('Task finishes',()=>ai('complete'))}${P('Window closes (stale)',()=>ai('gone'))}
+    <section><h3>One assistant event</h3><div class="pr">
+      ${P('Task starts',()=>ai('start'))}      ${P('Asks a question',()=>ai('input'))}${P('Unconfirmed hint',()=>ai('hint'))}${P('Repeat reminder',()=>ai('reminder'))}${P('Answered elsewhere',()=>ai('resolve'))}${P('Task finishes',()=>ai('complete'))}${P('Task fails',()=>ai('fail'))}${P('Window closes (stale)',()=>ai('gone'))}
       ${P((st.providers.claude.on?'Lose':'Restore')+' connection',()=>dispatch({type:'EVENT',ev:st.providers.claude.on?'disconnect':'reconnect',provider:'claude'}))}</div></section>
     <section><h3>Display and access</h3>
-      <div class="pr">${P('Notch',()=>set({display:'notch'}),{'aria-pressed':env.display==='notch'})}${P('No notch',()=>set({display:'external'}),{'aria-pressed':env.display!=='notch'})}${P(env.appearance==='dark'?'Light wallpaper':'Dark wallpaper',()=>set({appearance:env.appearance==='dark'?'light':'dark'}))}${P('Forget permissions',()=>lf('askagain'))}</div>
+      <div class="pr">${P(env.appearance==='dark'?'Light wallpaper':'Dark wallpaper',()=>set({appearance:env.appearance==='dark'?'light':'dark'}))}${P('Forget permissions',()=>lf('askagain'))}</div>
       ${[['locked','Lock screen'],['privateMode','Private mode'],['quiet','Quiet mode'],['reduceMotion','Reduce motion'],['reduceTransparency','Reduce transparency'],['largerText','Larger text'],['slowPerm','Delay permission replies']].map(([k,l])=>html`<${Tg} key=${k} env=${env} dispatch=${dispatch} k=${k} label=${l}/>`)}</section>
-    <section><h3>Keyboard</h3><p class="pn">${env.shortcut} shows the oldest task that needs you, or Home. Press it again to close. Escape closes a chooser first, then the island. Back or ⌘[ goes up one level. If your browser takes ${env.shortcut}, use this button.</p>
+    <section><h3>Keyboard</h3><p class="pn">${env.shortcut} shows the message on screen, the oldest task that needs you, or Home. Press it again to close. Escape closes a chooser first, then the island. Back or ⌘[ goes up one level. If your browser takes ${env.shortcut}, use this button.</p>
       <div class="pr">${P('Press '+env.shortcut,()=>dispatch(isOpen(st)?{type:'COLLAPSE'}:{type:'EXPAND', via:'shortcut'}))}</div></section>
     <section><details><summary>Developer tools</summary>
       <select class="psel" aria-label="Assistant edge case" value="" onChange=${e=>{ if(e.target.value) dispatch({type:'SCENARIO', id:e.target.value}); }}><option value="">Choose an edge case…</option>${SCENARIOS.map(([id,l])=>html`<option key=${id} value=${id}>${l}</option>`)}</select>
@@ -1416,11 +1556,14 @@ const useLatest = v=>{ const r = useRef(v); r.current = v; return r; };
 function App({boot}){
   const [st, send] = useReducer(reducer, boot), stRef = useLatest(st);
   const [vp, setVp] = useState({w:900, h:600}), [drawer, setDrawer] = useState(false), [, beat] = useState(0), [shown, setShown] = useState(()=>document.visibilityState!=='hidden');
-  const wrapRef = useRef(null), panelRef = useRef(null), dragApi = useRef(null), opener = useRef(null), was = useRef({layer:null}), outside = useRef(false);
+  const wrapRef = useRef(null), panelRef = useRef(null), dragApi = useRef(null), opener = useRef(null), was = useRef({layer:null}), outside = useRef(false), ptr = useRef({x:0, y:0, mac:false, rest:false});
   const dispatch = useRef(null);
   if(!dispatch.current){ const d = a=>{ const s = stRef.current;
       if(['EXPAND','SETTINGS','ONBOARD'].includes(a.type) && !isOpen(s) && !modal(s)){ const e = document.activeElement; opener.current = e===document.body ? null : {el:e, k:e.dataset.k}; outside.current=false; }
-      send(Object.assign({real:Date.now()}, a)); };
+      send(Object.assign({real:Date.now(), near:nearIsland()}, a)); };
+    const nearIsland = ()=>{ const p = ptr.current, el = wrapRef.current; if(!p.mac || !el) return false; const b = el.getBoundingClientRect(), x = p.x-b.left, y = p.y-b.top, ext = stRef.current.env.display!=='notch';
+      return y>=0 && y<120 && x<=b.width && (ext ? x>b.width-430 : Math.abs(x-b.width/2)<220); };
+    d.settled = ()=>ptr.current.rest; // closed under a resting pointer: wait until it leaves and returns
     d.drag = (e, items, from)=>dragApi.current.begin(e, items, from);
     d.ifPeek = ()=>{ if(stRef.current.ui.surface==='peek') d({type:'UNPEEK'}); };
     dispatch.current = d; }
@@ -1457,17 +1600,21 @@ function App({boot}){
       const o = opener.current; opener.current = null;
       if(!outside.current && lost) put(o && o.el.isConnected ? o.el : o && $('[data-k="'+(o.k||'none')+'"]') || $('[data-app="'+st.focus+'"]'));
       return; }
+    if(layer===null && now.go && now.go!==p.go && lost){ put($('[data-app="'+ui.go.app+'"]')); return; } // opened straight from a message
     if(layer==='dialog') was.current.ask = p.ask;
     if(layer==='panel'){
       if(now.notice && now.notice!==p.notice){ put($('.notice')); return; }
       if(now.view!==p.view){ const back = now.view==='home' || SURF_PARENT[p.view]===now.view; if(!(back && put(document.getElementById('nav-'+p.view)))) enter(); return; }
       if(now.sheet!==p.sheet){ if(now.sheet) enter(); else { const el = document.getElementById({share:'si-share',custom:'si-custom',samples:'si-pick'}[p.sheet]||String(p.sheet).replace('event:','ev-')); if(!(el && !el.disabled && put(el))) put(panel); } return; }
-      if(lost && p.inside) put(panel);
+      if(lost && p.inside && !put(ui.sel && document.getElementById('row-'+ui.sel))) put(panel);
     }
   });
   useLayoutEffect(()=>{ const a = document.activeElement; was.current.inside = !!(a && a.closest && a.closest('.si-panel')); });
   useEffect(()=>{ const track = e=>{ was.current.inside = !!e.target.closest('.si-panel'); }; document.addEventListener('focusin', track); return ()=>document.removeEventListener('focusin', track); }, []);
 
+  const closed = ui.surface==='collapsed';
+  useLayoutEffect(()=>{ if(closed) ptr.current.rest = true; }, [closed]);
+  useEffect(()=>{ const f = e=>{ const p = ptr.current; const at = q=>!!(e.target.closest && e.target.closest(q)); p.x=e.clientX; p.y=e.clientY; p.mac=at('.mac'); if(p.rest && !at('.si')) p.rest=false; }; window.addEventListener('pointermove', f, {passive:true}); return ()=>window.removeEventListener('pointermove', f); }, []);
   useEffect(()=>{
     // An outside click closes the island and still reaches its target.
     const down = e=>{ if(!isOpen(stRef.current) || e.target.closest('.si,.si-pop,.statusitem,.scen,.scenbar,.alert,.scrim2')) return; outside.current=true; dis({type:'COLLAPSE'}); };
@@ -1481,7 +1628,7 @@ function App({boot}){
       if(dragApi.current.cancel()){ e.preventDefault(); return; }
       if(e.target.tagName==='SELECT' && e.target.closest('.scen')) return;
       const act = s.env.locked ? null : s.life.dialog ? {type:'LIFE',op:'askcancel'} : s.onboarding ? {type:'ONBOARD',step:'later'} : s.settings ? {type:'SETTINGS',tab:null}
-        : s.ui.surface==='peek' ? {type:'UNPEEK'} : !isOpen(s) ? null : TEMP_SHEETS.includes(s.ui.sheet) ? {type:'BACK'} : {type:'COLLAPSE'};
+        : s.ui.surface==='peek' ? {type:'UNPEEK'} : !isOpen(s) ? (s.note ? {type:'NOTE_CLOSE'} : null) : TEMP_SHEETS.includes(s.ui.sheet) ? {type:'BACK'} : {type:'COLLAPSE'};
       if(act){ e.preventDefault(); dis(act); } };
     document.addEventListener('pointerdown', down, true); window.addEventListener('keydown', onKey);
     return ()=>{ document.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', onKey); }; }, []);
@@ -1490,7 +1637,7 @@ function App({boot}){
   return html`<div class="app" data-drawer=${drawer && controls}>
     <div class="col">
       <div class="macwrap" ref=${wrapRef}><${Desktop} st=${st} dispatch=${dis} t=${real} vp=${vp} panelRef=${panelRef} dragApi=${dragApi}/></div>
-      ${controls ? html`<div class="scenbar"><span class="pn">SwarmIsland prototype · simulated Mac</span><span class="sp"></span>
+      ${controls ? html`<div class="scenbar"><span class="pn hint">${(DEMOS.find(d=>d[0]===st.scenario)||[])[3]||'SwarmIsland prototype · simulated Mac'}</span><span class="sp"></span>
         <button class="pb" onClick=${()=>dis({type:'RESET'})}>Reset</button>
         <button class="pb primary" aria-expanded=${drawer} onClick=${()=>setDrawer(!drawer)}>Scenarios</button></div>`
       : html`<button class="scenpeek" aria-label="Show prototype controls" title="Show prototype controls (⌥⇧P)" onClick=${()=>dis({type:'ENV',patch:{controls:true}})}>•••</button>`}

@@ -1,4 +1,4 @@
-# SwarmIsland HTML prototype (V4)
+# SwarmIsland HTML prototype (V4.1)
 
 Open `index.html` in a browser. It runs from disk, offline, with no build step or server. React and htm are bundled in `vendor/`. All text uses the system font.
 
@@ -9,6 +9,7 @@ This is a design prototype with synthetic data. It grants no implementation auth
 The page opens on Everyday: music, a meeting at 10:30 and no AI assistant. The bar below the simulated Mac belongs to the prototype.
 
 - **Scenarios** opens a drawer with starting points, time jumps, events, display options and developer tools.
+- **Assistant moments**, inside Scenarios, plays short scenes. The bar below the Mac says what to watch.
 - **Reset** returns to Everyday and clears every option.
 
 | Starting point | Use it to check |
@@ -21,15 +22,40 @@ The page opens on Everyday: music, a meeting at 10:30 and no AI assistant. The b
 
 The simulated clock moves with the time buttons and with real events. It does not refresh every minute.
 
+## Assistant activity
+
+Assistants have a small marker beside the notch. The main area keeps music, meetings and timers. Without an assistant, the marker does not exist.
+
+| Marker | Meaning |
+| --- | --- |
+| Provider icon | A task is working |
+| Amber exclamation mark | A task needs an answer |
+| Green check | A finished task you have not read |
+| Red triangle | A failed task you have not read |
+| Number | Several tasks share that state |
+
+When a task finishes, fails or needs you, the island opens for a few seconds with the provider, the status and the task name. Click the message to see the result. Click its button to go to the conversation. Rest the pointer on the message to keep it open. Results that arrive together share one message.
+
+The marker stays until the result has been in view. Click it to open Assistants, where new results have their own section.
+
+The marker changes without a message in these cases:
+
+- Quiet mode is on, the Mac is locked or a meeting is joined.
+- A file is being dragged, or the pointer is near the island.
+- The island, Settings or a system prompt is open.
+- A Focus timer is running and the event is a result. A request still opens its message.
+
+Starting a task never opens a message. Work that finishes in the window you are using adds no marker.
+
 ## Keyboard
 
 | Key | Effect |
 | --- | --- |
-| ⌥Space | Open the island. With a waiting task, Assistants opens with the oldest verified request selected. Press it again to close. Settings offers ⌃⌥Space. |
+| ⌥Space | Open the island. A message on screen opens first. Otherwise, a waiting task opens Assistants with the oldest verified request selected. Press it again to close. Settings offers ⌃⌥Space. |
 | Return | Activate the focused control or the selected task, once |
 | ↑ and ↓ | Move inside the current list |
 | Tab and ⇧Tab | Move through controls. A task row comes before its own buttons. |
-| Escape | Cancel a drag, recipient list, custom timer or permission prompt first. Otherwise close the island from any screen. |
+| Escape | Cancel a drag, recipient list, custom timer or permission prompt first. Otherwise close the island from any screen, or dismiss a message. |
 | Back or ⌘[ | Go up one level |
 | ⌥⇧P | Bring back the prototype controls after hiding them |
 
@@ -42,10 +68,13 @@ Escape closes the Settings and setup windows. It never grants a permission, and 
 - The camera image, calendar, files, recipients, meetings and assistants are fixtures. Send, Join and Open act only inside the page.
 - Shelf holds four references. The page has five sample files.
 - An assistant row can open a simulated window. It never answers or approves a request.
-- The order of activities on the closed island is a proposal for review.
+- The marker, the message timing and the order of activities on the closed island are proposals for review.
+- You can type in the last paragraph of the Pages window. The text disappears on reload.
 - Browser results say nothing about native CPU, GPU, memory, battery, macOS focus or VoiceOver.
 
 ## Browser tests
+
+The suite describes V4. V4.1 changed where waiting tasks appear, so some assistant and compact view cases expect the earlier layout. For V4.1, only the `p1` suite was run again.
 
 The tests need Node.js and an existing Playwright package with its Chromium. Run them from the repository root. Set `PLAYWRIGHT_DIR` to the folder of your `playwright` package.
 
