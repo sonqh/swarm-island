@@ -75,6 +75,8 @@ Target at least 30 percent lower median time across matched supported routes rel
 
 ## Harness interface
 
+The [process sampler](development.md#measure-a-process) already measures CPU, footprint, wakeups and disk I/O for any process. It covers no workload, frame or latency measurement.
+
 Task 4.1 delivers `Benchmarks/run.sh` for the Mac. It accepts `--suite smoke` for the short deterministic replay and `--suite release` for all device workloads. The report includes the revision, environment, units, per run observations, workload counts and trace identifiers. The release suite requires the trace summary and its raw local artifact identifiers.
 
 Exit nonzero for missing observations, failed assertions or incompatible runs. Never ship the harness in the app. The slow suite runs outside the ten minute per task `Verify` timeout and gates release separately.

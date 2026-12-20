@@ -6,6 +6,7 @@ xcuserdata/
 *.xcuserstate
 *.xcresult
 *.trace
+Benchmarks/local/
 node_modules/
 .ctx/index.json
 .ctx/current.json

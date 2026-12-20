@@ -30,8 +30,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Test local feedback drafts
-        run: node --test scripts/feedback.test.mjs
+      - name: Test the project scripts
+        run: node --test scripts/*.test.mjs
       - name: Check IDs, evidence and writing
         run: npx -y spec-ctx@0.8.0 gate --strict
       - name: Check upstream grammar
