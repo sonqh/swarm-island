@@ -241,6 +241,47 @@ struct ReducerTests {
         #expect(island.state.ignoresHoverUntilExit)
     }
 
+    // The next four tests send a row's event to a state that the row leaves out.
+    // Covers: REQ-UI-001
+    @Test func theOpenIslandIgnoresThePointer() {
+        var island = Island.open
+
+        #expect(island.send(.pointerExited).isEmpty)
+        island.send(.pointerEntered)
+
+        #expect(island.state.presentation == .open(.home))
+        #expect(island.deadline == nil)
+    }
+
+    // Covers: SCN-UI-007-1
+    @Test func lockCancelsAPendingHover() {
+        var island = Island.hovering
+
+        island.send(.locked, at: 50)
+        island.send(.deadline, at: 180)
+
+        #expect(island.state.presentation == .closed)
+        #expect(island.deadline == nil)
+    }
+
+    // Covers: REQ-UI-001
+    @Test func escapeDuringTheHoverDoesNotCancelIt() {
+        var island = Island.hovering
+
+        island.send(.escape, at: 50)
+        island.send(.deadline, at: 180)
+
+        #expect(island.state.presentation == .peek)
+    }
+
+    // Covers: REQ-UI-006
+    @Test func peekIgnoresALostKeyboard() {
+        var island = Island.peeking
+
+        #expect(island.send(.lostKeyboard, at: 200).isEmpty)
+        #expect(island.state.presentation == .peek)
+    }
+
     // The table has no row for these events.
     // Covers: REQ-UI-001
     @Test(arguments: [IslandEvent.show(.home), .settingsChanged(IslandSettings())])
