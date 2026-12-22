@@ -27,13 +27,20 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
 cp "$("${build[@]}" --show-bin-path)/SwarmIslandApp" "$app/Contents/MacOS/SwarmIsland"
 cp Support/Info.plist "$app/Contents/Info.plist"
-codesign --force --options runtime --sign "${SIGN_IDENTITY:--}" "$app"
+# The hardened runtime refuses the calendar without its entitlement.
+codesign --force --options runtime --entitlements Support/SwarmIsland.entitlements \
+    --sign "${SIGN_IDENTITY:--}" "$app"
 echo "built $app"
 
 if [ "$mode" = --run ]; then
     open "$app"
 elif [ "$mode" = --check ]; then
     codesign --verify --strict "$app"
+    entitlements=$(codesign --display --entitlements - --xml "$app" 2>/dev/null)
+    if [[ "$entitlements" != *com.apple.security.personal-information.calendars* ]]; then
+        echo "error: the signature has no entitlement for the calendar" >&2
+        exit 1
+    fi
     plutil -lint "$app/Contents/Info.plist"
 
     # Start the binary itself, so that this script stops only its own process.
