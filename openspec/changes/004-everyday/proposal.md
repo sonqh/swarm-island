@@ -21,6 +21,11 @@ A meeting starts in five minutes, a file has to move from Finder to a mail, and 
 - `shelf` keeps references to files.
 - `meetings` reads the calendar with consent and opens a meeting link.
 
+### Modified Capabilities
+
+- `panel` gets the scenario for personal text in Private mode, because change 003 shows no personal text.
+- `resident-runtime` gets the scenario for one deadline, because change 003 has only one timed operation.
+
 ## Success
 
 For five workdays the owner joins meetings, times focus sessions and moves files with the island. No timer ends late by more than 1 second, no wrong meeting opens and no original file changes. The idle budget of change 003 still holds with all features on.

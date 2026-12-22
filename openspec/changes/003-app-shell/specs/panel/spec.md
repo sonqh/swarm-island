@@ -70,11 +70,6 @@ Private mode SHALL replace personal text with a generic label on every surface a
 - **WHEN** the screen locks with the island open and later unlocks
 - **THEN** the island is closed and no earlier content is visible
 
-#### Scenario: SCN-UI-007-2 Private mode
-
-- **WHEN** Private mode is on and a surface has a personal title
-- **THEN** the title and its accessibility label contain only the generic label
-
 ### Requirement: REQ-UI-008 Menu bar entry
 
 The app SHALL always keep one menu bar entry. A click opens the same content as the island. A right click opens a menu with Settings, Private mode, Quiet mode and Quit.
