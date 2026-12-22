@@ -6,6 +6,7 @@
 // Implements: REQ-HOME-004
 // Implements: REQ-TIMER-002
 // Implements: REQ-SHELF-002
+// Implements: REQ-MEET-001
 // Implements: REQ-MEET-004
 import Foundation
 
@@ -17,6 +18,7 @@ public enum IslandReducer {
         settle(&state, now: now)
         var effects = state.settleTimer(now: now)
         effects += handle(&state, event, now: now)
+        if state.calendarReads.start(now: now) { effects.append(.readCalendar) }
         settleJoined(&state, now: now)
         if state.presentation != .open(.home) || !wasHome { state.next = [] }
         state.glance = Glance(state, now: now)
@@ -101,7 +103,15 @@ public enum IslandReducer {
             }
         case .timer(let event):
             state.handle(event, now: now)
-        case .meetings(.updated(let meetings)):
+        case .meetings(.ask):
+            guard isOpen(state), !state.awaitingSystemPrompt, state.calendarAccess == .undecided else { break }
+            state.awaitingSystemPrompt = true
+            return [.askForCalendar]
+        case .meetings(.changed):
+            state.calendarReads.isWanted = true
+        case .meetings(.read(let access, let meetings)):
+            state.calendarReads.isRunning = false
+            state.calendarAccess = access
             state.meetings = meetings
         case .meetings(.join(let id)):
             // A meeting that ended or lost its link while its row was visible opens nothing.
@@ -126,14 +136,18 @@ public enum IslandReducer {
             }
         case .dragExited:
             state.draggedFiles = nil
-        case .deadline, .clockChanged:
-            break  // They only settle.
+        case .clockChanged:
+            // Also a wake. Before the first question there is nothing to read.
+            if state.calendarAccess != .undecided { state.calendarReads.isWanted = true }
+        case .deadline:
+            break  // It only settles.
         }
         return []
     }
 
     public static func nextDeadline(_ state: IslandState) -> Date? {
-        [state.hoverDeadline, state.hud?.until, state.timerDeadline, state.meetingDeadline].compactMap(\.self).min()
+        [state.hoverDeadline, state.hud?.until, state.timerDeadline, state.meetingDeadline, state.calendarReads.deadline]
+            .compactMap(\.self).min()
     }
 
     private static func settle(_ state: inout IslandState, now: Date) {
@@ -165,6 +179,8 @@ public enum IslandReducer {
         state.presentation = .open(.home)
         state.hoverDeadline = nil
         state.hud = nil
+        // macOS does not say when the user turns the access on in System Settings.
+        if state.calendarAccess == .refused { state.calendarReads.isWanted = true }
         return [.takeKeyboard]
     }
 

@@ -10,6 +10,7 @@ public struct Meeting: Equatable, Sendable, Identifiable {
     /// The text of the location, never a URL.
     public var place: String?
     public var join: JoinLink?
+    public var isTomorrow = false
 
     public init(
         id: String, title: String, start: Date, end: Date, place: String? = nil, join: JoinLink? = nil
@@ -34,7 +35,12 @@ public struct JoinLink: Equatable, Sendable {
 }
 
 public enum MeetingEvent: Equatable, Sendable {
-    case updated([Meeting])
+    /// The user selected Show meetings.
+    case ask
+    /// The calendar, the day or the access can be another one now.
+    case changed
+    /// The answer to `readCalendar`. Without access it has no meetings.
+    case read(CalendarAccess, [Meeting])
     case join(Meeting.ID)
 }
 

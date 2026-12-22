@@ -60,6 +60,8 @@ public struct IslandState: Equatable, Sendable {
     public var timer: FocusTimer?
     public var endedTimer: EndedTimer?
     public var shelf = Shelf()
+    public var calendarAccess = CalendarAccess.undecided
+    public var calendarReads = CalendarReads()
     public var meetings: [Meeting] = []
     public var joinedMeeting: Meeting.ID?
     /// The next moment that changes the choice of a meeting. The reducer derives it.
@@ -82,6 +84,7 @@ public struct IslandState: Equatable, Sendable {
         state.isLocked = false
         state.awaitingSystemPrompt = false
         state.meetingDeadline = nil
+        state.calendarReads = CalendarReads()
         return state
     }
 }
@@ -108,6 +111,9 @@ public enum IslandEffect: Equatable, Sendable {
     /// Closes the panel or the picker of macOS that the island opened.
     case cancelPrompt
     case open(URL)
+    /// Lets macOS ask the user. The answer ends with `promptClosed` and `changed`.
+    case askForCalendar
+    case readCalendar
     case saveSettings(IslandSettings)
     case announce(String)
 }

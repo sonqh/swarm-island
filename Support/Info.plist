@@ -22,5 +22,7 @@
     <string>27.0</string>
     <key>LSUIElement</key>
     <true/>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>SwarmIsland shows your next meeting and its Join button. It never changes your calendar.</string>
 </dict>
 </plist>

@@ -1,4 +1,5 @@
 // Implements: REQ-UI-001
+// Implements: REQ-MEET-001
 import AppKit
 import Carbon.HIToolbox
 import SwarmIslandCore
@@ -24,7 +25,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let displays: any DisplayReading
     private let hotKeys: any HotKeyRegistering
     private let loginItem: any LoginItemService
+    private let calendar: CalendarReader
     private let notifications: NotificationCenter
+    /// The question of macOS is open and the island still waits for it.
+    private var isAskingForCalendar = false
 
     private(set) lazy var store: IslandStore = {
         var state = IslandState()
@@ -63,12 +67,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     init(
         settingsStore: SettingsStore = SettingsStore(), displays: any DisplayReading = Displays(),
         hotKeys: any HotKeyRegistering = CarbonHotKeys(),
-        loginItem: any LoginItemService = MainAppLoginItem(), notifications: NotificationCenter = .default
+        loginItem: any LoginItemService = MainAppLoginItem(), calendar: CalendarReader = CalendarReader(),
+        notifications: NotificationCenter = .default
     ) {
         self.settingsStore = settingsStore
         self.displays = displays
         self.hotKeys = hotKeys
         self.loginItem = loginItem
+        self.calendar = calendar
         self.notifications = notifications
     }
 
@@ -81,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         presenter.onSettings = { [weak self] in self?.openSettings(on: self?.presenter.screen) }
         _ = systemEvents
         shortcut.use(store.state.settings.shortcut)
+        store.send(.meetings(.changed))
     }
 
     func stop() {
@@ -94,11 +101,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func perform(_ effect: IslandEffect) {
         guard !isStopped else { return }
-        if case .saveSettings(let settings) = effect {
+        switch effect {
+        case .saveSettings(let settings):
             settingsStore.save(settings)
             if settings.shortcut != shortcut.choice { shortcut.use(settings.shortcut) }
+        case .askForCalendar:
+            askForCalendar()
+        case .readCalendar:
+            readCalendar()
+        case .cancelPrompt:
+            // macOS keeps its question open, but the island no longer waits for the answer.
+            isAskingForCalendar = false
+        default:
+            break
         }
         presenter.perform(effect)
+    }
+
+    private func readCalendar() {
+        Task {
+            let reading = await calendar.read(now: SystemTime().now)
+            if !isStopped { store.send(.meetings(.read(reading.access, reading.meetings))) }
+        }
+    }
+
+    private func askForCalendar() {
+        isAskingForCalendar = true
+        Task {
+            await calendar.requestAccess()
+            guard !isStopped else { return }
+            if isAskingForCalendar {
+                isAskingForCalendar = false
+                store.send(.promptClosed(returnsKeyboard: true))
+            }
+            store.send(.meetings(.changed))
+        }
     }
 
     private func openSettings(on screen: CGRect?) {

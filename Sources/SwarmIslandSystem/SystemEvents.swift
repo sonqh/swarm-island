@@ -1,7 +1,9 @@
 // Implements: REQ-UI-003
 // Implements: REQ-UI-007
 // Implements: REQ-RES-001
+// Implements: REQ-MEET-004
 import AppKit
+import EventKit
 import SwarmIslandCore
 
 /// Turns the notifications of macOS into events of the island. It subscribes once, until `stop()`.
@@ -21,6 +23,8 @@ public final class SystemEvents: NSObject {
     private static let localEvents: [Notification.Name: IslandEvent] = [
         NSApplication.didChangeScreenParametersNotification: .displayChanged,
         .NSSystemClockDidChange: .clockChanged,
+        .NSCalendarDayChanged: .meetings(.changed),
+        .EKEventStoreChanged: .meetings(.changed),
     ]
 
     private let centers: [NotificationCenter]

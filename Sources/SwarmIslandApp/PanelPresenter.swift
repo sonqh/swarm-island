@@ -94,8 +94,8 @@ final class PanelPresenter {
             AccessibilityNotification.Announcement(text).post()
         case .open(let url):
             NSWorkspace.shared.open(url)
-        case .saveSettings:
-            break
+        case .saveSettings, .askForCalendar, .readCalendar:
+            break  // The app delegate does these.
         }
     }
 
