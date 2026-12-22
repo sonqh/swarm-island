@@ -25,6 +25,39 @@ struct MeetingsTests {
         IslandReducer.reduce(&state, event, now: ten(seconds))
     }
 
+    // Covers: REQ-MEET-003, REQ-HOME-002
+    @Test func eachMeetingHasOneStage() {
+        let a = meeting("a", from: 60, to: 1200)
+        var state = state(a)
+        #expect(state.glance.stage(of: a) == .upcoming)
+
+        send(.deadline, to: &state, at: 60)
+        #expect(state.glance.stage(of: a) == .started)
+
+        send(.clicked, to: &state, at: 61)
+        send(.meetings(.join("a")), to: &state, at: 62)
+        #expect(state.glance.stage(of: a) == .joined)
+
+        send(.deadline, to: &state, at: 1200)
+        #expect(state.glance.stage(of: a) == .ended)
+    }
+
+    // Covers: REQ-MEET-003
+    @Test func viewEventOpensTodayAndTheChoiceEndsThere() {
+        var state = state(meeting("a", from: 60, to: 1200, join: nil))
+        send(.meetings(.view("a")), to: &state, at: 1)
+        #expect(state.presentation == .closed)
+
+        send(.clicked, to: &state, at: 1)
+        send(.meetings(.view("a")), to: &state, at: 2)
+        #expect(state.presentation == .open(.today))
+        #expect(state.viewedMeeting == "a")
+
+        send(.back, to: &state, at: 3)
+        #expect(state.presentation == .open(.home))
+        #expect(state.viewedMeeting == nil)
+    }
+
     // Covers: REQ-MEET-002, REQ-HOME-003
     @Test(arguments: [(-121.0, false), (-120, true), (0, true), (299, true), (300, false)])
     func aMeetingIsUrgentAroundItsStart(seconds: Double, isUrgent: Bool) {

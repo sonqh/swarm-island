@@ -20,14 +20,15 @@ final class FixedDisplay: DisplayReading {
 final class OpenIsland {
     let time = FakeTime()
     let panel = IslandPanel()
-    private(set) lazy var store: IslandStore = IslandStore(state: IslandState(), time: time, scheduler: time)
-    {
+    private var state = IslandState()
+    private(set) lazy var store: IslandStore = IslandStore(state: state, time: time, scheduler: time) {
         [unowned self] in presenter.perform($0)
     }
     private(set) lazy var presenter: PanelPresenter = PanelPresenter(
         store: store, panel: panel, displays: FixedDisplay(), reducesMotion: true)
 
-    init() {
+    init(calendar: CalendarAccess = .granted) {
+        state.calendarAccess = calendar
         _ = NSApplication.shared  // CI has no running app.
         NSApp.setActivationPolicy(.accessory)
         turnOnAccessibility()
