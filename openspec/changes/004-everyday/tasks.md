@@ -29,5 +29,5 @@ Start after change 003 is archived. Each feature has a logic task, then a system
 
 ## 5. Together
 
-- [ ] 5.1 Write the private texts from D18 and use them in every view. [REQ-MEET-005] [REQ-UI-007] Verify: `bash scripts/test.sh --filter PrivacyTests`
+- [x] 5.1 Write the private texts from D18 and use them in every view. [REQ-MEET-005] [REQ-UI-007] Verify: `bash scripts/test.sh --filter PrivacyTests`
 - [ ] 5.2 Try the features on the Mac and record one row per key in `docs/verification/004-everyday.md`. Use a test calendar for the meetings. [REQ-HOME-001] [REQ-HOME-003] [REQ-TIMER-002] [REQ-SHELF-002] [REQ-SHELF-004] [REQ-MEET-001] [REQ-MEET-003] [REQ-MEET-004] [REQ-RES-001] Verify: `node scripts/check-record.mjs docs/verification/004-everyday.md timer-ends timer-over-sleep drop-from-finder drag-to-mail paste-in-finder airdrop-picker calendar-allow calendar-refuse join-zoom-or-meet moved-meeting private-mode idle-30-min-all-on`
