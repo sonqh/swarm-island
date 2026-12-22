@@ -66,7 +66,9 @@ private struct TileButtonStyle: ButtonStyle {
             configuration.label
                 .padding(.horizontal, Layout.rowSidePadding)
                 .frame(maxWidth: .infinity, minHeight: Layout.rowMinHeight, alignment: .leading)
-                .background(shape.fill((isHovered || configuration.isPressed ? Theme.hover : Theme.raised).color))
+                .background(
+                    shape.fill((isHovered || configuration.isPressed ? Theme.hover : Theme.raised).color)
+                )
                 .overlay {
                     if isFocused {
                         shape.strokeBorder(Theme.focusRing.color, lineWidth: Layout.focusRingWidth)
