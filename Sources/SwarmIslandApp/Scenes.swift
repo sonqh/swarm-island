@@ -6,6 +6,6 @@ struct IslandScene {
     let name: String
     let view: AnyView
 
-    static let all: [IslandScene] = []
+    @MainActor static let all: [IslandScene] = []
 }
 #endif
