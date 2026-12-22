@@ -32,7 +32,8 @@ public enum Layout {
             case .idle: camera
             case .compact:
                 CGSize(
-                    width: camera.width + 2 * (largerText ? largeCompactSide : compactSide), height: camera.height)
+                    width: camera.width + 2 * (largerText ? largeCompactSide : compactSide),
+                    height: camera.height)
             case .peek: CGSize(width: peekWidth, height: contentHeight)
             case .open: CGSize(width: openWidth, height: min(contentHeight, screen.height - openBottomMargin))
             }
@@ -48,7 +49,9 @@ public enum Layout {
     }
 
     public static func panelFrame(size: CGSize, camera: CGRect, screen: CGRect) -> CGRect {
-        CGRect(x: camera.midX - size.width / 2, y: screen.maxY - size.height, width: size.width, height: size.height)
+        CGRect(
+            x: camera.midX - size.width / 2, y: screen.maxY - size.height, width: size.width,
+            height: size.height)
     }
 
     /// The camera to draw at, or nil when the menu bar takes over.

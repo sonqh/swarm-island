@@ -10,7 +10,10 @@ private struct Notched {
     let left: CGRect
     let right: CGRect
 
-    init(origin: CGPoint = .zero, width: CGFloat = 1512, height: CGFloat = 982, camera: CGFloat, inset: CGFloat = 32) {
+    init(
+        origin: CGPoint = .zero, width: CGFloat = 1512, height: CGFloat = 982, camera: CGFloat,
+        inset: CGFloat = 32
+    ) {
         let side = (width - camera) / 2
         let top = origin.y + height - inset
         screen = CGRect(origin: origin, size: CGSize(width: width, height: height))
@@ -57,7 +60,8 @@ struct LayoutTests {
         let notched = Notched(camera: 200)
         let touching = Notched(camera: 0)
 
-        #expect(cameraRect(screen: notched.screen, topInset: 0, left: notched.left, right: notched.right) == nil)
+        #expect(
+            cameraRect(screen: notched.screen, topInset: 0, left: notched.left, right: notched.right) == nil)
         #expect(touching.camera == nil)
     }
 
