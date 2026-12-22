@@ -1,11 +1,11 @@
 // swift-tools-version: 6.2
 import PackageDescription
 let package = Package(
-    name: "Probe",
+    name: "SwarmIsland",
     platforms: [.macOS("27.0")],
     targets: [
-        .executableTarget(name: "Probe"),
-        .testTarget(name: "ProbeTests", dependencies: ["Probe"]),
+        .target(name: "SwarmIslandCore"),
+        .testTarget(name: "SwarmIslandCoreTests", dependencies: ["SwarmIslandCore"]),
     ],
     swiftLanguageModes: [.v6]
 )
