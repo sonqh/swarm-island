@@ -1,18 +1,16 @@
 // Implements: REQ-UI-006
-import Observation
 import SwiftUI
 
 /// Remembers which button of one screen has the keyboard. Without it a button that appears later could take the
 /// keyboard away, and the next Return would do something else than the user meant.
-@MainActor @Observable
-final class ScreenFocus {
+struct ScreenFocus: Equatable {
     fileprivate(set) var current: UUID?
     /// One button had the keyboard. After that only the user moves it.
     fileprivate(set) var isSettled = false
 
     var isLost: Bool { isSettled && current == nil }
 
-    fileprivate func changed(_ button: UUID, isFocused: Bool) {
+    fileprivate mutating func changed(_ button: UUID, isFocused: Bool) {
         if isFocused {
             current = button
             isSettled = true
@@ -23,7 +21,7 @@ final class ScreenFocus {
 }
 
 extension EnvironmentValues {
-    @Entry var screenFocus: ScreenFocus?
+    @Entry var screenFocus: Binding<ScreenFocus>?
 }
 
 /// Gives a screen its own memory of the keyboard.
@@ -32,7 +30,7 @@ struct ScreenFocusScope<Content: View>: View {
 
     @State private var focus = ScreenFocus()
 
-    var body: some View { content.environment(\.screenFocus, focus) }
+    var body: some View { content.environment(\.screenFocus, $focus) }
 }
 
 /// Moves the keyboard to a button and tells the screen about it.
@@ -47,14 +45,14 @@ struct TakesScreenFocus: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: takesFocus, initial: true) {
-                if takesFocus, screen?.isSettled != true { isFocused = true }
+                if takesFocus, screen?.wrappedValue.isSettled != true { isFocused = true }
             }
-            .onChange(of: isFocused) { screen?.changed(id, isFocused: isFocused) }
-            .onChange(of: screen?.isLost) {
-                guard catchesFocus, screen?.isLost == true else { return }
+            .onChange(of: isFocused) { screen?.wrappedValue.changed(id, isFocused: isFocused) }
+            .onChange(of: screen?.wrappedValue.isLost) {
+                guard catchesFocus, screen?.wrappedValue.isLost == true else { return }
                 // The next button reports its focus after the old one lost it.
-                Task { if screen?.isLost == true { isFocused = true } }
+                Task { if screen?.wrappedValue.isLost == true { isFocused = true } }
             }
-            .onDisappear { screen?.changed(id, isFocused: false) }
+            .onDisappear { screen?.wrappedValue.changed(id, isFocused: false) }
     }
 }
