@@ -33,6 +33,9 @@ enum Theme {
     static let meeting = ColorToken(0x6CB4FF)
     static let focusRing = ColorToken(0x4DA3FF)
     static let primary = ColorToken(0x0071E3)
+    static let rowHover = ColorToken(0x141416)
+    static let selection = ColorToken(0x10243A)
+    static let selectionBorder = ColorToken(0x2F6FB3)
     static let primaryHover = ColorToken(0x0063C6)
     static let onPrimary = ColorToken(0xFFFFFF)
 

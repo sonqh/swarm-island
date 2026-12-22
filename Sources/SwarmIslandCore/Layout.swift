@@ -38,6 +38,11 @@ public enum Layout {
     public static let dropTopMargin: CGFloat = 2
     public static let dropSidePadding: CGFloat = 16
     public static let dropVerticalPadding: CGFloat = 14
+    public static let listSpacing: CGFloat = 2
+    public static let checkboxWidth: CGFloat = 18
+    public static let fileIconSize: CGFloat = 32
+    /// After the checkbox of the row.
+    public static let fileIconLeading: CGFloat = checkboxWidth + badgeSpacing
     public static let badgeSize: CGFloat = 28
     public static let badgeSpacing: CGFloat = 10
     public static let borderWidth: CGFloat = 1

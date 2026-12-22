@@ -415,7 +415,7 @@ struct ReducerTests {
         #expect(!island.state.awaitingSystemPrompt)
     }
 
-    // Covers: SCN-UI-001-3
+    // Covers: REQ-SHELF-004
     @Test func aLockDuringASystemPanelLeavesNothingWaiting() {
         var island = Island.open
         island.send(.promptOpened)

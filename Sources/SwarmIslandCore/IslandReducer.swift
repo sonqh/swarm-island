@@ -93,6 +93,11 @@ public enum IslandReducer {
             state.handle(event, now: now)
         case .shelf(let event):
             state.handle(event, now: now)
+        case .promptOpened:
+            state.awaitingSystemPrompt = isOpen(state)
+        case .promptClosed(let returnsKeyboard):
+            state.awaitingSystemPrompt = false
+            if isOpen(state) { return returnsKeyboard ? [.takeKeyboard] : close(&state) }
         case .dragEntered(let files):
             if !state.isLocked {
                 state.draggedFiles = files
@@ -136,6 +141,7 @@ public enum IslandReducer {
     private static func close(_ state: inout IslandState) -> [IslandEffect] {
         let effects: [IslandEffect] = isOpen(state) ? [.returnKeyboard] : []
         state.presentation = .closed
+        state.awaitingSystemPrompt = false
         state.hoverDeadline = nil
         state.ignoresHoverUntilExit = state.pointerInside
         return effects

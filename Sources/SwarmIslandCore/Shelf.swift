@@ -39,13 +39,15 @@ public enum ShelfEvent: Equatable, Sendable {
     case toggled(UUID)
     case remove(Set<UUID>)
     case undoRemove
+    /// The selected files are on the pasteboard.
+    case copied
 }
 
 /// At most four references, in memory only.
 public struct Shelf: Equatable, Sendable {
     public static let limit = 4
 
-    /// Why the last files were not added. Only the open Shelf shows it.
+    /// Why the last files were not added, or what a button did. Only the open Shelf shows it.
     public struct Note: Equatable, Sendable {
         public var symbol: Hud.Symbol
         public var title: String
@@ -127,6 +129,12 @@ extension IslandState {
             shelf.remove(ids)
         case .undoRemove:
             shelf.undoRemove()
+        case .copied:
+            let files = shelf.selected
+            let name = files.first?.shownName(isPrivate: settings.privateMode) ?? ""
+            shelf.note = Shelf.Note(
+                symbol: .done, title: "Copied \(files.count == 1 ? "“\(name)”" : Self.files(files.count))",
+                detail: "")
         }
     }
 

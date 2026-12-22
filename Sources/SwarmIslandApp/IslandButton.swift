@@ -5,7 +5,10 @@ import SwiftUI
 
 /// Every button of the open island. It shows the pointer, the keyboard focus and Increase Contrast.
 struct IslandButton<Label: View>: View {
-    enum Look { case tile, primary, bordered, plain }
+    enum Look: Equatable {
+        case tile, primary, bordered, plain
+        case row(isSelected: Bool)
+    }
 
     var look = Look.bordered
     var isLarge = false
@@ -61,12 +64,12 @@ private struct IslandButtonStyle<Label: View>: ButtonStyle {
         @State private var isHovered = false
 
         var body: some View {
-            let shape = RoundedRectangle(cornerRadius: look == .tile ? Layout.rowRadius : height / 2)
+            let shape = RoundedRectangle(cornerRadius: isWide ? Layout.rowRadius : height / 2)
             configuration.label
-                .islandText(look == .tile ? .tile : look == .primary ? .primaryButton : .button)
+                .islandText(isWide ? .tile : look == .primary ? .primaryButton : .button)
                 .foregroundStyle((look == .primary ? Theme.onPrimary : Theme.text).color)
                 .padding(.horizontal, sidePadding)
-                .frame(maxWidth: look == .tile ? .infinity : nil, minHeight: height, alignment: .leading)
+                .frame(maxWidth: isWide ? .infinity : nil, minHeight: height, alignment: .leading)
                 .background(shape.fill(fill))
                 .overlay {
                     if isFocused {
@@ -80,14 +83,19 @@ private struct IslandButtonStyle<Label: View>: ButtonStyle {
                 .onHover { isHovered = $0 }
         }
 
+        /// As wide as its place, with rows of text.
+        private var isWide: Bool {
+            if case .row = look { true } else { look == .tile }
+        }
+
         private var height: CGFloat {
-            look == .tile
+            isWide
                 ? Layout.rowMinHeight : isLarge ? Layout.largeButtonHeight : Layout.buttonHeight
         }
 
         private var sidePadding: CGFloat {
             switch look {
-            case .tile: Layout.rowSidePadding
+            case .tile, .row: Layout.rowSidePadding
             case .plain: Layout.plainButtonSidePadding
             case .primary, .bordered: Layout.buttonSidePadding
             }
@@ -98,12 +106,15 @@ private struct IslandButtonStyle<Label: View>: ButtonStyle {
             return switch look {
             case .primary: (isLit ? Theme.primaryHover : Theme.primary).color
             case .plain: isLit ? Theme.raised.color : .clear
+            case .row(let isSelected):
+                isSelected ? Theme.selection.color : isLit ? Theme.rowHover.color : .clear
             case .tile, .bordered: (isLit ? Theme.hover : Theme.raised).color
             }
         }
 
         private var border: ColorToken? {
             if contrast == .increased { return Theme.contrastBorder }
+            if look == .row(isSelected: true) { return Theme.selectionBorder }
             return look == .bordered ? Theme.border : nil
         }
     }

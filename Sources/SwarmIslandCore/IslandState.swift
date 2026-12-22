@@ -92,6 +92,8 @@ public enum IslandEvent: Equatable, Sendable {
     case settingsChanged(IslandSettings)
     case timer(TimerEvent)
     case shelf(ShelfEvent)
+    /// A panel or a picker of macOS takes the keyboard for a moment.
+    case promptOpened, promptClosed(returnsKeyboard: Bool)
     case dragEntered(files: Int), dragExited
 }
 

@@ -19,6 +19,10 @@
             scene("home-finished", .open(.home), timer: .finished(at: tenFifty)),
             scene("drop", draggedFiles: 1),
             scene("drop-2", draggedFiles: 2),
+            scene("shelf-empty", .open(.shelf)),
+            scene("shelf-files", .open(.shelf), shelf: files),
+            scene("shelf-removed", .open(.shelf), shelf: files, removesOne: true),
+            scene("shelf-large", .open(.shelf), shelf: files, largerText: true),
             scene("home-empty", .open(.home)),
             scene("home-empty-large", .open(.home), largerText: true),
             scene("timer-presets", .open(.timer)),
@@ -45,6 +49,13 @@
                 view: AnyView(SettingsView(settings: IslandSettings(), loginItem: .off, page: .privacy))),
         ]
 
+        private static let files: [ShelfItem] = [
+            ("Quarterly plan.pdf", "PDF", 1_240_000, .available), ("Photos", "Folder", nil, .available),
+            ("Meeting notes.docx", "DOCX", 48_000, .missing),
+        ].map { (name: String, kind: String, bytes: Int64?, status: ShelfItem.Status) in
+            ShelfItem(
+                id: UUID(), bookmark: Data(), name: name, kindLabel: kind, byteCount: bytes, status: status)
+        }
         private static let ten = Date(timeIntervalSinceReferenceDate: 10 * 3600)
         private static let tenThirty = Date(timeIntervalSinceReferenceDate: 10.5 * 3600)
         private static let catchUp = Meeting(
@@ -56,7 +67,8 @@
         private static func scene(
             _ name: String, _ presentation: Presentation = .closed,
             hud: (title: String, detail: String)? = nil,
-            draggedFiles: Int? = nil, timer: FocusTimer.Phase? = nil, meetings: [Meeting] = [], now: Date = tenThirty,
+            draggedFiles: Int? = nil, shelf: [ShelfItem] = [], removesOne: Bool = false,
+            timer: FocusTimer.Phase? = nil, meetings: [Meeting] = [], now: Date = tenThirty,
             hasEndedTimer: Bool = false, largerText: Bool = false,
             isBelowMenuBar: Bool = false
         ) -> IslandScene {
@@ -69,6 +81,12 @@
             state.timer = timer.map { FocusTimer(kind: .focus, duration: 1500, phase: $0) }
             state.meetings = meetings
             state.draggedFiles = draggedFiles
+            state.shelf.items = shelf
+            if removesOne {
+                _ = IslandReducer.reduce(&state, .shelf(.remove([shelf[0].id])), now: now)
+            } else if let first = shelf.first {
+                state.shelf.selection = [first.id]
+            }
             state.glance = Glance(state, now: now)
             if hasEndedTimer {
                 state.endedTimer = EndedTimer(

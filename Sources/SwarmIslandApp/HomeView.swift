@@ -5,6 +5,7 @@ import SwarmIslandCore
 import SwiftUI
 
 struct HomeView: View {
+    var shelfCount = 0
     var timer: FocusTimer?
     var send: (IslandEvent) -> Void = { _ in }
     var onSettings: () -> Void = {}
@@ -36,11 +37,20 @@ struct HomeView: View {
 
     private var tiles: [Tile] {
         [
+            Tile(title: "Shelf", symbol: "tray", detail: shelfDetail) { send(.show(.shelf)) },
             Tile(title: "Timer", symbol: "timer", detail: timer?.tileDetail(clock) ?? "Off") {
                 send(.show(.timer))
             },
             Tile(title: "Settings", symbol: "gearshape", action: onSettings),
         ]
+    }
+
+    private var shelfDetail: String {
+        switch shelfCount {
+        case 0: "Empty"
+        case 1: "1 file"
+        default: "\(shelfCount) files"
+        }
     }
 
     private var tileGrid: some View {

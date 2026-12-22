@@ -15,6 +15,7 @@ struct IslandView: View {
     var reducesMotion: Bool?
     var send: (IslandEvent) -> Void = { _ in }
     var onSettings: () -> Void = {}
+    var shelfActions = ShelfActions()
     var onSettled: @MainActor () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -134,8 +135,12 @@ struct IslandView: View {
     @ViewBuilder
     private func content(of screen: Screen) -> some View {
         switch screen {
-        case .home: HomeView(timer: state.timer, send: send, onSettings: onSettings)
-        case .shelf: EmptyView()
+        case .home: 
+            HomeView(
+                shelfCount: state.shelf.items.count, timer: state.timer, send: send, onSettings: onSettings)
+        case .shelf:
+            ShelfView(
+                shelf: state.shelf, isPrivate: state.settings.privateMode, actions: shelfActions, send: send)
         case .timer: TimerView(timer: state.timer, ended: state.endedTimer, send: send)
         case .customTimer: CustomTimerView(send: send)
         }

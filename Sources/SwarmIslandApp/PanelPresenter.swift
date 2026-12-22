@@ -22,6 +22,7 @@ final class PanelPresenter {
     var onSettings: () -> Void = {}
 
     let dropTarget: DropTarget
+    let shelfFiles: ShelfFiles
     private let store: IslandStore
     private let panel: IslandPanel
     private let displays: any DisplayReading
@@ -55,6 +56,7 @@ final class PanelPresenter {
     ) {
         self.store = store
         dropTarget = DropTarget(store: store)
+        shelfFiles = ShelfFiles(store: store, dropTarget: dropTarget)
         self.panel = panel
         self.displays = displays
         self.anchor = anchor
@@ -205,6 +207,7 @@ final class PanelPresenter {
         island.revision = drawing
         island.reducesMotion = reducesMotion
         island.send = { [weak self] in self?.store.send($0) }
+        island.shelfActions = shelfFiles.actions
         island.onSettings = { [weak self] in self?.onSettings() }
         island.onSettled = { [weak self] in self?.settled(drawing) }
         view.rootView = PanelContent(island: island)
