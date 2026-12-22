@@ -87,6 +87,16 @@ test('a type with stop() needs a test that uses it afterwards', () => {
   assert.equal(lint(body('harness.stop()', 'settings.show()', '#expect(!window.isVisible)')).status, 0)
 })
 
+test('stop() in a protocol needs no test, but a type after it does', () => {
+  const at = 'Sources/SwarmIslandSystem/MediaSource.swift'
+  const source = 'public protocol MediaSource: AnyObject, Sendable {\n    func stop() async\n}\n'
+  const adapter = 'final class MediaAdapter: MediaSource {\n    func stop() async {}\n}\n'
+  assert.equal(lint({ [at]: source }).status, 0)
+  const { errors } = lint({ [at]: source + adapter + source })
+  assert.match(errors, /MediaSource\.swift:5  stop-test  .*uses MediaAdapter again/)
+  assert.equal(errors.match(/stop-test/g).length, 1)
+})
+
 test('a blank line inside a design decision is found', () => {
   const at = 'openspec/changes/003-x/design.md'
   const whole = '## Decisions\n\n- D1 **A.** Text.\n  ```swift\n  let a = 1\n  let b = 2\n  ```\n- D2 **B.** Text.\n\n## Risks\n\n- Text\n'
