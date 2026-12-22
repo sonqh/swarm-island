@@ -114,7 +114,7 @@ extension WindowTests {
         @Test func openingTheShelfLooksAtTheFilesAgain() async throws {
             let urls = try await shelf("Plan.pdf", "Old.txt")
             island.store.send(.back)
-            island.presenter.update()
+            await wait { island.texts.contains("Shelf, 2 files") }
             try FileManager.default.removeItem(at: urls[0])
             try FileManager.default.moveItem(at: urls[1], to: folder.appending(path: "New.txt"))
 
