@@ -389,4 +389,40 @@ struct ReducerTests {
 
         #expect(!island.state.isDropTarget)
     }
+
+    // Covers: REQ-SHELF-004
+    @Test func aSystemPanelKeepsTheIslandOpenAndReturnsTheKeyboard() {
+        var island = Island.open
+
+        #expect(island.send(.promptOpened).isEmpty)
+        #expect(island.send(.lostKeyboard).isEmpty)
+        #expect(island.state.presentation == .open(.home))
+
+        #expect(island.send(.promptClosed(returnsKeyboard: true)) == [.takeKeyboard])
+        #expect(island.send(.lostKeyboard) == [.returnKeyboard])
+        #expect(island.state.presentation == .closed)
+    }
+
+    // A chosen service, such as AirDrop, has its own window.
+    // Covers: REQ-SHELF-004
+    @Test func aChosenServiceClosesTheIsland() {
+        var island = Island.open
+        island.send(.promptOpened)
+
+        island.send(.promptClosed(returnsKeyboard: false))
+
+        #expect(island.state.presentation == .closed)
+        #expect(!island.state.awaitingSystemPrompt)
+    }
+
+    // Covers: SCN-UI-001-3
+    @Test func aLockDuringASystemPanelLeavesNothingWaiting() {
+        var island = Island.open
+        island.send(.promptOpened)
+        island.send(.locked)
+        #expect(!island.state.awaitingSystemPrompt)
+
+        #expect(island.send(.promptClosed(returnsKeyboard: true)).isEmpty)
+        #expect(island.state.presentation == .closed)
+    }
 }

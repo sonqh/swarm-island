@@ -83,8 +83,8 @@ extension WindowTests {
 
             // The timer that ends moves nothing, so the first tile still has the keyboard.
             try island.press(" ", code: 49)
-            await wait { island.store.state.presentation == .open(.timer) }
-            #expect(island.store.state.presentation == .open(.timer))
+            await wait { island.store.state.presentation == .open(.shelf) }
+            #expect(island.store.state.presentation == .open(.shelf))
         }
     }
 }

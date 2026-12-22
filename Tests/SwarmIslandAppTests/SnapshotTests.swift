@@ -45,6 +45,8 @@ struct SnapshotTests {
         ("peek-timer", CGFloat(380)), ("peek-also", CGFloat(380)), ("home-finished", CGFloat(540)),
         ("home-empty", CGFloat(540)),
         ("home-empty-large", CGFloat(540)), ("home-menu-bar", CGFloat(520)),
+        ("shelf-empty", CGFloat(540)), ("shelf-files", CGFloat(540)), ("shelf-removed", CGFloat(540)),
+        ("shelf-large", CGFloat(540)),
         ("timer-presets", CGFloat(540)), ("timer-custom", CGFloat(540)),
         ("timer-running", CGFloat(540)), ("timer-paused", CGFloat(540)),
         ("timer-finished", CGFloat(540)), ("timer-ended", CGFloat(540)),

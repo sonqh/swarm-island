@@ -467,9 +467,9 @@ extension WindowTests {
             await settle()
 
             harness.panel.sendEvent(try keyDown(characters, code: code))
-            await wait { harness.store.state.presentation == .open(.timer) }
+            await wait { harness.store.state.presentation == .open(.shelf) }
 
-            #expect(harness.store.state.presentation == .open(.timer))
+            #expect(harness.store.state.presentation == .open(.shelf))
         }
 
         // A closing view can still exist when the island opens again.
@@ -486,9 +486,9 @@ extension WindowTests {
             harness.send(.clicked)
             await settle()
             harness.panel.sendEvent(try keyDown(" ", code: 49))
-            await wait { harness.store.state.presentation == .open(.timer) }
+            await wait { harness.store.state.presentation == .open(.shelf) }
 
-            #expect(harness.store.state.presentation == .open(.timer))
+            #expect(harness.store.state.presentation == .open(.shelf))
         }
 
         // Covers: SCN-UI-006-2
