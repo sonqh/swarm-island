@@ -7,7 +7,7 @@ Run the tasks in order on a Mac with Xcode 27. A task creates only the files it 
 - [x] 1.1 Create the package and the time types from D1 and D2. Test the fake scheduler in `Tests/SwarmIslandCoreTests/IdleTests.swift`. A replaced deadline never fires, a past date fires once, and `set(nil)` cancels. Delete the `.gitkeep` files in folders that now have a file. [REQ-RES-001] Verify: `bash scripts/test.sh --filter IdleTests`
 - [x] 1.2 Write the state, the events, the effects and the reducer from D3 and D4 in `Sources/SwarmIslandCore/IslandState.swift` and `Sources/SwarmIslandCore/IslandReducer.swift`. Write one test for each table row, plus 179 ms, 180 ms and a resting pointer. [REQ-UI-001] [REQ-UI-006] [REQ-UI-007] Verify: `bash scripts/test.sh --filter ReducerTests`
 - [x] 1.3 Write the mode, the sizes and the camera rectangle from D6 and the pure function of D7. Test every row of the size table and every screen case that D7 names. [REQ-UI-003] Verify: `bash scripts/test.sh --filter LayoutTests`
-- [ ] 1.4 Write the store and the work counter from D5, and the real time types from D2. Open and close 1000 times, then advance the fake clock by 30 minutes. The counters must not change during that time. [REQ-RES-001] Verify: `bash scripts/test.sh --filter StoreTests`
+- [x] 1.4 Write the store and the work counter from D5, and the real time types from D2. Open and close 1000 times, then advance the fake clock by 30 minutes. The counters must not change during that time. [REQ-RES-001] Verify: `bash scripts/test.sh --filter StoreTests`
 
 ## 2. Island
 

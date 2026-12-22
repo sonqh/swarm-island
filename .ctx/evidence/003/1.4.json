@@ -1,0 +1,38 @@
+{
+  "at": "2026-12-22T08:22:30.839Z",
+  "bundle_chars": 13528,
+  "diff": [
+    "Package.swift",
+    "Sources/SwarmIslandApp/IslandStore.swift",
+    "Sources/SwarmIslandSystem/SystemTime.swift",
+    "Tests/SwarmIslandAppTests/StoreTests.swift",
+    "Tests/SwarmIslandCoreTests/IdleTests.swift",
+    "Tests/SwarmIslandSystemTests/SystemTimeTests.swift",
+    "Tests/SwarmIslandTestSupport/FakeTime.swift",
+    "openspec/changes/003-app-shell/design.md"
+  ],
+  "files": {
+    "Package.swift": "bbd017ff072f16d3db289d341d09b46a22d7d495f7bb4f3729cecd5f494ef3d1",
+    "Sources/SwarmIslandApp/IslandStore.swift": "0d82747394c05afc1751e29fa71c7dec03643b19e50bd80d138a0d00482ba06d",
+    "Sources/SwarmIslandSystem/SystemTime.swift": "d7f4330e70a20828bd98fb5ab4571675d37b68e139511f81366536c13bd853f6",
+    "Tests/SwarmIslandAppTests/StoreTests.swift": "6f9ce91575a8d2fc5e417da7e3cfadafa44fbbc79da876c430bc4330d00191fa",
+    "Tests/SwarmIslandCoreTests/IdleTests.swift": "a90301fa969ed0742715e17d42cfc0085873e1a519423ec59acacd553307ed0e",
+    "Tests/SwarmIslandSystemTests/SystemTimeTests.swift": "f2776e308c8e6b64fa63c2a810516d624efa21ec54fdfdae2301613b987c2783",
+    "Tests/SwarmIslandTestSupport/FakeTime.swift": "bda8dbf0a95d2def9629641bea2702af68ac127212c3dd8c25f48c1ce9894694",
+    "openspec/changes/003-app-shell/design.md": "9617a541f2dbd793e06d0b1a1cd327cd172242b22e9119271fc7a8c6de467857",
+    "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-RES-001"
+  ],
+  "started_at": "2026-12-22T08:17:32.797Z",
+  "task": "003/1.4",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "bash scripts/test.sh --filter StoreTests",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "5c662f40f759ca1eed5f6cf85b0fbb63b19245ca9a5c2fb06fadf548ff73643c"
+  }
+}
