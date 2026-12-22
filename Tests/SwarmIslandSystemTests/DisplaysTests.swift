@@ -46,7 +46,9 @@ struct DisplaysTests {
             screen(x: -1512, camera: false), screen(camera: false, builtIn: true),
         ])
 
-        #expect(geometry == DisplayGeometry(screen: CGRect(x: -1512, y: 0, width: 1512, height: 982), camera: nil))
+        #expect(
+            geometry == DisplayGeometry(screen: CGRect(x: -1512, y: 0, width: 1512, height: 982), camera: nil)
+        )
     }
 
     // Covers: SCN-UI-003-5

@@ -29,7 +29,8 @@ private final class Harness {
     let reducesMotion: Bool?
     var pointer = CGPoint(x: 512, y: 750)
 
-    private(set) lazy var store: IslandStore = IslandStore(state: IslandState(), time: time, scheduler: time) {
+    private(set) lazy var store: IslandStore = IslandStore(state: IslandState(), time: time, scheduler: time)
+    {
         [unowned self] in
         presenter.perform($0)
     }
@@ -86,7 +87,8 @@ private func onResize(of window: NSWindow, _ change: @escaping @MainActor () -> 
 }
 
 @MainActor
-private func keyDown(_ characters: String, code: UInt16, flags: NSEvent.ModifierFlags = []) throws -> NSEvent {
+private func keyDown(_ characters: String, code: UInt16, flags: NSEvent.ModifierFlags = []) throws -> NSEvent
+{
     try #require(
         NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,

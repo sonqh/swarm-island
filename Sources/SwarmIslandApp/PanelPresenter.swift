@@ -83,7 +83,8 @@ final class PanelPresenter {
             return
         }
         panel.setFrame(
-            Layout.panelFrame(size: size(on: geometry, camera: camera), camera: camera, screen: geometry.screen),
+            Layout.panelFrame(
+                size: size(on: geometry, camera: camera), camera: camera, screen: geometry.screen),
             display: true)
         draw()
         panel.orderFrontRegardless()
