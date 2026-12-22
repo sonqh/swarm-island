@@ -1,4 +1,4 @@
-# SwarmIsland HTML prototype (V4.1)
+# SwarmIsland HTML prototype (V5)
 
 Open `index.html` in a browser. It runs from disk, offline, with no build step or server. React and htm are bundled in `vendor/`. All text uses the system font.
 
@@ -14,13 +14,40 @@ The page opens on Everyday: music, a meeting at 10:30 and no AI assistant. The b
 
 | Starting point | Use it to check |
 | --- | --- |
-| Everyday | Pause music, join a meeting, keep a file, start a timer |
-| Busy day | Music, a timer, a meeting and an assistant request at the same time |
+| Everyday | Join a meeting, pause music, keep a file, start a timer |
+| Busy day | A request, a meeting, a timer and music at the same time |
 | With assistants | Find and open a waiting task |
 | Quiet afternoon | The plain notch with no activity |
 | Display without a notch | The same panel from the menu bar |
 
 The simulated clock moves with the time buttons and with real events. It does not refresh every minute.
+
+## What changed in V5
+
+V5 answers one question first: what needs you next?
+
+![Before and after views of a message, Home and Peek](media/v5-before-after.jpg)
+
+- A message contains the question. A permission request also contains the full command when it has one.
+- Home opens on a list named Next. It has up to three items.
+- Peek names the waiting request, then the timer and the next meeting.
+
+Next uses this order:
+
+1. A meeting that starts within two minutes
+2. Requests, the oldest first
+3. Possible requests
+4. Failed tasks
+5. The next meeting
+6. New results
+
+The next meeting always has a place. The list stays the same while Home is open, so no button moves under the pointer. New work changes the Assistants count. An answered request keeps its row and loses its button.
+
+V5 also changes these details:
+
+- A charger or headphone message no longer covers a timer or a request.
+- Music takes one line on Home.
+- The assistants use plain drawn tiles.
 
 ## Assistant activity
 
@@ -34,7 +61,7 @@ Assistants have a small marker beside the notch. The main area keeps music, meet
 | Red triangle | A failed task you have not read |
 | Number | Several tasks share that state |
 
-When a task finishes, fails or needs you, the island opens for a few seconds with the provider, the status and the task name. Click the message to see the result. Click its button to go to the conversation. Rest the pointer on the message to keep it open. Results that arrive together share one message.
+When a task finishes, fails or needs you, the island opens for a few seconds. It contains the question or the result, with the provider. A question also names its project. Private mode hides that text. Click the message to see the result. Click its button to go to the conversation. Rest the pointer on the message to keep it open. Results that arrive together share one message.
 
 The marker stays until the result has been in view. Click it to open Assistants, where new results have their own section.
 
@@ -68,13 +95,14 @@ Escape closes the Settings and setup windows. It never grants a permission, and 
 - The camera image, calendar, files, recipients, meetings and assistants are fixtures. Send, Join and Open act only inside the page.
 - Shelf holds four references. The page has five sample files.
 - An assistant row can open a simulated window. It never answers or approves a request.
-- The marker, the message timing and the order of activities on the closed island are proposals for review.
+- The marker, the message timing, the closed island and the Next order are proposals for review.
+- The questions, commands and results are sample text. The [architecture](../docs/architecture.md) does not let provider text reach the app today. The owner must decide on that rule before native work uses it.
 - You can type in the last paragraph of the Pages window. The text disappears on reload.
 - Browser results say nothing about native CPU, GPU, memory, battery, macOS focus or VoiceOver.
 
 ## Browser tests
 
-The suite describes V4. V4.1 changed where waiting tasks appear, so some assistant and compact view cases expect the earlier layout. For V4.1, only the `p1` suite was run again.
+The `next` suite covers V5. The other suites describe V4. Four of their cases failed on V4.1 and still fail: `UX-06`, `AI-03-replaced`, `AI-04` and `KB-03`. `UX-06` expects the V4 closed island. `KB-03` uses a Mac text key and fails on Linux. The other two need a check.
 
 The tests need Node.js and an existing Playwright package with its Chromium. Run them from the repository root. Set `PLAYWRIGHT_DIR` to the folder of your `playwright` package.
 
@@ -85,7 +113,7 @@ node prototype/tests/run.mjs --out /tmp/swarmisland-v4
 
 | Option | Effect |
 | --- | --- |
-| `--suite p1,ux,files,ai,access,perf` | Run the named suites. The default is all of them. |
+| `--suite p1,ux,files,ai,access,perf,next` | Run the named suites. The default is all of them. |
 | `--only AI-03,KB` | Run cases whose ID starts with one of these |
 | `--facts` | Print counters, contrast and target sizes |
 | `--app DIR` | Test another copy of the prototype |
