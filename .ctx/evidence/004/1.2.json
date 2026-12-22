@@ -1,0 +1,48 @@
+{
+  "at": "2026-12-22T16:33:56.270Z",
+  "bundle_chars": 16407,
+  "diff": [
+    "Sources/SwarmIslandApp/HudView.swift",
+    "Sources/SwarmIslandApp/IslandView.swift",
+    "Sources/SwarmIslandApp/PanelPresenter.swift",
+    "Sources/SwarmIslandApp/Scenes.swift",
+    "Sources/SwarmIslandCore/Hud.swift",
+    "Sources/SwarmIslandCore/IslandReducer.swift",
+    "Sources/SwarmIslandCore/IslandState.swift",
+    "Sources/SwarmIslandCore/Layout.swift",
+    "Tests/SwarmIslandAppTests/MenuBarTests.swift",
+    "Tests/SwarmIslandAppTests/PanelTests.swift",
+    "Tests/SwarmIslandAppTests/SnapshotTests.swift",
+    "Tests/SwarmIslandCoreTests/HudTests.swift",
+    "Tests/SwarmIslandCoreTests/LayoutTests.swift"
+  ],
+  "files": {
+    "Sources/SwarmIslandApp/HudView.swift": "498a4575727b0ce89a16669ebf2809098224798db8e1838c7f789bd07564e21d",
+    "Sources/SwarmIslandApp/IslandView.swift": "853c1736865b34c2029aa0caba4c2417e1f3484c4137aa273b4189624c51e5cb",
+    "Sources/SwarmIslandApp/PanelPresenter.swift": "dfa8661e950d9071fa478ec342c13822497888c547178bf71472581b98203fa4",
+    "Sources/SwarmIslandApp/Scenes.swift": "193ceb609db96674b4897b795d325b3dbd35e521f2bb2c9832af6efa42f84ebb",
+    "Sources/SwarmIslandCore/Hud.swift": "287edb93a0b3ab40487356a4b2c1514d958113ee0f578fd4408f3acdc691c7a4",
+    "Sources/SwarmIslandCore/IslandReducer.swift": "cd15ceb44196e23dc1c1a09bf4d87ba4f6e50271ad1c2ddd791b94472fa4d20d",
+    "Sources/SwarmIslandCore/IslandState.swift": "92fe04fe38d3243f8a8c288bed4e1a2a6af209f07c9ed9f5866c64fd70c7c0f6",
+    "Sources/SwarmIslandCore/Layout.swift": "a297c5c50183d995f101abdbbfcb47ef6ed927728d099c3ef4e851f2cf48213d",
+    "Tests/SwarmIslandAppTests/MenuBarTests.swift": "ba851cc931a27091519a400928535aa294a19d212b750bc564af66dce1da89d4",
+    "Tests/SwarmIslandAppTests/PanelTests.swift": "77dc2c463702c089d399b4ac4d1d01ab879a55a4d9ea4b2d00c891036e116925",
+    "Tests/SwarmIslandAppTests/SnapshotTests.swift": "06d9821406ab100c4b48020290eaad7ff992b53b81a5113c85d3f19ddf3c231d",
+    "Tests/SwarmIslandCoreTests/HudTests.swift": "d27e4033299306e74d4e2091f6e2c865612c065051158f5d900fab55f2ac0831",
+    "Tests/SwarmIslandCoreTests/LayoutTests.swift": "15c89a56207e5bdc1f2505f0351746b7e7f3b33e4effb81d4c18d564389bd97a",
+    "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-HOME-004"
+  ],
+  "started_at": "2026-12-22T16:19:48.003Z",
+  "task": "004/1.2",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "bash scripts/test.sh --filter \"HudTests|LayoutTests\"",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "22f7e06b862264654f55f3a38426e133737509871d50f29135583203d080cd32"
+  }
+}

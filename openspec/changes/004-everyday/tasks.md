@@ -5,7 +5,7 @@ Start after change 003 is archived. Each feature has a logic task, then a system
 ## 1. Home
 
 - [x] 1.1 Write the next list and the pinned list from D1 and D2. Test the order with made up candidates of every rank, the place of the meeting, ties and the append rule. [REQ-HOME-001] [REQ-HOME-002] Verify: `bash scripts/test.sh --filter NextListTests`
-- [ ] 1.2 Write the short message and the new mode order from D5 and D6. Test both scenarios and the frame of each new mode. [REQ-HOME-004] Verify: `bash scripts/test.sh --filter "HudTests|LayoutTests"`
+- [x] 1.2 Write the short message and the new mode order from D5 and D6. Test both scenarios and the frame of each new mode. [REQ-HOME-004] Verify: `bash scripts/test.sh --filter "HudTests|LayoutTests"`
 
 ## 2. Focus Timer
 
