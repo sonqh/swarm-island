@@ -20,13 +20,20 @@ jobs:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
     runs-on: xcode-27
     timeout-minutes: 20
+    env:
+      # A commit "red: ..." has only the failing tests of a task. Without this, GitHub sends an email for each one.
+      RED: "${{ github.event_name == 'push' && github.ref != 'refs/heads/main' && startsWith(github.event.head_commit.message, 'red: ') }}"
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Look for the package
         id: package
-        run: if [ -f Package.swift ]; then echo "found=yes" >> "$GITHUB_OUTPUT"; else echo "No Package.swift yet. Nothing was built."; fi
+        run: if [ -f Package.swift ]; then echo "found=${{ env.RED == 'true' && 'red' || 'yes' }}" >> "$GITHUB_OUTPUT"; else echo "No Package.swift yet. Nothing was built."; fi
+      # Here the failure is the success. Build and Test are skipped, so this run is no evidence for a task.
+      - name: Expect the tests to fail
+        if: steps.package.outputs.found == 'red'
+        run: bash scripts/expect-red.sh
       - name: Print the format patch
         if: steps.package.outputs.found == 'yes'
         run: |

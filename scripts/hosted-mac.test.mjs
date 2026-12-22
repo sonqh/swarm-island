@@ -11,7 +11,7 @@ const stamp = '2026-12-22T07:07:28.3078060Z '
 const listed = ['LISTED CoreTests.ReducerTests/dwell()', 'LISTED CoreTests.LayoutTests/peek()']
 
 // A real Git checkout with a remote, and a fake `gh` that answers from files.
-function fixture(t, { status = 'completed', test: testStep = 'success', log = listed, runs = true } = {}) {
+function fixture(t, { status = 'completed', test: testStep = 'success', red = 'skipped', log = listed, runs = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'swarm-island-hosted-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const work = join(root, 'work')
@@ -30,6 +30,7 @@ function fixture(t, { status = 'completed', test: testStep = 'success', log = li
   const answers = {
     runs: { workflow_runs: runs ? [{ id: 7, path: '.github/workflows/swift.yml', status, conclusion: testStep, html_url: 'https://example.com/7' }] : [] },
     jobs: { jobs: [{ id: 8, name: 'swift', steps: [
+      { name: 'Expect the tests to fail', conclusion: red },
       { name: 'Print the format patch', conclusion: 'success' }, { name: 'Test', conclusion: testStep },
       { name: 'Check the app', conclusion: 'success' }] }] },
   }
@@ -71,6 +72,14 @@ test('a failure shows the useful lines', t => {
   const result = run('test', '--filter', 'LayoutTests')
   assert.equal(result.status, 1)
   assert.match(result.text, /✘ Test dwell\(\)/)
+  assert.doesNotMatch(result.text, /noise/)
+})
+
+test('a red commit shows its failures and is no evidence', t => {
+  const { run } = fixture(t, { test: 'skipped', red: 'success', log: ['noise', '✘ Test dwell() recorded an issue at A.swift:3'] })
+  const result = run('test')
+  assert.equal(result.status, 1)
+  assert.match(result.text, /✘ Test dwell\(\)[^]*as this red commit expects/)
   assert.doesNotMatch(result.text, /noise/)
 })
 
