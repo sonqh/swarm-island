@@ -130,7 +130,7 @@ extension WindowTests {
 
             await show(reopens: false)
 
-            #expect(shows("It was moved or removed"))
+            #expect(island.texts.contains("Meeting, Ended"))
             #expect(island.isEnabled("Join Review") == nil)
         }
 
@@ -146,6 +146,87 @@ extension WindowTests {
             await wait { island.store.state.presentation == .open(.shelf) }
             #expect(island.store.state.presentation == .open(.shelf))
             #expect(opened.isEmpty)
+        }
+
+        // Covers: REQ-UI-006
+        @Test func theEndOfAMeetingLeavesTheKeyboardOnAnotherControl() async throws {
+            await show(meeting("Review", from: 30, to: 60))
+            try island.press("\t", code: 48)
+            try island.press("\t", code: 48)
+            await wait(until: { false }, turns: 10)
+
+            island.time.advance(by: .seconds(3600))
+            await wait { shows("Ended") }
+            await wait(until: { false }, turns: 10)
+            try island.press(" ", code: 49)
+
+            await wait { island.store.state.presentation == .open(.timer) }
+            #expect(island.store.state.presentation == .open(.timer))
+        }
+
+        // Return was meant for View event.
+        // Covers: REQ-UI-006, REQ-MEET-003
+        @Test func aLinkThatArrivesLaterTakesNoKeyboard() async throws {
+            await show(meeting("Review", from: 30, to: 60, join: nil))
+
+            await show(meeting("Review", from: 30, to: 60), reopens: false)
+            #expect(island.isEnabled("Join Review") == true)
+            try island.press("\r", code: 36)
+
+            await wait { island.store.state.presentation == .open(.shelf) }
+            #expect(island.store.state.presentation == .open(.shelf))
+            #expect(opened.isEmpty)
+        }
+
+        // Covers: REQ-UI-006, REQ-MEET-003
+        @Test func theFirstJoinOfTodayHasTheKeyboard() async throws {
+            await show(meeting("Review", from: 30, to: 60))
+            await island.show(.today)
+
+            try island.press("\r", code: 36)
+
+            await wait { !opened.isEmpty }
+            #expect(opened == [Self.zoom.url])
+        }
+
+        // Covers: REQ-UI-006, REQ-MEET-003
+        @Test func aMeetingThatArrivesOnTodayTakesNoKeyboard() async throws {
+            await island.show(.today)
+
+            await show(meeting("Review", from: 30, to: 60), reopens: false)
+            #expect(island.isEnabled("Join Review") == true)
+            try island.press("\r", code: 36)
+
+            await wait { island.store.state.presentation == .open(.home) }
+            #expect(island.store.state.presentation == .open(.home))
+            #expect(opened.isEmpty)
+        }
+
+        // Covers: REQ-UI-006, REQ-MEET-003
+        @Test func theEndOfAMeetingOnTodayDoesNotJoinTheNextOne() async throws {
+            await show(meeting("Review", from: 0, to: 30), meeting("Planning", from: 10, to: 60))
+            await island.show(.today)
+
+            island.time.advance(by: .seconds(1800))
+            await wait { shows("Ended") }
+            await wait(until: { false }, turns: 10)
+            try island.press("\r", code: 36)
+
+            await wait { island.store.state.presentation == .open(.home) }
+            #expect(island.store.state.presentation == .open(.home))
+            #expect(opened.isEmpty)
+        }
+
+        // Covers: REQ-HOME-002
+        @Test func theTodayTileCountsWhatNextDoesNotShow() async {
+            await show(meeting("Review", from: 0, to: 30), meeting("Planning", from: 60, to: 90))
+            #expect(island.texts.contains("Today, 1 more"))
+
+            island.time.advance(by: .seconds(1800))
+            await wait { shows("Ended") }
+
+            // The row of Next still belongs to Review.
+            #expect(island.texts.contains("Today, 1 more"))
         }
 
         // Covers: SCN-MEET-003-1, REQ-MEET-003
@@ -178,6 +259,8 @@ extension WindowTests {
 
             #expect(shows("Standup") && shows("Ended · Zoom"))
             #expect(shows("Review") && shows("Planning") && shows("Room 4"))
+            // One stop for VoiceOver, with the time.
+            #expect(island.texts.contains("\(clock.time(date(30))), Review, Zoom"))
             #expect(!shows("Retro"))
             #expect(island.isEnabled("Join Standup") == nil)
             #expect(island.isEnabled("Join Review") == true)
