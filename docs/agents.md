@@ -25,7 +25,9 @@ A cloud session builds on a hosted Mac of GitHub. The workflow `swift.yml` runs 
 4. Run `node scripts/hosted-mac.mjs format` before the last commit. It applies the changes of `swift-format`.
 5. The images are in the artifact `snapshots` of the run. If the network of the session blocks the download, ask the owner to look at them. Do not say that a view looks right without that.
 
-A failing test before the code needs its own commit, because the hosted Mac sees only commits. A project thread does not run the hooks of this repository, so run `node scripts/lint-rules.mjs` and the Markdown linter by hand.
+A failing test before the code needs its own commit, because the hosted Mac sees only commits. Start its subject with `red: `, for example `red: test the focus timer (004/2.1)`. Use the same prefix when you correct such a test before the code exists. The run is then green only if a test or the compiler fails, and GitHub sends the owner no email. `scripts/test.sh` still prints the failures and exits with 1, so a red commit cannot close a task. Never use the prefix for a commit that should pass.
+
+A project thread does not run the hooks of this repository, so run `node scripts/lint-rules.mjs` and the Markdown linter by hand.
 
 The hosted Mac has a virtual screen of 1024 by 768 points and no camera housing. It cannot prove the look at the notch, a real lock, VoiceOver or energy use. It also cannot prove that another app keeps the keyboard, or run a trial with a provider. If a task needs a real Mac, stop there. Never start a later change to fill the time.
 

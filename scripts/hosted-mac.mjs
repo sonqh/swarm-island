@@ -79,6 +79,9 @@ function requireStep(name) {
   if (found?.conclusion === 'success') return
   const useful = log.filter(line => /\.swift:\d+:\d+: error:|^error: (?!SwiftCompile)|✘|^##\[error\]/.test(line))
   console.error((useful.length ? useful : log.slice(-40)).slice(0, 80).join('\n'))
+  if (step('Expect the tests to fail')?.conclusion === 'success') {
+    stop('The tests fail, as this red commit expects. Check above that the reason is the missing behavior. This is no evidence for a task.')
+  }
   stop(`step "${name}": ${found?.conclusion ?? 'missing'}`)
 }
 
