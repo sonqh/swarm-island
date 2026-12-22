@@ -62,8 +62,12 @@ final class MenuBarItem: NSObject {
         guard isSecondary else { return store.send(.clicked) }
         if let showMenu {
             showMenu(menu())
-        } else if let button = statusItem.button {
-            menu().popUp(positioning: nil, at: CGPoint(x: 0, y: button.bounds.maxY), in: button)
+        } else {
+            // With a menu of its own, macOS places it below the menu bar and marks the entry. `popUp` left a
+            // gap, and the menu moved under the pointer. Without the menu, a left click sends `clicked` again.
+            statusItem.menu = menu()
+            statusItem.button?.performClick(nil)
+            statusItem.menu = nil
         }
     }
 
