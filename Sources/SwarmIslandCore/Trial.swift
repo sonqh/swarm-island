@@ -1,2 +1,3 @@
 public func twice(_ value: Int) -> Int {
-  value*2 }
+    value * 2
+}
