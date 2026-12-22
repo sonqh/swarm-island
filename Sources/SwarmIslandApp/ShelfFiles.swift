@@ -26,7 +26,7 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
     var actions: ShelfActions {
         ShelfActions(
             refresh: { [weak self] in self?.refresh() }, choose: { [weak self] in self?.choose() },
-            copy: { [weak self] in self?.copy() }, share: { [weak self] in self?.share(from: $0) },
+            copy: { [weak self] in self?.copySelection() }, share: { [weak self] in self?.share(from: $0) },
             showInFinder: { [weak self] in self?.showInFinder() },
             urlsToDrag: { [weak self] in self?.urlsToDrag(from: $0) ?? [] },
             icon: { [weak self] in await self?.icon(of: $0) })
@@ -50,7 +50,7 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
         }
     }
 
-    func copy() {
+    func copySelection() {
         useSelection { [weak self] urls in
             guard let self else { return }
             pasteboard.clearContents()

@@ -73,7 +73,7 @@ extension WindowTests {
             let urls = try await shelf("Plan.pdf", "Notes.txt", "Other.txt")
             await select(0, 1)
 
-            island.presenter.shelfFiles.copy()
+            island.presenter.shelfFiles.copySelection()
             await wait { island.store.state.shelf.note != nil }
 
             let copied = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL] ?? []
@@ -100,7 +100,7 @@ extension WindowTests {
             await select(0, 1)
             try FileManager.default.removeItem(at: urls[0])
 
-            island.presenter.shelfFiles.copy()
+            island.presenter.shelfFiles.copySelection()
             await wait { island.isEnabled("Copy") == false }
 
             #expect(pasteboard.pasteboardItems?.isEmpty != false)
