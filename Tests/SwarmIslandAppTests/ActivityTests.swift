@@ -29,7 +29,7 @@ extension WindowTests {
             (.custom, .paused(remaining: 724), ["pause.fill", "12:04", "Timer paused", "12:04 left"]),
         ])
         func aTimerHasItsTexts(kind: FocusTimer.Kind, phase: FocusTimer.Phase, texts: [String]) {
-            let look = Activity.timer(FocusTimer(kind: kind, duration: 1500, phase: phase)).look(clock)
+            let look = Activity.timer(FocusTimer(kind: kind, duration: 1500, phase: phase)).look(clock, isPrivate: false)
 
             #expect([look.symbol, look.value, look.title, look.detail] == texts)
         }
@@ -38,7 +38,7 @@ extension WindowTests {
         @Test func aMeetingHasItsTexts() throws {
             var meeting = Meeting(id: "a", title: "Team catch-up", start: ten(30), end: ten(60))
             meeting.join = JoinLink(service: "Zoom", url: try #require(URL(string: "https://zoom.us/j/1")))
-            let look = Activity.meeting(meeting).look(clock)
+            let look = Activity.meeting(meeting).look(clock, isPrivate: false)
 
             #expect(
                 [look.symbol, look.value, look.title, look.detail]

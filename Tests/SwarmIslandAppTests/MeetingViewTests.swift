@@ -191,6 +191,22 @@ extension WindowTests {
         }
 
         // Covers: REQ-UI-006, REQ-MEET-003
+        @Test func viewEventLeavesTheKeyboardOffAnotherMeeting() async throws {
+            island.time.advance(by: .seconds(600))
+            await show(meeting("Planning", from: 0, to: 60), meeting("Review", from: 30, to: 60, join: nil))
+            #expect(island.isEnabled("View event Review") == true)
+            island.store.send(.meetings(.view("Review")))
+            await wait { shows("No meeting link") }
+            await wait(until: { false }, turns: 10)
+
+            try island.press("\r", code: 36)
+
+            await wait { island.store.state.presentation == .open(.home) }
+            #expect(island.store.state.presentation == .open(.home))
+            #expect(opened.isEmpty)
+        }
+
+        // Covers: REQ-UI-006, REQ-MEET-003
         @Test func aMeetingThatArrivesOnTodayTakesNoKeyboard() async throws {
             await island.show(.today)
 

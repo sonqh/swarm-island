@@ -16,12 +16,14 @@ struct TodayView: View {
         state.meetings.filter { !$0.isTomorrow || $0.id == state.viewedMeeting }
     }
 
-    /// The first meeting with a Join button. Without one the Back button has the keyboard.
+    /// The first meeting with a Join button. Without one the Back button has the keyboard. After View event only
+    /// that event counts, or the next Return would join another meeting.
     static func firstControl(_ state: IslandState) -> Meeting.ID? {
-        state.meetings.first {
-            (!$0.isTomorrow || $0.id == state.viewedMeeting) && $0.join != nil
-                && state.glance.stage(of: $0) != .ended
-        }?.id
+        let meeting = state.meetings.first { meeting in
+            let counts = if let viewed = state.viewedMeeting { meeting.id == viewed } else { !meeting.isTomorrow }
+            return counts && meeting.join != nil && state.glance.stage(of: meeting) != .ended
+        }
+        return meeting?.id
     }
 
     var body: some View {

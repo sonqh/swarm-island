@@ -44,6 +44,46 @@ extension WindowTests {
             #expect(hidden["home-meeting"]?.isEmpty == false && hidden["today"]?.isEmpty == false)
         }
 
+        /// Draws a screen with one file and one meeting that both have `name`.
+        private func pixels(_ screen: Screen, name: String, isPrivate: Bool) throws -> Data {
+            let now = Date(timeIntervalSinceReferenceDate: 0)
+            var state = IslandState()
+            state.settings.privateMode = isPrivate
+            let file = ShelfItem(
+                id: UUID(), bookmark: Data(), name: name, kindLabel: "PDF", byteCount: 1, status: .available)
+            let meeting = Meeting(
+                id: "a", title: name, start: now.addingTimeInterval(600), end: now.addingTimeInterval(1200),
+                place: name)
+            let events: [IslandEvent] = [
+                .meetings(.read(.granted, [meeting])), .clicked, .show(screen),
+.shelf(.dropped([file], duplicates: 0, rejected: 0)),
+            ]
+            for event in events { _ = IslandReducer.reduce(&state, event, now: now) }
+            let view = NSHostingView(
+                rootView: IslandView(
+                    state: state, camera: CGSize(width: 200, height: 32),
+                    screen: CGSize(width: 1512, height: 982)))
+            view.frame = CGRect(origin: .zero, size: view.fittingSize)
+            view.layoutSubtreeIfNeeded()
+            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            return try #require(bitmap.tiffRepresentation)
+        }
+
+        // A label for VoiceOver can hide what the row draws, so compare the pixels too.
+        // Covers: SCN-UI-007-2, SCN-MEET-005-1
+        @Test(arguments: [Screen.home, .shelf, .today])
+        func theDrawingDoesNotDependOnThePersonalText(screen: Screen) throws {
+            _ = NSApplication.shared
+            let names = ["Salary", "Quarterly results"]
+
+            let usual = try names.map { try pixels(screen, name: $0, isPrivate: false) }
+            let hidden = try names.map { try pixels(screen, name: $0, isPrivate: true) }
+
+            #expect(usual[0] != usual[1])
+            #expect(hidden[0] == hidden[1])
+        }
+
         // Covers: SCN-MEET-005-1
         @Test func joinStillWorks() async throws {
             let island = OpenIsland()

@@ -19,7 +19,7 @@
             [
                 scene(isPrivate, "idle", .closed),
                 scene(isPrivate, "peek", .peek),
-                scene(isPrivate, "hud", hud: ("Added to Shelf", "Plan.pdf")),
+                scene(isPrivate, "hud", drops: true),
                 scene(isPrivate, "compact-timer", timer: .running(until: tenFifty)),
                 scene(isPrivate, "compact-meeting", meetings: [catchUp]),
                 scene(isPrivate, "compact-large", timer: .paused(remaining: 724), largerText: true),
@@ -38,6 +38,8 @@
                 scene(isPrivate, "home-meeting", .open(.home), meetings: day, now: ten),
                 scene(isPrivate, "home-meeting-joined", .open(.home), meetings: day, joined: "a"),
                 scene(isPrivate, "home-meeting-large", .open(.home), meetings: day, now: ten, largerText: true),
+                scene(isPrivate, "home-event", .open(.home), meetings: [day[2]], now: ten),
+                scene(isPrivate, "peek-event", .peek, meetings: [day[2]], now: day[2].start),
                 scene(isPrivate, "today", .open(.today), meetings: day),
                 scene(isPrivate, "today-event", .open(.today), meetings: day, viewed: "b"),
                 scene(isPrivate, "home-empty-large", .open(.home), largerText: true),
@@ -95,7 +97,7 @@
         @MainActor
         private static func scene(
             _ isPrivate: Bool, _ name: String, _ presentation: Presentation = .closed,
-            hud: (title: String, detail: String)? = nil,
+            drops: Bool = false,
             draggedFiles: Int? = nil, shelf: [ShelfItem] = [], removesOne: Bool = false,
             timer: FocusTimer.Phase? = nil, access: CalendarAccess = .granted,
             meetings: [Meeting] = [], joined: Meeting.ID? = nil, viewed: Meeting.ID? = nil,
@@ -107,8 +109,12 @@
             state.presentation = presentation
             state.settings.largerText = largerText
             state.settings.privateMode = isPrivate
-            state.hud = hud.map {
-                Hud(symbol: .done, title: $0.title, detail: isPrivate ? "PDF file" : $0.detail, until: .distantFuture)
+            if drops {
+                let file = ShelfItem(
+                    id: UUID(), bookmark: Data(), name: "Plan.pdf", kindLabel: "PDF", byteCount: 1,
+                    status: .available)
+                _ = IslandReducer.reduce(
+                    &state, .shelf(.dropped([file], duplicates: 0, rejected: 0)), now: now)
             }
             state.timer = timer.map { FocusTimer(kind: .focus, duration: 1500, phase: $0) }
             state.calendarAccess = access
