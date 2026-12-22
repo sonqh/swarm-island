@@ -72,7 +72,27 @@ struct LayoutTests {
         (Presentation.open(.home), IslandMode.open),
     ])
     func thePresentationSelectsTheMode(presentation: Presentation, mode: IslandMode) {
-        #expect(Layout.mode(for: presentation) == mode)
+        var state = IslandState()
+        state.presentation = presentation
+
+        #expect(Layout.mode(for: state) == mode)
+    }
+
+    // Each mode wins over all later ones.
+    // Covers: REQ-HOME-004
+    @Test func theModesHaveTheOrderOfD6() {
+        var state = IslandState()
+        state.hud = Hud(symbol: .done, title: "", detail: "", until: Date(timeIntervalSinceReferenceDate: 0))
+        #expect(Layout.mode(for: state) == .hud)
+
+        state.presentation = .peek
+        #expect(Layout.mode(for: state) == .peek)
+
+        state.presentation = .open(.home)
+        #expect(Layout.mode(for: state) == .open)
+
+        state.isDropTarget = true
+        #expect(Layout.mode(for: state) == .drop)
     }
 
     // One case for each row of the size table of D6, with a camera of 200 by 32 points.
@@ -83,6 +103,8 @@ struct LayoutTests {
         (IslandMode.compact, true, CGSize(width: 328, height: 32), CGFloat(10)),
         (IslandMode.peek, false, CGSize(width: 360, height: 90), CGFloat(22)),
         (IslandMode.open, false, CGSize(width: 520, height: 90), CGFloat(26)),
+        (IslandMode.hud, false, CGSize(width: 360, height: 90), CGFloat(22)),
+        (IslandMode.drop, false, CGSize(width: 380, height: 90), CGFloat(22)),
     ])
     func eachModeHasItsSizeAndCorner(mode: IslandMode, largerText: Bool, size: CGSize, radius: CGFloat) {
         let result = Layout.size(
@@ -97,7 +119,7 @@ struct LayoutTests {
     // Covers: REQ-UI-001
     @Test(arguments: [
         (IslandMode.idle, CGFloat(0)), (IslandMode.compact, CGFloat(0)), (IslandMode.peek, CGFloat(10)),
-        (IslandMode.open, CGFloat(10)),
+        (IslandMode.open, CGFloat(10)), (IslandMode.hud, CGFloat(10)), (IslandMode.drop, CGFloat(10)),
     ])
     func peekAndTheOpenIslandHaveConcaveCorners(mode: IslandMode, radius: CGFloat) {
         #expect(Layout.concaveTopRadius(for: mode) == radius)

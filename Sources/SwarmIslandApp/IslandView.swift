@@ -4,10 +4,9 @@ import SwiftUI
 
 /// The black shape and the content for the mode. It takes values and closures only.
 struct IslandView: View {
-    let presentation: Presentation
+    let state: IslandState
     let camera: CGSize
     let screen: CGSize
-    var largerText = false
     /// On a screen without a camera housing the shape hangs free, so all four corners are round.
     var isBelowMenuBar = false
     /// A new number is a new drawing to move to. `onSettled` answers it when the shape has its new size.
@@ -19,11 +18,13 @@ struct IslandView: View {
     var onSettled: @MainActor () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// What the shape shows now. It follows `presentation` with the motion.
-    @State private var drawn: Presentation?
+    /// What the shape shows now. It follows `state` with the motion.
+    @State private var drawn: IslandState?
+
+    private var largerText: Bool { state.settings.largerText }
 
     var body: some View {
-        let mode = Layout.mode(for: drawn ?? presentation)
+        let mode = Layout.mode(for: drawn ?? state)
         let width = Layout.size(
             for: mode, camera: camera, screen: screen, contentHeight: 0, largerText: largerText
         ).width
@@ -37,19 +38,19 @@ struct IslandView: View {
             .padding(.horizontal, concaveRadius)
             .background(Theme.background.color)
             .clipShape(shape)
-            .onAppear { drawn = presentation }
-            .onChange(of: Drawing(presentation: presentation, revision: revision)) { _, next in
-                move(to: next.presentation)
+            .onAppear { drawn = state }
+            .onChange(of: Drawing(state: state, revision: revision)) { _, next in
+                move(to: next.state)
             }
     }
 
     private struct Drawing: Equatable {
-        let presentation: Presentation
+        let state: IslandState
         let revision: Int
     }
 
     /// The completion also comes without motion, at once.
-    private func move(to next: Presentation) {
+    private func move(to next: IslandState) {
         let animation = Theme.motion(
             opening: Layout.mode(for: next) != .idle, reduceMotion: reducesMotion ?? reduceMotion)
         let settled = onSettled
@@ -64,7 +65,7 @@ struct IslandView: View {
     @ViewBuilder
     private func content(for mode: IslandMode) -> some View {
         switch mode {
-        case .idle, .compact:
+        case .idle, .compact, .hud, .drop:
             Button(action: onClick) {
                 band.contentShape(Rectangle())
             }

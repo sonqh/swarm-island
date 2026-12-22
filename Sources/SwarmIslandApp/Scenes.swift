@@ -10,6 +10,7 @@
         @MainActor static let all: [IslandScene] = [
             scene("idle", .closed),
             scene("peek", .peek),
+            scene("hud", hud: ("Added to Shelf", "Plan.pdf")),
             scene("home-empty", .open(.home)),
             scene("home-empty-large", .open(.home), largerText: true),
             scene("home-menu-bar", .open(.home), isBelowMenuBar: true),
@@ -30,14 +31,19 @@
 
         @MainActor
         private static func scene(
-            _ name: String, _ presentation: Presentation, largerText: Bool = false,
+            _ name: String, _ presentation: Presentation = .closed, hud: (title: String, detail: String)? = nil,
+            largerText: Bool = false,
             isBelowMenuBar: Bool = false
         ) -> IslandScene {
+            var state = IslandState()
+            state.presentation = presentation
+            state.settings.largerText = largerText
+            state.hud = hud.map { Hud(symbol: .done, title: $0.title, detail: $0.detail, until: .distantFuture) }
             // A common MacBook camera and screen, in points.
             let view = IslandView(
-                presentation: presentation,
+                state: state,
                 camera: isBelowMenuBar ? .zero : CGSize(width: 200, height: 32),
-                screen: CGSize(width: 1512, height: 982), largerText: largerText,
+                screen: CGSize(width: 1512, height: 982),
                 isBelowMenuBar: isBelowMenuBar)
             return IslandScene(name: name, view: AnyView(view))
         }

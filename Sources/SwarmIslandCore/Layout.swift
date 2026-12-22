@@ -3,7 +3,7 @@ import CoreGraphics
 import Foundation
 
 public enum IslandMode: Equatable, Sendable {
-    case idle, compact, peek, open
+    case idle, compact, hud, peek, open, drop
 }
 
 public enum Layout {
@@ -43,8 +43,8 @@ public enum Layout {
     private static let concaveRadius: CGFloat = 10
     private static let minimumBesideCamera: CGFloat = 300
 
-    public static func mode(for presentation: Presentation) -> IslandMode {
-        switch presentation {
+    public static func mode(for state: IslandState) -> IslandMode {
+        switch state.presentation {
         case .closed: .idle
         case .peek: .peek
         case .open: .open
@@ -63,6 +63,7 @@ public enum Layout {
                     width: camera.width + 2 * (largerText ? largeCompactSide : compactSide),
                     height: camera.height)
             case .peek: CGSize(width: peekWidth, height: contentHeight)
+            case .hud, .drop: camera
             case .open: CGSize(width: openWidth, height: min(contentHeight, screen.height - openBottomMargin))
             }
         return CGSize(width: min(size.width, screen.width - screenMargin), height: size.height)
@@ -70,7 +71,7 @@ public enum Layout {
 
     public static func bottomCornerRadius(for mode: IslandMode) -> CGFloat {
         switch mode {
-        case .idle, .compact: 10
+        case .idle, .compact, .hud, .drop: 10
         case .peek: 22
         case .open: 26
         }
@@ -79,7 +80,7 @@ public enum Layout {
     /// The radius of the concave corners at the top edge. The shape needs this much more room on each side.
     public static func concaveTopRadius(for mode: IslandMode) -> CGFloat {
         switch mode {
-        case .idle, .compact: 0
+        case .idle, .compact, .hud, .drop: 0
         case .peek, .open: concaveRadius
         }
     }

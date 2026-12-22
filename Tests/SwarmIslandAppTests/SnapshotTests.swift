@@ -40,7 +40,7 @@ struct SnapshotTests {
     // side at the camera.
     // Covers: REQ-UI-001
     @Test(arguments: [
-        ("idle", CGFloat(200)), ("peek", CGFloat(380)), ("home-empty", CGFloat(540)),
+        ("idle", CGFloat(200)), ("peek", CGFloat(380)), ("hud", CGFloat(380)), ("home-empty", CGFloat(540)),
         ("home-empty-large", CGFloat(540)), ("home-menu-bar", CGFloat(520)),
         ("settings-general", CGFloat(480)),
         ("settings-shortcut-in-use", CGFloat(480)), ("settings-privacy", CGFloat(480)),
@@ -54,7 +54,7 @@ struct SnapshotTests {
 
     // The black widens to the top edge of the screen, and only there.
     // Covers: REQ-UI-001
-    @Test(arguments: ["peek", "home-empty"])
+    @Test(arguments: ["peek", "hud", "home-empty"])
     func theIslandHasConcaveTopCorners(name: String) throws {
         let bitmap = try render(try scene(name)).bitmap
         func isBlack(_ x: Int, _ y: Int) throws -> Bool {
