@@ -31,14 +31,17 @@
 
         @MainActor
         private static func scene(
-            _ name: String, _ presentation: Presentation = .closed, hud: (title: String, detail: String)? = nil,
+            _ name: String, _ presentation: Presentation = .closed,
+            hud: (title: String, detail: String)? = nil,
             largerText: Bool = false,
             isBelowMenuBar: Bool = false
         ) -> IslandScene {
             var state = IslandState()
             state.presentation = presentation
             state.settings.largerText = largerText
-            state.hud = hud.map { Hud(symbol: .done, title: $0.title, detail: $0.detail, until: .distantFuture) }
+            state.hud = hud.map {
+                Hud(symbol: .done, title: $0.title, detail: $0.detail, until: .distantFuture)
+            }
             // A common MacBook camera and screen, in points.
             let view = IslandView(
                 state: state,

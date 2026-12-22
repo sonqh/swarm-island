@@ -31,8 +31,7 @@ private final class Harness {
 
     /// The state at the start.
     let state: IslandState
-    private(set) lazy var store: IslandStore = IslandStore(state: state, time: time, scheduler: time)
-    {
+    private(set) lazy var store: IslandStore = IslandStore(state: state, time: time, scheduler: time) {
         [unowned self] in
         presenter.perform($0)
     }
@@ -248,7 +247,9 @@ extension WindowTests {
             let harness = Harness()
             defer { harness.stop() }
             var drawn: [Presentation] = []
-            let observer = onResize(of: harness.panel) { drawn.append(harness.presenter.island.state.presentation) }
+            let observer = onResize(of: harness.panel) {
+                drawn.append(harness.presenter.island.state.presentation)
+            }
             defer { NotificationCenter.default.removeObserver(observer) }
 
             harness.send(.clicked)
@@ -277,7 +278,9 @@ extension WindowTests {
             await settle()
             let open = harness.panel.frame
             var drawn: [Presentation] = []
-            let observer = onResize(of: harness.panel) { drawn.append(harness.presenter.island.state.presentation) }
+            let observer = onResize(of: harness.panel) {
+                drawn.append(harness.presenter.island.state.presentation)
+            }
             defer { NotificationCenter.default.removeObserver(observer) }
 
             harness.send(.escape)

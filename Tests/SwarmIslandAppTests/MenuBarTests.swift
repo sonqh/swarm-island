@@ -26,8 +26,7 @@ private final class Harness {
 
     /// The state at the start.
     let state: IslandState
-    private(set) lazy var store: IslandStore = IslandStore(state: state, time: time, scheduler: time)
-    {
+    private(set) lazy var store: IslandStore = IslandStore(state: state, time: time, scheduler: time) {
         [unowned self] in
         effects.append($0)
         presenter.perform($0)
