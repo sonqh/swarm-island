@@ -518,3 +518,32 @@ struct PanelTests {
         #expect(harness.store.state.presentation == .closed)
     }
 }
+
+@MainActor
+private func probe(_ step: String, _ panel: IslandPanel) {
+    let front = NSWorkspace.shared.frontmostApplication
+    print(
+        "PROBE \(step): isActive=\(NSApp.isActive) isKey=\(panel.isKeyWindow) "
+            + "keyIsPanel=\(NSApp.keyWindow === panel) runningActive=\(NSRunningApplication.current.isActive) "
+            + "front=\(front?.processIdentifier ?? -1) \(front?.localizedName ?? "nil") "
+            + "me=\(NSRunningApplication.current.processIdentifier) policy=\(NSApp.activationPolicy().rawValue)")
+}
+
+extension PanelTests {
+    @Test func probeActivation() async throws {
+        let harness = Harness()
+        defer { harness.stop() }
+        for round in 1...2 {
+            await settle()
+            probe("\(round) before open", harness.panel)
+            harness.send(.clicked)
+            probe("\(round) after open", harness.panel)
+            await settle()
+            probe("\(round) open and settled", harness.panel)
+            harness.panel.sendEvent(try keyDown("\u{1b}", code: 53))
+            probe("\(round) after escape", harness.panel)
+            await settle()
+            probe("\(round) escape and settled", harness.panel)
+        }
+    }
+}
