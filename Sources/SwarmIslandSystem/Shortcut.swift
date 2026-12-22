@@ -34,6 +34,8 @@ public protocol HotKeyRegistering: AnyObject {
 public final class Shortcut {
     /// Nil before the first choice and after `stop()`.
     public private(set) var registration: ShortcutRegistration?
+    /// The keys that the last `use` asked for.
+    public private(set) var choice: IslandSettings.ShortcutChoice?
     private let registrar: any HotKeyRegistering
     private let pressed: @MainActor () -> Void
 
