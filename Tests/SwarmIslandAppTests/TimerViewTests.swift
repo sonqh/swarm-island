@@ -200,7 +200,7 @@ extension WindowTests {
             #expect(!harness.texts.contains("Start break"))
             try harness.press(" ", code: 49)
             await wait { harness.store.state.timer == nil }
-            #expect(harness.store.state.timer == nil)
+            #expect(harness.store.state.timer == nil, "\(harness.store.state.presentation) \(harness.panel.isKeyWindow) \(String(describing: harness.panel.firstResponder))")
         }
     }
 }
