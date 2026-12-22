@@ -32,7 +32,7 @@ public enum IslandReducer {
         switch event {
         case .pointerEntered:
             state.pointerInside = true
-            if state.presentation == .closed, !state.isLocked, !state.ignoresHoverUntilExit {
+            if state.presentation == .closed, !state.isLocked, !state.ignoresHoverUntilExit, state.hud == nil {
                 state.hoverDeadline = now.addingTimeInterval(hoverDelay)
             }
         case .pointerExited:

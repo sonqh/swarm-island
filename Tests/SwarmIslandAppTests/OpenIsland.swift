@@ -42,11 +42,13 @@ final class OpenIsland {
 
     /// Everything that a person can read on the island.
     var texts: [String] {
-        panel.contentView.map(accessibleElements)?.map(\.text) ?? []
+        elements.map(\.text)
     }
 
+    private var elements: [AccessibleElement] { panel.contentView.map { accessibleElements(in: $0) } ?? [] }
+
     func isEnabled(_ text: String) -> Bool? {
-        panel.contentView.map(accessibleElements)?.first { $0.text == text }?.isEnabled
+        elements.first { $0.text == text }?.isEnabled
     }
 
     func press(_ characters: String, code: UInt16 = 0) throws {

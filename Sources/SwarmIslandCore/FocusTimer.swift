@@ -46,20 +46,27 @@ public struct TimerMinutes: Equatable, Sendable {
 
     /// Nil when the text is not a whole number in the range.
     public var value: Int? {
-        let digits = text.trimmingCharacters(in: .whitespaces)
-        // `Int` also takes a sign.
-        guard digits.allSatisfy({ ("0"..."9").contains($0) }), let value = Int(digits),
-            FocusTimer.minutes.contains(value)
-        else { return nil }
-        return value
+        guard let number, FocusTimer.minutes.contains(number) else { return nil }
+        return number
     }
 
-    public var canStepDown: Bool { (value ?? 0) > Self.step }
-    public var canStepUp: Bool { value != FocusTimer.minutes.upperBound }
+    /// A whole number of any size.
+    private var number: Int? {
+        let digits = text.trimmingCharacters(in: .whitespaces)
+        // `Int` also takes a sign.
+        return digits.allSatisfy { ("0"..."9").contains($0) } ? Int(digits) : nil
+    }
 
-    public mutating func stepDown() { text = String(max(Self.step, (value ?? 0) - Self.step)) }
-    public mutating func stepUp() {
-        text = String(min(FocusTimer.minutes.upperBound, (value ?? 0) + Self.step))
+    public var canStepDown: Bool { (number ?? 0) > Self.step }
+    public var canStepUp: Bool { (number ?? 0) < FocusTimer.minutes.upperBound }
+
+    public mutating func stepDown() { move(by: -Self.step) }
+    public mutating func stepUp() { move(by: Self.step) }
+
+    private mutating func move(by step: Int) {
+        // First into the range, so that a step from a very large number cannot overflow.
+        let start = min(number ?? 0, FocusTimer.minutes.upperBound + Self.step)
+        text = String(min(max(start + step, Self.step), FocusTimer.minutes.upperBound))
     }
 }
 

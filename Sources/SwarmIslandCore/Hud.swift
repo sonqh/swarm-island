@@ -25,6 +25,7 @@ extension IslandState {
     public mutating func confirm(_ symbol: Hud.Symbol, _ title: String, _ detail: String, now: Date) {
         guard !isLocked else { return }
         if case .open = presentation { return }
+        hoverDeadline = nil  // After a drop the pointer is here, and Peek would replace the message.
         hud = Hud(symbol: symbol, title: title, detail: detail, until: now.addingTimeInterval(Hud.duration))
     }
 }

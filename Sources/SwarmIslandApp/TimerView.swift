@@ -23,7 +23,8 @@ struct TimerView: View {
                     controls(of: timer)
                 }
             } else {
-                presets
+                // A late Undo removes the button that has the keyboard. New presets take it again.
+                presets.id(ended?.isTooLate)
                 if let ended { note(on: ended) }
             }
         }

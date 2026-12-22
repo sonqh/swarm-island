@@ -63,7 +63,11 @@ struct CustomTimerView: View {
     private func step(
         _ symbol: String, _ name: String, isEnabled: Bool, action: @escaping () -> Void
     ) -> some View {
-        IslandButton(action: action) {
+        IslandButton {
+            action()
+            // The button that reaches a limit turns off and would drop the keyboard.
+            if !minutes.canStepDown || !minutes.canStepUp { fieldHasFocus = true }
+        } label: {
             Image(systemName: symbol).accessibilityLabel(name)
         }
         .disabled(!isEnabled)
