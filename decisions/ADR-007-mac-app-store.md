@@ -6,7 +6,7 @@ The Mac App Store requires a sandbox and public APIs. That would change hook set
 
 Ship the first release as a signed and notarized download from GitHub. Keep the Unix socket, the reviewed edits to provider settings, the exact terminal routes and the [Now Playing adapter](ADR-006-now-playing-source.md).
 
-[Change 002](../openspec/changes/002-mac-app-store/proposal.md) holds the plan for the store and the conditions to open it. It has no approval.
+[Change 090](../openspec/changes/090-mac-app-store/proposal.md) holds the plan for the store and the conditions to open it. It has no approval.
 
 ## Keep the later cost low
 
@@ -16,4 +16,4 @@ No Swift code exists yet, so nothing needs a rewrite today. Follow the target bo
 - Only the system target selects a terminal tab or pane.
 - Music arrives through one source type that the views do not know.
 
-Do not add an abstraction for the store before change 002 opens.
+Do not add an abstraction for the store before change 090 opens.

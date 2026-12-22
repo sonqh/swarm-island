@@ -9,5 +9,45 @@
     "verdict": "approved",
     "answer": "Owner approved the resident session path and budgets on 2026-12-20. Provider versions, hook changes and usage budget for the M0 trial still need separate approval.",
     "resolved_at": "2026-12-20T09:38:52.409Z"
+  },
+  {
+    "n": 2,
+    "asked_at": "2026-12-22T06:20:30.610Z",
+    "task": "003-app-shell",
+    "text": "Plan for the app shell: a SwiftPM package, one store with one deadline, the notch panel, the shortcut, the menu bar, Settings and a local app bundle. It has 12 tasks and adds no dependency. This also accepts points 2 and 3 of ADR-008. Approve to start?",
+    "status": "open",
+    "stage": "plan"
+  },
+  {
+    "n": 3,
+    "asked_at": "2026-12-22T06:20:31.590Z",
+    "task": "004-everyday",
+    "text": "Plan for the everyday features: Next, Focus Timer, Shelf with 4 files in memory, and Meetings with a Join button. It asks for calendar access on a click. Weather, clocks, notes, the camera check and charger messages stay out. Approve to start?",
+    "status": "open",
+    "stage": "plan"
+  },
+  {
+    "n": 4,
+    "asked_at": "2026-12-22T06:20:32.463Z",
+    "task": "005-now-playing",
+    "text": "Plan for music: first a trial with YouTube in Edge and Chrome on the Mac of the owner, then one adapter process from vendored BSD code. The trial stops the change if Pause does not work. Approve to start?",
+    "status": "open",
+    "stage": "plan"
+  },
+  {
+    "n": 5,
+    "asked_at": "2026-12-22T06:20:33.429Z",
+    "task": "006-direct-release",
+    "text": "Plan for the signed download: a release script, an update check on request, measurements and five workdays of use. Two tasks need a paid Apple Developer account. Approve to start?",
+    "status": "open",
+    "stage": "plan"
+  },
+  {
+    "n": 6,
+    "asked_at": "2026-12-22T06:20:34.436Z",
+    "task": "007-assistants",
+    "text": "New plan for the assistants, last in the first release: the trial with the scope approved on 2026-12-22, then the hook helper, the marker, messages, the exact terminal tab and setup. Snapshots, streams and reserved slots left the earlier plan. Approve to start?",
+    "status": "open",
+    "stage": "plan"
   }
 ]

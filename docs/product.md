@@ -1,60 +1,56 @@
-# Find the session that needs you
+# What comes next, at the top of the screen
 
-You are writing a report while an assistant works on two tasks. One may need your answer. You should be able to tell which task to inspect, how certain the alert is and where the next click will take you.
+You are writing. A meeting starts in five minutes and music plays in a browser tab. A file has to go into a mail. An assistant waits for an answer in one of six terminal tabs. Each of these asks for a window. SwarmIsland shows the next one beside the camera and offers the one action that finishes it.
 
-A developer can have the same problem with two worktrees named alike. If one agent finishes while you select the other, Return must still follow your selection.
+The first release runs on macOS 27 with Apple silicon. It needs no account, cloud service or AI model.
 
-The first release targets macOS 27 on Apple silicon. It will work without an account for SwarmIsland, a cloud service or a local model. The coding tools retain their own requirements.
+## Who uses it
 
-## First use
+| Person | Main use | Must work without |
+| --- | --- | --- |
+| Someone who writes, plans and meets | The next meeting, a focus timer, files between windows, pause music | Any AI tool, Terminal |
+| Someone who works with Claude Code or Codex | Find out that a task waits and go to its tab | A change of the way they work in the tool |
 
-Offer “Try a sample”, “Connect an app” and “Later”. The sample uses local examples marked “Sample”. Leaving it clears all sample rows. It cannot open real work or request access.
+A person without an assistant never sees an assistant feature outside Settings.
 
-For a supported desktop version, use the Mac interface throughout. Pick one app and scope. Explain what it can report, what stays private, what changes and how to undo it. Offer the exact settings diff before confirmation.
+## What the first release does
 
-Finish with a connection result and a visible Disconnect action. Distinguish “Connected, waiting for activity” from “Needs setup”. Never fabricate a live event.
+1. **Next.** Home lists at most three items: the meeting that starts now, requests, failures, the next meeting and results.
+2. **Meetings.** One Join button for the next event of the macOS calendar.
+3. **Focus Timer.** 25 minutes, a break of 5, or a custom time.
+4. **Shelf.** Hold up to four files at the notch and drag them out later.
+5. **Music.** See the title and pause it, also for YouTube in Edge or Chrome.
+6. **Assistants.** See which task needs you, read the question and open the right tab.
 
-If support is missing, explain the limit and offer the sample or instructions. Never require Terminal, tmux, a settings file edit, Full Disk Access, Accessibility control or screen capture for the standard path. A CLI route cannot qualify the desktop experience.
+The [roadmap](roadmap.md) gives the order of the work.
 
-## One list for everyone
+## Principles
 
-Use the provider name, an optional local task alias, a plain status and one action. For example, “Codex · Report · May need you · Open Codex”. Use “Open conversation” only for a thread with a trusted binding. “Open Codex” promises the app alone. If the destination is uncertain, offer “How to find it”. Keep the decision in the original tool.
+- **One next step.** A screen has at most one primary button. A row has at most one action.
+- **Nothing moves under the pointer.** An open list keeps its order. News changes a count.
+- **Honest text.** A button names what the click does. If the app is not sure, it says "may" or "How to find it".
+- **Quiet by default.** The app takes the keyboard only after a click or the shortcut. It plays no sound and draws nothing between events.
+- **The original tool decides.** Permissions, answers and files stay where they are.
+- **Private when you share.** Private mode replaces each title, name and question with a general word.
 
-Group child work under its parent when the source proves the relationship. Details can reveal the workspace alias, source, last known state and why a route is unavailable. Terminal and tmux controls appear only for configured bindings. Changing detail level never changes permissions, subscriptions or what counts as a wait.
+## What each surface is for
 
-## What appears on screen
+| Surface | Opens with | Content |
+| --- | --- | --- |
+| Closed | Nothing to do | One activity in two small areas beside the camera, and the marker of the assistants |
+| Peek | The pointer rests for 180 ms | What waits, the timer and the next meeting, in three lines |
+| Message | A new request or result | The question or the result with one button, for a few seconds |
+| Open | A click or ⌥Space | Home, and one screen for each feature |
+| Menu bar | A click on the entry | The same content on a Mac without a camera housing |
 
-| Surface | Trigger | Content | Exit |
-| --- | --- | --- | --- |
-| Dormant | No work | Keep the menu bar entry available. | A new activity arrives. |
-| Compact | Work continues | A static symbol and count of sessions needing attention. Give VoiceOver a label with the unit. | Hide the count when no session needs attention. |
-| Attention | A wait appears | Update the static count in place. Never raise a window or play a sound. | The last wait clears. |
-| Peek | The pointer stays in the target for 180 ms | Counts by state. Keep focus in the current app. | Cancel on pointer exit, Escape or a display change. |
-| Expanded | A click or configurable shortcut | Workspace groups, provider, optional alias, state and available action. | Escape restores prior focus. Return requests navigation. |
-| Menu bar | The user selects the menu item | The same list and keyboard behavior on every display. | Close after navigation or dismissal. |
+## Not in the first release
 
-One session with two confirmed questions contributes one to the ambient count. In the list, label that row “2 requests”. For an unconfirmed signal, say “May need you”. Never add a second request based on a reminder.
+- Weather, world clocks, notes, reminders and a camera check
+- Messages about the charger or headphones
+- An answer or an approval from the island
+- Numbers for usage and cost
+- Any call to an AI model
 
-A disconnected source gets a “Last seen” label and no live action. Silence alone never proves a stall. Refresh elapsed text only on an event or explicit interaction.
+## How we decide that it works
 
-Within each workspace, order confirmed waits by the oldest open request. Use the stable session key to break ties. Follow with possible waits, unknown rows, running sessions, unresolved failures and recent completions. Order groups by their first row. The shortcut selects the oldest confirmed wait across groups, then the oldest possible wait.
-
-Freeze order during keyboard or pointer navigation. Update counts in place. If the selected row disappears, clear the selection and require a new choice. Never move Return to a neighbor.
-
-## macOS behavior
-
-Use one panel for the selected screen. Respect the camera housing, screen edges, hidden menu bar, multiple Spaces and full screen apps. Keep the top pixel stable. Recompute placement only on relevant events. If geometry is uncertain, use the menu bar. Keep full screen work clear until the user opens the list.
-
-Use the system font, SF Symbols and standard control sizes. Keep glass effects on controls and panel chrome. Provide opaque surfaces with Reduce Transparency and immediate transitions with Reduce Motion. Pair symbols with text.
-
-Support arrows, Escape, Return and VoiceOver. Give every control a name and announce the status and action together. Every action must work without hover or color. Keep keyboard focus visible.
-
-With consent, the panel can include the question, the waiting command and the final answer within the limits of [ADR-005](../decisions/ADR-005-assistant-excerpt.md). Keep user prompts, separate path fields, branch names and raw IDs out of the panel. Reveal a configured alias only on explicit interaction. A local meeting or privacy switch hides aliases and this text, and it suppresses interruptions. Respect Focus where the system exposes it. Never probe other apps to infer a meeting.
-
-Lock clears visible details and pending interaction. Unlock returns collapsed. The user can clear session data or disconnect a provider. An observation cannot approve a tool.
-
-## How we decide to ship
-
-Test first use with people who do not use Terminal. Compare time to the correct destination against the native tools for developers with and without tmux. Count missed requests, false alerts, ambiguous destinations and unwanted focus changes. The [device and navigation protocol](performance.md) defines the trials. Keep the simpler workflow if SwarmIsland cannot improve it safely.
-
-The [roadmap](roadmap.md) describes future replies and handoffs. Media, calendar, battery, file staging and usage widgets remain outside the agent workflow.
+The owner uses each step for five workdays. We count wrong meetings, late timers, changed files, missed requests, requests that were already answered, wrong tabs and lost keyboard focus. One of these stops the release until its cause is fixed. After the first release, ten other people try it with the [user trials](verification.md#trials-with-other-people).

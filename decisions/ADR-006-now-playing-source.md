@@ -33,7 +33,7 @@ This is a reading of source code. It does not prove that Edge works on macOS 27.
 Use the adapter. Keep it behind the music switch and apply these limits:
 
 1. Start one `stream --no-artwork` process only while music is on. Stop it when the user turns music off, on lock or when the app quits.
-2. Read the stream. Never poll. Compute the position from the reported time and timestamp, only while Home is open.
+2. Read the stream. Never poll. Show no position, so that nothing has to update while a track plays.
 3. Send a control with one short adapter call per click. Offer only the controls that `supportedCommands` marks as enabled.
 4. Judge a click by the next stream update. If the state does not change, show that the player did not respond.
 5. If the process fails, start it again after 3 seconds, then after 7 seconds. After the third failure, hide music and say why in Settings. Everything else keeps working.
@@ -47,7 +47,7 @@ The adapter uses private system access, so this choice rules out the Mac App Sto
 
 ## Test before acceptance
 
-Run this trial on the owner's Mac with macOS 27.3. Play YouTube in Edge, then in Chrome, then in both.
+Task 1.1 of [change 005](../openspec/changes/005-now-playing/tasks.md) runs this trial on the owner's Mac with macOS 27.3. Play YouTube in Edge, then in Chrome, then in both.
 
 - Record the title, the channel, the browser and each control the player reports.
 - Pause, resume and skip from the terminal, 10 times per browser. Record each command that the browser ignores. Check Chrome with care.

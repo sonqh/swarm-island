@@ -1,35 +1,21 @@
 # Verification record
 
-## Revision and environment
+Copy this file to the path in the `Verify` command of your task. Replace each value and add one row per key.
 
-Record commit, configuration, hardware, OS build, toolchain, power, displays, thermal state and provider versions.
+- Commit: Pending
+- macOS: Pending
+- Date: Pending
+- Mac: model, memory, displays, power source
+- Build: Release or Debug, signature
 
-## Reproduction
+| Key | Steps | Observation | Result |
+| --- | --- | --- | --- |
+| `example-key` | What you did, in order | What you saw, with the value and the unit | Pending |
 
-Give the scenario IDs, input digest, seed, commands, warm up, duration, sample count and identifiers for local traces. Record expected and actual work counts.
+`Result` is one of these words: `Pass`, `Fail`, `Pending` or `Not supported`. `node scripts/check-record.mjs` reads this column and the first three lines above.
 
-## Observations
+Write `Pass` only for a check that you did on this commit. Write the measured value next to its limit. For a failure, name the task that must fix it. Leave out names, session IDs, private paths and the text of a prompt or an answer.
 
-| Scenario | Metric and unit | Baseline | Candidate | Limit | Result |
-| --- | --- | --- | --- | --- | --- |
-| Pending | Pending | Pending | Pending | Pending | Unmeasured |
+## Open points
 
-## Provider and navigation results
-
-Link the planned matrix and give each row a unique key. Include lane, host, version, provider, permissions, binding and case. Label source documentation, assumptions, live observations and replay separately.
-
-| Key | Evidence and attempts | Expected action | Observed signal and keyboard recipient before and after | Refusal or failure | Cleanup | Result |
-| --- | --- | --- | --- | --- | --- | --- |
-| Pending | Pending | Pending | Pending | Pending | Pending | Pending |
-
-Record startup, helper runtime, CLI blocking, receiver time and final release separately. Include peaks for helpers, reads and both queue classes. Identify unsupported capabilities and their disabled state.
-
-For M3, report desktop setup time, success counts and denominators, comprehension and removal. Separate plain CLI and tmux navigation pairs. Record daily footprint and list opening p95 by input.
-
-Record allowed actions, fields absent, recovery, actual focus, refusals and cleanup. Separate real input from synthetic coverage.
-
-For device evidence, include runs A through E, provider blocking time, concurrent helper costs and delivery accounting. Record comparison denominators, supported pairs, wrong targets, fallbacks, failures and the median change. Keep raw inputs local.
-
-## Decision
-
-State what failed before, what changed, what the user can observe now, skipped checks, remaining risk and rollback action.
+State what you could not check and why.

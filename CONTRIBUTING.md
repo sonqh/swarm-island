@@ -4,7 +4,7 @@
 
 ## Work from a scenario
 
-Use a branch such as `feat/001-session-store` or `fix/001-duplicate-event`. Start with the smallest visible behavior and the failure that would change a user's decision. Link an issue when one exists.
+Use a branch such as `feat/004-focus-timer` or `fix/007-duplicate-event`. Start with the smallest visible behavior and the failure that would change a user's decision. Link an issue when one exists.
 
 The active plan lives in `openspec/changes/<number>-<slug>/`. The four artifacts are the proposal, capability deltas, design and tasks. Accepted behavior lives in `openspec/specs/` after archive. A proposal can add, revise, rename or remove a requirement. Keep each modified requirement complete. Document a breaking change and its migration path.
 
