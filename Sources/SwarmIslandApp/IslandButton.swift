@@ -7,6 +7,8 @@ import SwiftUI
 struct IslandButton<Label: View>: View {
     enum Look: Equatable {
         case tile, primary, bordered, plain
+        /// A circle for one symbol.
+        case round
         case row(isSelected: Bool)
     }
 
@@ -64,12 +66,22 @@ private struct IslandButtonStyle<Label: View>: ButtonStyle {
         @State private var isHovered = false
 
         var body: some View {
-            let shape = RoundedRectangle(cornerRadius: isWide ? Layout.rowRadius : height / 2)
+            if isWide {
+                face(RoundedRectangle(cornerRadius: Layout.rowRadius))
+            } else {
+                // A rectangle with a radius of half its height gets a vertical line at each end of its border.
+                face(Capsule())
+            }
+        }
+
+        private func face(_ shape: some InsettableShape) -> some View {
             configuration.label
-                .islandText(isWide ? .tile : look == .primary ? .primaryButton : .button)
+                .islandText(text)
                 .foregroundStyle((look == .primary ? Theme.onPrimary : Theme.text).color)
                 .padding(.horizontal, sidePadding)
-                .frame(maxWidth: isWide ? .infinity : nil, minHeight: height, alignment: .leading)
+                .frame(
+                    minWidth: look == .round ? height : nil, maxWidth: isWide ? .infinity : nil,
+                    minHeight: height, alignment: look == .round ? .center : .leading)
                 .background(shape.fill(fill))
                 .overlay {
                     if isFocused {
@@ -81,6 +93,12 @@ private struct IslandButtonStyle<Label: View>: ButtonStyle {
                 .contentShape(shape)
                 .opacity(isEnabled ? 1 : Theme.disabledOpacity)
                 .onHover { isHovered = $0 }
+        }
+
+        private var text: TextStyle {
+            if isWide { return .tile }
+            if look == .primary { return isLarge ? .largePrimaryButton : .primaryButton }
+            return isLarge ? .largeButton : .button
         }
 
         /// As wide as its place, with rows of text.
@@ -97,7 +115,9 @@ private struct IslandButtonStyle<Label: View>: ButtonStyle {
             switch look {
             case .tile, .row: Layout.rowSidePadding
             case .plain: Layout.plainButtonSidePadding
-            case .primary, .bordered: Layout.buttonSidePadding
+            case .round: 0
+            case .primary, .bordered:
+                isLarge ? Layout.largeButtonSidePadding : Layout.buttonSidePadding
             }
         }
 
@@ -108,14 +128,14 @@ private struct IslandButtonStyle<Label: View>: ButtonStyle {
             case .plain: isLit ? Theme.raised.color : .clear
             case .row(let isSelected):
                 isSelected ? Theme.selection.color : isLit ? Theme.rowHover.color : .clear
-            case .tile, .bordered: (isLit ? Theme.hover : Theme.raised).color
+            case .tile, .bordered, .round: (isLit ? Theme.hover : Theme.raised).color
             }
         }
 
         private var border: ColorToken? {
             if contrast == .increased { return Theme.contrastBorder }
             if look == .row(isSelected: true) { return Theme.selectionBorder }
-            return look == .bordered ? Theme.border : nil
+            return look == .bordered || look == .round ? Theme.border : nil
         }
     }
 }

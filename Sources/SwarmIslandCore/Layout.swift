@@ -26,7 +26,12 @@ public enum Layout {
     public static let largeButtonHeight: CGFloat = 40
     public static let buttonSidePadding: CGFloat = 14
     public static let plainButtonSidePadding: CGFloat = 8
+    public static let largeButtonSidePadding: CGFloat = 16
     public static let buttonSpacing: CGFloat = 8
+    /// Above a row of buttons or a note, and above the last row of a form.
+    public static let noteSpacing: CGFloat = 12
+    public static let actionSpacing: CGFloat = 14
+    public static let unitSpacing: CGFloat = 6
     public static let minutesFieldWidth: CGFloat = 70
     public static let fieldRadius: CGFloat = 10
     public static let noteMinHeight: CGFloat = 44

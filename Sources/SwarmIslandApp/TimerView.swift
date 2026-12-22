@@ -19,13 +19,17 @@ struct TimerView: View {
                 time(of: timer)
                 if case .finished = timer.phase {
                     FinishedTimerRow(timer: timer, takesFocus: true, send: send)
+                        .padding(.top, Layout.noteSpacing - Layout.groupSpacing)
                 } else {
                     controls(of: timer)
+                        .padding(.top, Layout.actionSpacing - Layout.groupSpacing)
                 }
             } else {
                 // A late Undo removes the button that has the keyboard. New presets take it again.
                 presets.id(ended?.isTooLate)
-                if let ended { note(on: ended) }
+                if let ended {
+                    note(on: ended).padding(.top, Layout.noteSpacing - Layout.groupSpacing)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -118,7 +122,7 @@ struct FinishedTimerRow: View {
             Label {
                 Text(timer.finishedText)
             } icon: {
-                Image(systemName: "checkmark").foregroundStyle(Theme.done.color)
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.done.color)
             }
         } actions: {
             if timer.kind == .focus {

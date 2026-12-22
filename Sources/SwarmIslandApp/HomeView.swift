@@ -20,7 +20,10 @@ struct HomeView: View {
                 .frame(height: Layout.hairlineWidth)
                 .accessibilityHidden(true)
             tileGrid
-            if let timer, case .finished = timer.phase { FinishedTimerRow(timer: timer, send: send) }
+            if let timer, case .finished = timer.phase {
+                FinishedTimerRow(timer: timer, send: send)
+                    .padding(.top, Layout.noteSpacing - Layout.sectionSpacing)
+            }
         }
         .padding(.horizontal, Layout.openSidePadding)
         .padding(.bottom, Layout.openBottomPadding)

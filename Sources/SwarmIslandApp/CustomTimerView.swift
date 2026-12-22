@@ -29,6 +29,7 @@ struct CustomTimerView: View {
                 )
                 .disabled(minutes.value == nil)
             }
+            .padding(.top, Layout.actionSpacing - Layout.groupSpacing)
         }
         .foregroundStyle(Theme.text.color)
         .padding(.horizontal, Layout.openSidePadding)
@@ -36,7 +37,7 @@ struct CustomTimerView: View {
     }
 
     private var field: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Layout.badgeSpacing) {
+        HStack(alignment: .firstTextBaseline, spacing: Layout.unitSpacing) {
             TextField("Minutes", text: $minutes.text)
                 .textFieldStyle(.plain)
                 .monospacedDigit()
@@ -52,10 +53,9 @@ struct CustomTimerView: View {
                 }
                 .onAppear { fieldHasFocus = true }
             Text("min")
-                .foregroundStyle(Theme.secondary.color)
                 .accessibilityHidden(true)
         }
-        .islandText(.title)
+        .islandText(.field)
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Layout.fieldRadius) }
@@ -63,7 +63,7 @@ struct CustomTimerView: View {
     private func step(
         _ symbol: String, _ name: String, isEnabled: Bool, action: @escaping () -> Void
     ) -> some View {
-        IslandButton {
+        IslandButton(look: .round) {
             action()
             // The button that reaches a limit turns off and would drop the keyboard.
             if !minutes.canStepDown || !minutes.canStepUp { fieldHasFocus = true }

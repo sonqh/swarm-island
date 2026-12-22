@@ -14,7 +14,8 @@ struct ColorToken: Equatable, Sendable {
 }
 
 enum TextStyle: CaseIterable {
-    case title, row, button, primaryButton, tile, note, detail, caption, largeTime
+    case title, field, row, button, primaryButton, largeButton, largePrimaryButton
+    case tile, note, detail, caption, largeTime
 }
 
 /// Every color, font size and duration. The island is black in light and dark mode.
@@ -48,8 +49,9 @@ enum Theme {
         let size: CGFloat =
             switch style {
             case .largeTime: 44
-            case .title: 15
+            case .title, .field: 15
             case .row: 14.5
+            case .largeButton, .largePrimaryButton: 14
             case .button, .primaryButton: 13.5
             case .tile, .note: 13
             case .detail: 12.5
@@ -57,8 +59,9 @@ enum Theme {
             }
         let weight: Font.Weight =
             switch style {
-            case .largeTime, .title, .row, .primaryButton, .tile: .semibold
-            case .button, .note, .detail, .caption: .regular
+            case .largeTime, .title, .row, .primaryButton, .largePrimaryButton, .tile: .semibold
+            case .button, .largeButton: .medium
+            case .field, .note, .detail, .caption: .regular
             }
         return .system(size: largerText ? size * largerTextScale : size, weight: weight)
     }
