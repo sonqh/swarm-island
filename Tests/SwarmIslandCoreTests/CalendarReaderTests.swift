@@ -82,19 +82,19 @@ struct CalendarReaderTests {
 
     // Covers: SCN-MEET-004-1
     @Test func aMovedMeetingShowsItsNewTime() {
-        func meeting(at minutes: Double) -> Meeting {
-            let start = time.now.addingTimeInterval(minutes * 60)
-            return Meeting(id: "\(minutes)", title: "Review", start: start, end: start.addingTimeInterval(1800))
+        let (before, after) = (time.now.addingTimeInterval(1800), time.now.addingTimeInterval(3600))
+        func meeting(at start: Date) -> Meeting {
+            Meeting(id: "\(start)", title: "Review", start: start, end: start.addingTimeInterval(1800))
         }
         var state = granted()
-        send(.meetings(.read(.granted, [meeting(at: 30)])), to: &state)
+        send(.meetings(.read(.granted, [meeting(at: before)])), to: &state)
 
         send(.meetings(.changed), to: &state)
-        send(.meetings(.read(.granted, [meeting(at: 60)])), to: &state)
+        send(.meetings(.read(.granted, [meeting(at: after)])), to: &state)
         time.advance(by: .seconds(28 * 60))
         send(.deadline, to: &state)
 
-        #expect(state.glance.next == meeting(at: 32))
+        #expect(state.glance.next == meeting(at: after))
         #expect(state.glance.activity == nil)
     }
 

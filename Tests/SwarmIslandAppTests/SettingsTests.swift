@@ -423,10 +423,7 @@ extension WindowTests {
 
             store.send(.meetings(.ask))
             // The second read waits until one second after the first one.
-            let limit = ContinuousClock.now + .seconds(10)
-            while store.state.meetings.isEmpty, ContinuousClock.now < limit {
-                try await Task.sleep(for: .milliseconds(20))
-            }
+            await wait(until: { !store.state.meetings.isEmpty }, turns: 1000)
 
             #expect(store.state.meetings.map(\.title) == ["Review"])
             #expect(harness.calendar.requests.withLock { $0 } == 1)
