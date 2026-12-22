@@ -17,7 +17,6 @@ final class DropTarget {
     private let references = FileReferences()
     /// The last drop. The next one waits for it, so that both see the same Shelf.
     private var reading: Task<Void, Never>?
-    private var readings = 0
     private var isStopped = false
 
     init(store: IslandStore) { self.store = store }
@@ -37,14 +36,13 @@ final class DropTarget {
         return store.state.isDropTarget ? operation : []
     }
 
-    /// After a drop the target stays until the files are read, or the island would close for a moment.
-    func exit() {
-        if readings == 0 { store.send(.dragExited) }
-    }
+    /// The target never waits for the files, because a disk of the network can take forever to answer.
+    func exit() { store.send(.dragExited) }
 
     /// Never asks for a promised file, because that writes one.
     func drop(_ pasteboard: NSPasteboard) -> Bool {
         guard !isStopped else { return false }
+        store.send(.dragExited)
         let urls = urls(on: pasteboard)
         guard !urls.isEmpty else {
             store.send(.shelf(.dropped([], duplicates: 0, rejected: max(promises(on: pasteboard), 1))))
@@ -56,13 +54,11 @@ final class DropTarget {
 
     /// Reads the files away from the main thread.
     func add(_ urls: [URL]) {
-        readings += 1
         reading = Task { [previous = reading, references, weak self] in
             await previous?.value
             guard let items = self?.store.state.shelf.items else { return }
             let event = await Task.detached { references.drop(urls, on: items) }.value
             guard let self, !isStopped else { return }
-            readings -= 1
             store.send(.shelf(event))
         }
     }

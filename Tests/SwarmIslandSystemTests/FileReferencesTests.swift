@@ -59,6 +59,14 @@ struct FileReferencesTests {
         #expect(Set(items.map(\.id)).count == 3)
     }
 
+    // Covers: REQ-UI-007
+    @Test func anUnknownSuffixIsAPartOfTheNameAndNoKind() throws {
+        let folder = try Folder()
+        let item = try item(folder.file("Salary.Anna-Schmidt"))
+
+        #expect(item.kindLabel == "Document")
+    }
+
     // Covers: SCN-SHELF-003-1
     @Test func aRenamedFileKeepsItsReferenceAndShowsTheNewName() throws {
         let folder = try Folder()

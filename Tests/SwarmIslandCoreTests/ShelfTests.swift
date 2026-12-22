@@ -89,6 +89,17 @@ struct ShelfTests {
         #expect(state.shelf.note == nil)
     }
 
+    // Covers: SCN-SHELF-001-1
+    @Test func aRefusedDropOnAnotherScreenOpensTheShelfWithItsReason() {
+        var state = state(with: files(4))
+        send(.clicked, to: &state)
+
+        drop(files(1), to: &state)
+
+        #expect(state.presentation == .open(.shelf))
+        #expect(state.shelf.note?.title == "Shelf is full")
+    }
+
     // Covers: SCN-SHELF-004-2
     @Test(arguments: 0..<3)
     func undoReturnsAFileToItsPosition(position: Int) {

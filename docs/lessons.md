@@ -30,6 +30,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | A test took the first running app as the other app. That was the lock screen, and closing the window really activated it. | PR 10 | test | `Tests/SwarmIslandAppTests/SettingsTests.swift` checks that the lock screen never gets the keyboard back |
 | A test found no text on the island, because SwiftUI builds its accessibility elements only for an assistive app | 004/2.2 | test | `Tests/SwarmIslandAppTests/AccessibilityTree.swift` |
 | Each commit with only failing tests turned the hosted Mac red, so the owner got an email for each planned failure | 003/3.2, 004/1.1, 004/1.2, 004/2.1, 004/2.2 | test | `scripts/expect-red.sh`, for a commit that starts with `red: ` |
+| The drop target waited for the files, and a disk of the network can take forever to answer | 004/3.3 | test | `Tests/SwarmIslandAppTests/DropTargetTests.swift` |
 
 ## How to read a row
 

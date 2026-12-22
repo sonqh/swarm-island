@@ -47,6 +47,7 @@ public struct Shelf: Equatable, Sendable {
 
     /// Why the last files were not added. Only the open Shelf shows it.
     public struct Note: Equatable, Sendable {
+        public var symbol: Hud.Symbol
         public var title: String
         public var detail: String
     }
@@ -116,7 +117,6 @@ extension IslandState {
         switch event {
         case .dropped(let items, let duplicates, let rejected):
             shelf.note = nil
-            draggedFiles = nil
             drop(items, duplicates: duplicates, rejected: rejected, now: now)
         case .refreshed(let items):
             shelf.refresh(items)
@@ -155,7 +155,11 @@ extension IslandState {
     }
 
     private mutating func report(_ symbol: Hud.Symbol, _ title: String, _ detail: String, now: Date) {
-        if presentation == .open(.shelf) { shelf.note = Shelf.Note(title: title, detail: detail) }
+        if case .open = presentation {
+            // No message covers an open island, so its Shelf screen says why.
+            presentation = .open(.shelf)
+            shelf.note = Shelf.Note(symbol: symbol, title: title, detail: detail)
+        }
         confirm(symbol, title, detail, now: now)
     }
 

@@ -29,6 +29,36 @@ private func promise() -> NSPasteboard {
     }
 }
 
+/// A drag as AppKit describes it.
+@MainActor
+private final class FakeDrag: NSObject, @MainActor NSDraggingInfo {
+    let draggingPasteboard: NSPasteboard
+    let draggingSource: Any?
+    let draggingSourceOperationMask: NSDragOperation = .every
+    let draggingDestinationWindow: NSWindow? = nil
+    let draggingLocation = NSPoint.zero
+    let draggedImageLocation = NSPoint.zero
+    let draggedImage: NSImage? = nil
+    let draggingSequenceNumber = 1
+    var draggingFormation = NSDraggingFormation.default
+    var animatesToDestination = false
+    var numberOfValidItemsForDrop = 1
+    let springLoadingHighlight = NSSpringLoadingHighlight.none
+
+    init(_ pasteboard: NSPasteboard, source: Any? = nil) {
+        draggingPasteboard = pasteboard
+        draggingSource = source
+    }
+
+    func slideDraggedImage(to screenPoint: NSPoint) {}
+    func resetSpringLoading() {}
+    func enumerateDraggingItems(
+        options: NSDraggingItemEnumerationOptions, for view: NSView?, classes: [AnyClass],
+        searchOptions: [NSPasteboard.ReadingOptionKey: Any],
+        using block: (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void
+    ) {}
+}
+
 extension WindowTests {
     @MainActor @Suite(.serialized)
     struct DropTargetTests {
@@ -115,15 +145,56 @@ extension WindowTests {
             _ = target.enter(files(file), allowed: .every, isOwnDrag: false)
 
             #expect(target.drop(files(file)))
-            target.exit()  // AppKit ends the drag before the file is read. The target stays until then.
-            #expect(island.store.state.isDropTarget)
+            #expect(!island.store.state.isDropTarget)
             await wait { island.store.state.hud != nil }
 
             #expect(island.store.state.shelf.items.map(\.name) == [file.lastPathComponent])
             #expect(island.store.state.hud?.title == "Added to Shelf")
-            #expect(!island.store.state.isDropTarget)
             #expect(island.store.state.presentation == .closed)
             #expect(!island.panel.isKeyWindow)
+        }
+
+        // Covers: SCN-SHELF-002-1
+        @Test func theViewPassesTheWholeDragOn() async throws {
+            let island = closedIsland()
+            defer { island.presenter.stop() }
+            let view = try #require(island.panel.contentView)
+            let drag = FakeDrag(files(file))
+
+            #expect(view.draggingEntered(drag) == .link)
+            #expect(view.draggingUpdated(drag) == .link)
+            #expect(island.store.state.isDropTarget)
+            view.draggingExited(drag)
+            #expect(!island.store.state.isDropTarget)
+
+            _ = view.draggingEntered(drag)
+            view.draggingEnded(drag)
+            #expect(!island.store.state.isDropTarget)
+
+            _ = view.draggingEntered(drag)
+            #expect(view.prepareForDragOperation(drag))
+            #expect(view.performDragOperation(drag))
+            view.draggingEnded(drag)
+            await wait { island.store.state.hud != nil }
+            #expect(island.store.state.shelf.items.count == 1)
+
+            let own = FakeDrag(files(file), source: view)
+            #expect(view.draggingEntered(own) == [])
+            #expect(!view.prepareForDragOperation(own))
+            #expect(!island.store.state.isDropTarget)
+        }
+
+        // Covers: REQ-SHELF-002
+        @Test func theWindowStaysUnderADragOverTheOpenIsland() async {
+            let island = OpenIsland()
+            defer { island.presenter.stop() }
+            await wait { island.panel.frame.width == 540 }
+            let open = island.panel.frame
+
+            _ = island.presenter.dropTarget.enter(files(file), allowed: .every, isOwnDrag: false)
+            await wait(until: { false }, turns: 20)
+            #expect(Layout.mode(for: island.presenter.island.state) == .drop)
+            #expect(island.panel.frame == open)
         }
 
         // Two fast drops must see each other.

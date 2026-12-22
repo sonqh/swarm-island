@@ -2,6 +2,7 @@
 // Implements: REQ-SHELF-003
 import Foundation
 import SwarmIslandCore
+import UniformTypeIdentifiers
 
 /// Turns files into references and back. It reads, and never changes an original. Each call can touch the
 /// disk, so call it away from the main thread.
@@ -95,9 +96,11 @@ public struct FileReferences: Sendable {
 extension ShelfItem {
     fileprivate mutating func describe(_ file: FileReferences.File) {
         let isFolder = file.values.isDirectory == true && file.values.isPackage != true
-        let suffix = file.url.pathExtension.uppercased()
+        // Private mode shows the kind, and an unknown suffix can be a part of the name.
+        let suffix = file.url.pathExtension
+        let isKnown = UTType(filenameExtension: suffix)?.isDeclared == true
         name = file.url.lastPathComponent
-        kindLabel = isFolder ? "Folder" : suffix.isEmpty ? "Document" : suffix
+        kindLabel = isFolder ? "Folder" : isKnown ? suffix.uppercased() : "Document"
         byteCount = file.values.fileSize.map(Int64.init)
         status = file.values.isReadable == true ? .available : .denied
     }

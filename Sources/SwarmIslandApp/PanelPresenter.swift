@@ -219,6 +219,8 @@ final class PanelPresenter {
             return hideClosedIsland()
         }
         let frame = place.frame(for: size(of: island, at: place))
+        // A target that shrinks away from the drag would close and open again without an end.
+        if store.state.isDropTarget, panel.frame.contains(frame) { return }
         guard frame != panel.frame else { return }
         panel.setFrame(frame, display: true)
         checkPointer()
