@@ -22,6 +22,8 @@ final class IslandPanel: NSPanel, NSWindowDelegate {
         hasShadow = false
         isMovable = false
         isReleasedWhenClosed = false
+        // `returnKeyboard` hides and shows the panel, and macOS would zoom it both times.
+        animationBehavior = .none
         // After `isFloatingPanel`, because that one sets a level too.
         level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 1)
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]

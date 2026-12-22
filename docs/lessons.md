@@ -19,6 +19,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | `swift test` runs no event loop of AppKit, so a normal window never gets the keyboard there | 003/3.2 | judgment | Prove the keyboard of a normal window on a Mac, as in 003/3.3 |
 | A test sent an exit event of the pointer, but on a Mac AppKit also sends one when the panel hides under a resting pointer | 003/2.2 | test | `Tests/SwarmIslandAppTests/PanelTests.swift` sends both events while the pointer rests |
 | A window was centered before its content had a size, so it hung to the right | 003/3.2 | test | `Tests/SwarmIslandAppTests/SettingsTests.swift` compares the middle of the window with the screen |
+| macOS zoomed the panel each time it hid and came back, and no test or image showed the shaking | 003/2.2 | test | `Tests/SwarmIslandAppTests/PanelTests.swift` checks `animationBehavior` |
 | The shortcut tests failed because the built app was still running and held the keys | 003/2.6 | judgment | Quit the app of this checkout before `scripts/test.sh` |
 
 ## How to read a row
