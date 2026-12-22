@@ -55,8 +55,8 @@ public struct IslandState: Equatable, Sendable {
     public var awaitingSystemPrompt = false
     public var settings = IslandSettings()
     public var hud: Hud?
-    /// A file drag is over the island.
-    public var isDropTarget = false
+    /// The number of files in a drag over the island.
+    public var draggedFiles: Int?
     public var timer: FocusTimer?
     public var endedTimer: EndedTimer?
     public var shelf = Shelf()
@@ -68,6 +68,8 @@ public struct IslandState: Equatable, Sendable {
     public var next: [NextItem] = []
 
     public init() {}
+
+    public var isDropTarget: Bool { draggedFiles != nil }
 
     /// The state without what the island never shows. Two equal ones need no new drawing.
     public var visible: IslandState {
@@ -90,6 +92,7 @@ public enum IslandEvent: Equatable, Sendable {
     case settingsChanged(IslandSettings)
     case timer(TimerEvent)
     case shelf(ShelfEvent)
+    case dragEntered(files: Int), dragExited
 }
 
 public enum IslandEffect: Equatable, Sendable {
