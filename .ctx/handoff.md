@@ -13,5 +13,6 @@ open_questions:
 resolved:
 - Q1 Review the resident session path and budgets before starting implementation. (task 001-resident-sessions, 2026-12-17) answer: Owner approved the resident session path and budgets on 2026-12-20. Provider versions, hook changes and usage budget for the M0 trial still need separate approval.
 - Q2 Plan for the app shell: a SwiftPM package, one store with one deadline, the notch panel, the shortcut, the menu bar, Settings and a local app bundle. It has 12 tasks and adds no dependency. This also accepts points 2 and 3 of ADR-008. Approve to start? (task 003-app-shell, 2026-12-22) answer: Owner approved the plan for change 003 on 2026-12-22, with points 2 and 3 of ADR-008. The plans for 004 to 007 stay open.
+- Q7 Add task 2.6 to the approved plan: a tool that drives the real app, with Accessibility and Screen Recording for the terminal of the owner? (task 003-app-shell, 2026-12-22) answer: Owner agreed on 2026-12-22. The app itself never asks for these permissions.
 next: 003/1.1  Create the package, the CI job and the time types from D1 and D2. Test the fake scheduler in `Tests/SwarmIslandCoreTests/IdleTests.swift`. A replaced deadline never fires, a past date fires once, and `set(nil)` cancels. Delete the `.gitkeep` files in folders that now have a file.
 evidence: 0 task(s), 0 command, 0 manual

@@ -1,6 +1,6 @@
 # Roadmap
 
-Each step is one change in `openspec/changes/`. The step works alone, and the owner approves its plan before work starts. `spec-ctx next` offers the changes in the order of their numbers.
+Each step is one change in `openspec/changes/`. The step works alone, and the owner approves its plan before work starts. The plan for 003 is approved. `spec-ctx next` offers the changes in the order of their numbers.
 
 ## First release
 
@@ -16,7 +16,7 @@ The assistant work is last, because it has the most unknowns and the other parts
 
 Two things can run earlier, because they need only the owner's Mac: the music trial (005/1.1) and the assistant trial (007/1.2). An early result can change a plan before it costs work.
 
-If the paid Apple account is not ready, leave the tasks 006/1.2 and 006/2.3 open and start 007. Name the change in that case: `next 007-assistants`.
+If the paid Apple account is not ready, leave the tasks 006/1.2 and 006/2.3 open and start 007. Name the change in that case: `npx -y spec-ctx@0.8.0 next --change 007-assistants --json`.
 
 ## Later
 

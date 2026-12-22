@@ -8,6 +8,8 @@
       "Bash(bash scripts/test.sh *)",
       "Bash(bash scripts/app.sh --check)",
       "Bash(node scripts/check-record.mjs *)",
+      "Bash(node scripts/lint-rules.mjs)",
+      "Bash(node scripts/lint-rules.mjs *)",
       "Bash(node scripts/doctor.mjs)",
       "Bash(node --test *)",
       "Bash(xcrun swift-format *)",
@@ -16,7 +18,12 @@
       "Bash(npx -y @fission-ai/openspec@2.2.0 validate *)"
     ],
     "ask": [
-      "Bash(npx -y spec-ctx@0.8.0 handoff resolve *)"
+      "Bash(npx -y spec-ctx@0.8.0 handoff resolve *)",
+      "Edit(./.claude/settings.json)",
+      "Edit(./.claude/hooks/**)",
+      "Edit(./scripts/lint-rules.mjs)",
+      "Edit(./scripts/check-record.mjs)",
+      "Edit(./scripts/test.sh)"
     ],
     "deny": [
       "Edit(./.ctx/**)",

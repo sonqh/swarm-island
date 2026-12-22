@@ -13,6 +13,7 @@ Run all commands from the repository root.
 | Run one test suite | `bash scripts/test.sh --filter ReducerTests` |
 | Run all tests | `bash scripts/test.sh` |
 | Build and check the app | `bash scripts/app.sh --check` (after task 003/2.3) |
+| Test the project rules | `node scripts/lint-rules.mjs` |
 | Test the plan and the links | `npx -y spec-ctx@0.8.0 gate --strict` |
 | Test the grammar of the specs | `npx -y @fission-ai/openspec@2.2.0 validate --all --strict` |
 | Check Markdown | `python3 ../ste-humanize-skill/scripts/lint.py <files>` |
@@ -31,7 +32,7 @@ Do one task per session. The full procedure is in `.claude/skills/next-task/SKIL
 
 ## Decide alone
 
-Private names, helper functions, the split of a view, extra tests, and a fix inside the files of the task.
+Private names, helper functions, the split of a view, extra tests, a fix inside the files of the task, and a new row in `docs/lessons.md`. If a short run can settle a question, run it and do not ask. Name each such choice in the report.
 
 ## Stop and ask
 
@@ -56,6 +57,12 @@ Private names, helper functions, the split of a view, extra tests, and a fix ins
 - Most code of a provider hook is untested until the trial 007/1.2. Treat event names as assumptions before that.
 - Every `.md` file goes through a prose linter in CI. A hard finding fails the build. See `docs/writing.md`.
 
+## Learn
+
+Read `docs/lessons.md` before a task. After a correction, a wrong assumption or a surprise, add a row there before you close the task. A mistake that happens twice needs a guard that fails without a reader, and CI enforces this. Put a guard in its own commit. `docs/agents.md` explains the loop.
+
+Never weaken a test, a permission, a stop condition or an approval as an improvement.
+
 ## Report
 
-Say what works now, which command proved it with its result, what you did not check, and the next step. If something in the workflow cost time or hid a failure, add one line with the smallest fix, as in `docs/feedback.md`.
+Say what works now, which command proved it with its result, what you did not check, and the next step. Name the lesson of the task, or say that there was none. A problem of `spec-ctx` goes to a draft, as in `docs/feedback.md`.

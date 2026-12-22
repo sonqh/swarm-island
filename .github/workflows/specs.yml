@@ -32,6 +32,8 @@ jobs:
           node-version: 22
       - name: Test the project scripts
         run: node --test scripts/*.test.mjs
+      - name: Check the project rules and the lessons
+        run: node scripts/lint-rules.mjs
       - name: Check IDs, evidence and writing
         run: npx -y spec-ctx@0.8.0 gate --strict
       - name: Check upstream grammar
