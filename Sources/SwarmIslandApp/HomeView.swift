@@ -12,8 +12,6 @@ struct HomeView: View {
 
     @Environment(\.clock) private var clock
     @Environment(\.largerText) private var largerText
-    /// The control that had the keyboard when Home opened. A meeting that comes later does not take it.
-    @State private var firstControl: String?
 
     private var timer: FocusTimer? { state.timer }
 
@@ -31,21 +29,15 @@ struct HomeView: View {
         }
         .padding(.horizontal, Layout.openSidePadding)
         .padding(.bottom, Layout.openBottomPadding)
-        .onAppear { firstControl = controls.first ?? tiles[0].id }
-        .onChange(of: controls) { _, controls in
-            // The button that had the keyboard is gone.
-            if let firstControl, !controls.contains(firstControl) { self.firstControl = tiles[0].id }
-        }
     }
 
     private static let accessID = "calendar"
 
-    /// The controls above the tiles.
-    private var controls: [String] {
-        let rows = state.next.filter { item in
+    private var firstControl: String? {
+        let row = state.next.first { item in
             meeting(of: item).map { state.glance.stage(of: $0) != .ended } ?? false
         }
-        return rows.map(\.id) + (state.calendarAccess == .undecided ? [Self.accessID] : [])
+        return row?.id ?? (state.calendarAccess == .undecided ? Self.accessID : tiles.first?.id)
     }
 
     private func meeting(of item: NextItem) -> Meeting? {
@@ -53,7 +45,8 @@ struct HomeView: View {
     }
 
     private var next: some View {
-        VStack(spacing: Layout.listSpacing) {
+        let firstControl = firstControl
+        return VStack(spacing: Layout.listSpacing) {
             ForEach(state.next) { item in
                 let meeting = meeting(of: item)
                 MeetingRow(
@@ -99,29 +92,32 @@ struct HomeView: View {
         }
     }
 
-    /// Counts the meetings of today that are not over, without the next one.
+    /// Counts the meetings of today that are not over and have no row in Next.
     private var todayDetail: String {
         guard state.calendarAccess == .granted else { return "Off" }
-        let count = state.meetings.count { !$0.isTomorrow && state.glance.ahead.contains($0.id) }
-        return count == 0 ? "No meetings" : count == 1 ? "No more" : "\(count - 1) more"
+        let ahead = state.meetings.filter { !$0.isTomorrow && state.glance.stage(of: $0) != .ended }
+        if ahead.isEmpty { return "No meetings" }
+        let more = ahead.count { meeting in !state.next.contains { $0.id == Meetings.itemID(meeting) } }
+        return more == 0 ? "No more" : "\(more) more"
     }
 
     private var tileGrid: some View {
         let tiles = tiles
+        let firstControl = firstControl
         let columns = Layout.tileColumns(count: tiles.count, largerText: largerText)
         return VStack(spacing: Layout.sectionSpacing) {
             ForEach(Array(stride(from: 0, to: tiles.count, by: columns)), id: \.self) { start in
                 HStack(spacing: Layout.sectionSpacing) {
                     ForEach(tiles[start..<min(start + columns, tiles.count)]) { tile in
-                        button(for: tile, takesFocus: tile.id == firstControl)
+                        button(for: tile, takesFocus: tile.id == firstControl, catchesFocus: tile.id == tiles.first?.id)
                     }
                 }
             }
         }
     }
 
-    private func button(for tile: Tile, takesFocus: Bool) -> some View {
-        IslandButton(look: .tile, takesFocus: takesFocus, action: tile.action) {
+    private func button(for tile: Tile, takesFocus: Bool, catchesFocus: Bool) -> some View {
+        IslandButton(look: .tile, takesFocus: takesFocus, catchesFocus: catchesFocus, action: tile.action) {
             HStack(spacing: Layout.tileIconSpacing) {
                 Image(systemName: tile.symbol)
                     .frame(width: Layout.iconWidth)

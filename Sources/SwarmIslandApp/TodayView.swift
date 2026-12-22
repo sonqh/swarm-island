@@ -78,7 +78,7 @@ private struct TodayRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Layout.iconSpacing) {
-            Group {
+            HStack(alignment: .firstTextBaseline, spacing: Layout.iconSpacing) {
                 Text(clock.time(meeting.start))
                     .islandText(.detail)
                     .monospacedDigit()

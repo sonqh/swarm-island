@@ -123,17 +123,26 @@ struct IslandView: View {
             }
             .buttonStyle(.plain)
         case .open:
-            if case .open(let screen) = (drawn ?? state).presentation {
-                VStack(spacing: 0) {
-                    top(of: screen)
-                    content(of: screen)
+            // While the island closes, the rows of the last drawing stay.
+            let shown = drawn ?? state
+            if case .open(let screen) = shown.presentation {
+                switch screen {
+                case .home, .today: ScreenFocusScope { open(screen, shown) }.id(screen)
+                default: open(screen, shown)
                 }
             }
         }
     }
 
+    private func open(_ screen: Screen, _ state: IslandState) -> some View {
+        VStack(spacing: 0) {
+            top(of: screen, state)
+            content(of: screen, state)
+        }
+    }
+
     @ViewBuilder
-    private func content(of screen: Screen) -> some View {
+    private func content(of screen: Screen, _ state: IslandState) -> some View {
         switch screen {
         case .home:
             HomeView(state: state, send: send, onSettings: onSettings)
@@ -148,11 +157,11 @@ struct IslandView: View {
 
     /// The space above a screen. Beside the camera it has the Back button.
     @ViewBuilder
-    private func top(of screen: Screen) -> some View {
+    private func top(of screen: Screen, _ state: IslandState) -> some View {
         if let parent = screen.parent {
             band
                 .frame(minHeight: Layout.buttonHeight)
-                .overlay(alignment: .leading) { backButton(to: parent) }
+                .overlay(alignment: .leading) { backButton(to: parent, state) }
                 .padding(.top, isBelowMenuBar ? Layout.rowVerticalPadding : 0)
                 .padding(.bottom, isBelowMenuBar ? 0 : Layout.openTopPadding)
         } else if isBelowMenuBar {
@@ -162,12 +171,12 @@ struct IslandView: View {
         }
     }
 
-    private func backButton(to parent: Screen) -> some View {
+    private func backButton(to parent: Screen, _ state: IslandState) -> some View {
         // Today can have no other control.
         let takesFocus =
             state.presentation == .open(.today) && state.calendarAccess != .undecided
             && TodayView.firstControl(state) == nil
-        return IslandButton(look: .plain, takesFocus: takesFocus) {
+        return IslandButton(look: .plain, takesFocus: takesFocus, catchesFocus: true) {
             send(.back)
         } label: {
             ViewThatFits(in: .horizontal) {

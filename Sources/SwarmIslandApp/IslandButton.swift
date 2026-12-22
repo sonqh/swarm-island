@@ -16,6 +16,8 @@ struct IslandButton<Label: View>: View {
     var isLarge = false
     /// Takes the keyboard when it appears or when it becomes the first control. One control of a screen has this.
     var takesFocus = false
+    /// Takes the keyboard when the button that had it is gone. Only a safe action has this.
+    var catchesFocus = false
     let action: () -> Void
     @ViewBuilder let label: Label
 
@@ -33,7 +35,8 @@ struct IslandButton<Label: View>: View {
                 action()
                 return .handled
             }
-            .onChange(of: takesFocus, initial: true) { if takesFocus { isFocused = true } }
+            .modifier(
+                TakesScreenFocus(takesFocus: takesFocus, catchesFocus: catchesFocus, isFocused: $isFocused))
     }
 }
 

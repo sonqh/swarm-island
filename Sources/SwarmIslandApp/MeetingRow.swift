@@ -61,7 +61,7 @@ struct MeetingRow: View {
     var body: some View {
         NextRow(
             symbol: "calendar", color: Theme.meeting, title: meeting?.title ?? "Meeting",
-            detail: meeting?.detail(clock, stage: stage) ?? "It was moved or removed", isRaised: isFirst
+            detail: meeting?.detail(clock, stage: stage) ?? "Ended", isRaised: isFirst
         ) {
             if let meeting, stage != .ended {
                 if meeting.join != nil {
