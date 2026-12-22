@@ -13,6 +13,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | A test took `NSApp.isActive` as proof that another app stays active, but it is true while the panel is key | 003/2.2 | judgment | Ask `NSWorkspace` for the front app after a turn of the run loop |
 | A stopped object still answered one of its methods | 003/2.2 | judgment | After `stop()`, call each method of the object in a test |
 | The plan expected macOS to refuse a shortcut of another app, but it refuses only when both apps ask exclusively | 003/2.4 | judgment | Try a claim about macOS between two processes before a design depends on it |
+| Two serialized suites ran at the same time and took the keyboard from each other | 003/2.5 | judgment | Put each suite with a real window inside `WindowTests` |
 
 ## How to read a row
 
