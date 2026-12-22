@@ -69,7 +69,14 @@ struct IslandView: View {
     @ViewBuilder
     private func content(for mode: IslandMode) -> some View {
         switch mode {
-        case .idle, .compact, .drop:
+        case .compact:
+            Button { send(.clicked) } label: {
+                if let activity = (drawn ?? state).glance.activity {
+                    CompactView(activity: activity, camera: camera).contentShape(Rectangle())
+                }
+            }
+            .buttonStyle(.plain)
+        case .idle, .drop:
             Button {
                 send(.clicked)
             } label: {
@@ -98,7 +105,7 @@ struct IslandView: View {
             } label: {
                 VStack(spacing: 0) {
                     band
-                    PeekView()
+                    PeekView(glance: state.glance)
                 }
                 .contentShape(Rectangle())
             }
@@ -116,7 +123,7 @@ struct IslandView: View {
     @ViewBuilder
     private func content(of screen: Screen) -> some View {
         switch screen {
-        case .home: HomeView(onSettings: onSettings)
+        case .home: HomeView(timer: state.timer, send: send, onSettings: onSettings)
         case .timer: TimerView(timer: state.timer, ended: state.endedTimer, send: send)
         case .customTimer: CustomTimerView(send: send)
         }

@@ -2,6 +2,7 @@
 // Implements: REQ-UI-006
 // Implements: REQ-UI-007
 // Implements: REQ-HOME-002
+// Implements: REQ-HOME-003
 // Implements: REQ-HOME-004
 // Implements: REQ-TIMER-002
 import Foundation
@@ -21,6 +22,7 @@ public enum IslandReducer {
         } else {
             state.next = NextList.pick(candidates(state))
         }
+        state.glance = Glance(state, now: now)
         return effects
     }
 

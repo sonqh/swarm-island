@@ -43,6 +43,7 @@ struct SettingsTests {
         settings.largerText = true
         settings.privateMode = true
         settings.quietMode = true
+        settings.closedIsland = .timer
         return settings
     }
 

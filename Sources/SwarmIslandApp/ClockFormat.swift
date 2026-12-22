@@ -13,6 +13,18 @@ struct ClockFormat: Equatable {
         style.timeZone = timeZone
         return date.formatted(style)
     }
+
+    /// Without AM or PM, for the narrow place beside the camera.
+    func shortTime(_ date: Date) -> String {
+        var style = Date.FormatStyle(locale: locale).hour(.defaultDigits(amPM: .omitted)).minute()
+        style.timeZone = timeZone
+        return date.formatted(style)
+    }
+
+    /// Minutes and seconds, also for more than an hour.
+    func minutes(_ interval: TimeInterval) -> String {
+        Duration.seconds(interval).formatted(.time(pattern: .minuteSecond).locale(locale))
+    }
 }
 
 extension EnvironmentValues {

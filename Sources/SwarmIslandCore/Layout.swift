@@ -19,6 +19,7 @@ public enum Layout {
     public static let rowSidePadding: CGFloat = 10
     public static let rowVerticalPadding: CGFloat = 8
     public static let iconWidth: CGFloat = 24
+    public static let tileIconSpacing: CGFloat = 8
     public static let iconSpacing: CGFloat = 12
     public static let groupSpacing: CGFloat = 10
     public static let buttonHeight: CGFloat = 32
@@ -46,6 +47,10 @@ public enum Layout {
     /// Above the content when no camera keeps it away from the top edge.
     public static let freeTopPadding: CGFloat = 16
 
+    public static let compactMinimumScale: CGFloat = 0.8
+
+    private static let tileWidth: CGFloat = 98
+    private static let largeTileWidth: CGFloat = 132
     private static let menuBarGap: CGFloat = 4
     private static let compactSide: CGFloat = 52
     private static let largeCompactSide: CGFloat = 64
@@ -62,8 +67,14 @@ public enum Layout {
         return switch state.presentation {
         case .open: .open
         case .peek: .peek
-        case .closed: state.hud == nil ? .idle : .hud
+        case .closed: state.hud != nil ? .hud : state.glance.activity != nil ? .compact : .idle
         }
+    }
+
+    /// One row when each tile has the room for its texts, otherwise two columns.
+    public static func tileColumns(count: Int, largerText: Bool) -> Int {
+        let room = openWidth - 2 * openSidePadding - CGFloat(count - 1) * sectionSpacing
+        return room / CGFloat(count) >= (largerText ? largeTileWidth : tileWidth) ? count : 2
     }
 
     /// The room for the Back button on one side of the camera.

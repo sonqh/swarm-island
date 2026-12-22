@@ -181,7 +181,11 @@ final class PanelPresenter {
     /// Below the menu bar nothing is visible while the island is closed.
     private func hidesClosedIsland(at place: Place) -> Bool {
         guard case .menuBar = place else { return false }
-        return Layout.mode(for: store.state) == .idle
+        return isClosed(store.state)
+    }
+
+    private func isClosed(_ state: IslandState) -> Bool {
+        [.idle, .compact].contains(Layout.mode(for: state))
     }
 
     private func hideClosedIsland() {
@@ -207,7 +211,7 @@ final class PanelPresenter {
         guard !isStopped, drawing == revision, let place else { return }
         settledRevision = drawing
         // The state can be newer than the drawing, so take the size of what the shape shows.
-        if case .menuBar = place, Layout.mode(for: island.state) == .idle {
+        if case .menuBar = place, isClosed(island.state) {
             return hideClosedIsland()
         }
         let frame = place.frame(for: size(of: island, at: place))

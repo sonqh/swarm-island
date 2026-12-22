@@ -11,6 +11,12 @@
             scene("idle", .closed),
             scene("peek", .peek),
             scene("hud", hud: ("Added to Shelf", "Plan.pdf")),
+            scene("compact-timer", timer: .running(until: tenFifty)),
+            scene("compact-meeting", meetings: [catchUp]),
+            scene("compact-large", timer: .paused(remaining: 724), largerText: true),
+            scene("peek-timer", .peek, timer: .running(until: tenFifty), meetings: [catchUp], now: ten),
+            scene("peek-also", .peek, timer: .finished(at: tenFifty), meetings: [catchUp]),
+            scene("home-finished", .open(.home), timer: .finished(at: tenFifty)),
             scene("home-empty", .open(.home)),
             scene("home-empty-large", .open(.home), largerText: true),
             scene("timer-presets", .open(.timer)),
@@ -37,6 +43,10 @@
                 view: AnyView(SettingsView(settings: IslandSettings(), loginItem: .off, page: .privacy))),
         ]
 
+        private static let ten = Date(timeIntervalSinceReferenceDate: 10 * 3600)
+        private static let tenThirty = Date(timeIntervalSinceReferenceDate: 10.5 * 3600)
+        private static let catchUp = Meeting(
+            id: "a", title: "Team catch-up", start: tenThirty, end: tenThirty.addingTimeInterval(1800))
         private static let tenFifty = Date(timeIntervalSinceReferenceDate: 10 * 3600 + 50 * 60)
         private static let clock = ClockFormat(locale: Locale(identifier: "en_GB"), timeZone: .gmt)
 
@@ -44,7 +54,8 @@
         private static func scene(
             _ name: String, _ presentation: Presentation = .closed,
             hud: (title: String, detail: String)? = nil,
-            timer: FocusTimer.Phase? = nil, hasEndedTimer: Bool = false, largerText: Bool = false,
+            timer: FocusTimer.Phase? = nil, meetings: [Meeting] = [], now: Date = tenThirty,
+            hasEndedTimer: Bool = false, largerText: Bool = false,
             isBelowMenuBar: Bool = false
         ) -> IslandScene {
             var state = IslandState()
@@ -54,6 +65,8 @@
                 Hud(symbol: .done, title: $0.title, detail: $0.detail, until: .distantFuture)
             }
             state.timer = timer.map { FocusTimer(kind: .focus, duration: 1500, phase: $0) }
+            state.meetings = meetings
+            state.glance = Glance(state, now: now)
             if hasEndedTimer {
                 state.endedTimer = EndedTimer(
                     FocusTimer(kind: .focus, duration: 1500, phase: .paused(remaining: 600)))

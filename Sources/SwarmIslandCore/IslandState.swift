@@ -23,9 +23,11 @@ public enum Presentation: Equatable, Sendable {
 public struct IslandSettings: Codable, Equatable, Sendable {
     public enum ShortcutChoice: String, Codable, Sendable { case optionSpace, controlOptionSpace }
     public enum Placement: String, Codable, Sendable { case automatic, menuBar }
+    public enum ClosedIsland: String, Codable, Sendable { case automatic, music, meeting, timer }
 
     public var shortcut = ShortcutChoice.optionSpace
     public var placement = Placement.automatic
+    public var closedIsland = ClosedIsland.automatic
     public var largerText = false
     public var privateMode = false
     public var quietMode = false
@@ -37,6 +39,7 @@ public struct IslandSettings: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         shortcut = try values.decodeIfPresent(ShortcutChoice.self, forKey: .shortcut) ?? shortcut
         placement = try values.decodeIfPresent(Placement.self, forKey: .placement) ?? placement
+        closedIsland = try values.decodeIfPresent(ClosedIsland.self, forKey: .closedIsland) ?? closedIsland
         largerText = try values.decodeIfPresent(Bool.self, forKey: .largerText) ?? largerText
         privateMode = try values.decodeIfPresent(Bool.self, forKey: .privateMode) ?? privateMode
         quietMode = try values.decodeIfPresent(Bool.self, forKey: .quietMode) ?? quietMode
@@ -56,6 +59,10 @@ public struct IslandState: Equatable, Sendable {
     public var isDropTarget = false
     public var timer: FocusTimer?
     public var endedTimer: EndedTimer?
+    public var meetings: [Meeting] = []
+    public var joinedMeeting: Meeting.ID?
+    /// The reducer derives it from the timer, the meetings and the settings.
+    public var glance = Glance()
     /// The rows of Next. Home chooses them when it opens, and they stay until Home closes.
     public var next: [NextItem] = []
 
