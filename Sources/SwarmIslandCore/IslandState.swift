@@ -41,6 +41,8 @@ public struct IslandState: Equatable, Sendable {
     public var isLocked = false
     public var awaitingSystemPrompt = false
     public var settings = IslandSettings()
+    /// The rows of Next. Home chooses them when it opens, and they stay until Home closes.
+    public var next: [NextItem] = []
 
     public init() {}
 }
