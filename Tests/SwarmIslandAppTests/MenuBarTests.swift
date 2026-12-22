@@ -247,7 +247,8 @@ extension WindowTests {
             #expect(harness.panel.frame.width == 360)
             #expect(harness.panel.frame.height > 40)
 
-            harness.time.advance(by: 2.4)
+            harness.store.send(.unlocked)  // The first event sets the deadline.
+            harness.time.advance(by: .milliseconds(2400))
             await wait { !harness.panel.isVisible }
 
             #expect(!harness.panel.isVisible)

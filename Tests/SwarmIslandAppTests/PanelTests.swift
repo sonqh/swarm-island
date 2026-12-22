@@ -148,7 +148,8 @@ extension WindowTests {
             #expect(frame.height > 60)
             #expect(!harness.panel.isKeyWindow)
 
-            harness.time.advance(by: 2.4)
+            harness.store.send(.unlocked)  // The first event sets the deadline.
+            harness.time.advance(by: .milliseconds(2400))
             await wait { harness.panel.frame == idleFrame }
 
             #expect(harness.panel.frame == idleFrame)
