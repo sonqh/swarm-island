@@ -1,0 +1,43 @@
+{
+  "at": "2026-12-22T14:58:29.519Z",
+  "bundle_chars": 23984,
+  "diff": [
+    "Sources/SwarmIslandApp/SettingsWindow.swift",
+    "Sources/SwarmIslandCore/Layout.swift",
+    "Tests/SwarmIslandAppTests/PanelTests.swift",
+    "Tests/SwarmIslandAppTests/SnapshotTests.swift",
+    "Tests/SwarmIslandCoreTests/LayoutTests.swift",
+    "docs/lessons.md",
+    "docs/verification/003-app-shell.md",
+    "openspec/changes/003-app-shell/design.md"
+  ],
+  "files": {
+    "Sources/SwarmIslandApp/SettingsWindow.swift": "09c09eb8e15604a4afd544911e9b42aa3016234cc99a287d07b683816baba691",
+    "Sources/SwarmIslandCore/Layout.swift": "bb0eaea897d4c55374124e8cced1d265a74cafe768d1670778d7193b9f8aaeee",
+    "Tests/SwarmIslandAppTests/PanelTests.swift": "a868626d5f1a0d1103f4f514d16da07d1feb2de71ffe0e14497358baa96a5b10",
+    "Tests/SwarmIslandAppTests/SnapshotTests.swift": "89270ce9ce87276f25883bd539990f003bb67584827db754506527f7043ce857",
+    "Tests/SwarmIslandCoreTests/LayoutTests.swift": "c95b75925744e84967cbd16f7f1586fa5f588dbe1379ce42238e9e8804365287",
+    "docs/lessons.md": "062bef5c8035a7d103a9270554b7cc20c55fab3c4edca0877335c63ba1930e00",
+    "docs/verification/003-app-shell.md": "7c3d423fd6ea11ea0e4eddf6ed86e116f28dc0e97f53772ef39e0afa661ce806",
+    "openspec/changes/003-app-shell/design.md": "aba86508af409c1951c00b6271b6cd7e71dc0f504e4980ea1ad2fcec1e0902bf",
+    "scripts/check-record.mjs": "cd77c2b6acd9ab8eb913cf94322393c60ea10e6fc921426e75a76db32ddc788c"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-UI-001",
+    "REQ-UI-003",
+    "REQ-UI-006",
+    "REQ-UI-007",
+    "REQ-UI-009",
+    "REQ-RES-001"
+  ],
+  "started_at": "2026-12-22T14:04:44.223Z",
+  "task": "003/3.3",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "node scripts/check-record.mjs docs/verification/003-app-shell.md click-open shortcut-open escape-returns-typing click-outside close-without-flicker lock-unlock external-display full-screen voiceover reduce-motion quit-leaves-nothing idle-30-min",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "a591a231a253624b34711f3472712984ad66fe1a016becaef694fe79ddf6eec6"
+  }
+}
