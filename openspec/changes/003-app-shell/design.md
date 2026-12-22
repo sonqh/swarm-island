@@ -143,6 +143,17 @@ Names, constants and rules are the contract. The code blocks fix names and types
   }
   ```
 - D17 **App bundle.** `Support/Info.plist` has the bundle ID `io.github.sonqh.SwarmIsland`, `LSUIElement` true, `LSMinimumSystemVersion` 27.0 and version 0.1.0. `scripts/app.sh` runs `swift build -c release --arch arm64`, builds `dist/SwarmIsland.app` from the binary and the plist, and signs it with `codesign --force --options runtime --sign "${SIGN_IDENTITY:--}"`. The binary in the bundle is named `SwarmIsland`. `--run` opens the result. `--check` runs `codesign --verify --strict` and `plutil -lint`, starts the app, waits 3 seconds, checks that it still runs and quits it. An ad hoc signature changes with every build, so macOS forgets a calendar permission each time. Set `SIGN_IDENTITY` to an Apple Development certificate to keep it. Ignore `dist/` in Git. Refs: REQ-UI-008
+- D18 **Drive the real app.** An agent needs a way to use the app as a person does. `Benchmarks/drive.swift` runs with `swift Benchmarks/drive.swift <command>` and is never part of the app. It acts only on the process whose binary lies in `dist/SwarmIsland.app` of this checkout. It needs the macOS permissions Accessibility and Screen Recording for the terminal that runs it. The owner gives them by hand, and the app itself never asks for them. Refs: REQ-UI-006, REQ-UI-009
+  | Command | Effect |
+  | --- | --- |
+  | `doctor` | Print the process ID, the version, the visible windows of the app and both permissions. Exit 1 if one is missing. |
+  | `tree` | Print role, label, value, frame and focus of each accessibility element of the app as JSON |
+  | `hover`, `leave` | Move the pointer to the closed island or 200 points below it |
+  | `click <label>` | Click the center of the one element with this label. Exit 1 for no match or several. |
+  | `key <name>` | Press `escape`, `return`, `tab`, `up`, `down`, `back` or `shortcut` |
+  | `type <text>` | Type into the front window. Refuse if the front app is not TextEdit. |
+  | `shot <file>` | Save an image of the panel window only, never of the whole screen |
+  A step is a real pointer or key event with `CGEvent`. It never calls an accessibility action, because that would skip the path of the user. The skill `.claude/skills/verify-app/SKILL.md` has the sections Open, Doctor, Drive, Evidence and Cleanup. Its folder `features/` has one file for each feature. The file says what the feature is, how a user reaches it and which commands drive it. It also names the state that proves it and the known traps. Evidence goes to `Benchmarks/local/verify/`, which Git ignores. Cleanup quits only the process of this run and keeps the evidence.
 
 ## Risks / Trade-offs
 

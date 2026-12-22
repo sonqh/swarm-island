@@ -27,19 +27,11 @@ xcrun swift-format format --in-place --recursive Sources Tests Benchmarks
 xcrun swift-format lint --strict --recursive Sources Tests Benchmarks
 ```
 
-## Let Claude Code do a task
+## Let an agent do a task
 
-The plans are written so that Claude Sonnet can do one task without the conversation that led to them. `spec-ctx context <task>` prints the requirements, the scenarios and the decisions of a task, at most about 6000 tokens.
+[Work with agents](agents.md) explains the two ways to run a task, the level of freedom and the learning loop.
 
-1. Approve the plan of the change. `spec-ctx next --json` shows the question.
-2. Start a session in the repository on the Mac, for example with `claude --model sonnet`. Keep the effort at high.
-3. Type `/next-task`, or `/next-task 004/2.1` for one task.
-4. Read the report and the diff. Look at the images for a view. Commit the task.
-5. Type `/clear` and start the next task.
-
-Use a second worktree for a second task at the same time, and only if both tasks change different files. Read a task yourself first when its last line needs a check on a Mac.
-
-The project settings in `.claude/settings.json` allow the test and check commands without a question. They ask before a plan approval is recorded. A hook formats Swift files and lints Markdown after each edit.
+The project settings in `.claude/settings.json` allow the test and check commands without a question. They ask before a plan approval is recorded and before the settings, the hooks or the rule checker change. A hook formats Swift files, lints Markdown and checks the project rules after each edit.
 
 ## Measure a process
 
