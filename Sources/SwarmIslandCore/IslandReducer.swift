@@ -1,12 +1,29 @@
 // Implements: REQ-UI-001
 // Implements: REQ-UI-006
 // Implements: REQ-UI-007
+// Implements: REQ-HOME-002
 import Foundation
 
 public enum IslandReducer {
     private static let hoverDelay: TimeInterval = 0.180
 
     public static func reduce(_ state: inout IslandState, _ event: IslandEvent, now: Date) -> [IslandEffect] {
+        let wasHome = state.presentation == .open(.home)
+        let effects = handle(&state, event, now: now)
+        if state.presentation != .open(.home) {
+            state.next = []
+        } else if wasHome {
+            state.next = NextList.extended(state.next, with: candidates(state))
+        } else {
+            state.next = NextList.pick(candidates(state))
+        }
+        return effects
+    }
+
+    /// What each feature offers to Next. The first feature with an item is Meetings.
+    private static func candidates(_ state: IslandState) -> [NextItem] { [] }
+
+    private static func handle(_ state: inout IslandState, _ event: IslandEvent, now: Date) -> [IslandEffect] {
         settle(&state, now: now)
 
         switch event {
