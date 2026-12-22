@@ -5,6 +5,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | Mistake | Seen in | Level | Guard |
 | --- | --- | --- | --- |
 | A test command passed although its filter matched no test | PR 2 | test | `scripts/test.sh` |
+| The plan took the same process and terminal device as proof that the assistant has the keyboard, but Ctrl-Z gives it to the shell | 007/D10 | judgment | Before a design sends the user to another program, check who gets the next key in each state of that program |
 | A Markdown file with a hard finding reached CI | PR 4 | lint | `.claude/hooks/after-edit.sh` runs the linter after each edit |
 | A guide contained a command that does not run | PR 5 | judgment | Run each command once before you write it in a document |
 | A stacked PR showed a false conflict after its base was merged | PR 5 | judgment | Merge `main` into the stacked branch as soon as its base is merged |

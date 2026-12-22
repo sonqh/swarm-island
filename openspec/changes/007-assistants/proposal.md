@@ -31,6 +31,7 @@ This is the last part of the first release. The everyday features work without i
 - It runs last. The shell and the panel moved to change 003, the daily limits to change 006.
 - A signal from a real provider process is "reported" and reads "Claude needs you". The owner agreed on 2026-12-22.
 - Requests clear on the next event of the task. The process lookup finds the terminal. The owner agreed on 2026-12-22.
+- The app opens a tab only while the assistant is in the foreground of its terminal. After Ctrl-Z, the shell would run what the user types. The owner agreed on 2026-12-22.
 - Snapshots, live streams, sequence numbers and reserved queue slots left the plan. They served a connected adapter, and the first release has none. Bring them back with that adapter.
 - Trials with ten other people moved behind the first release.
 

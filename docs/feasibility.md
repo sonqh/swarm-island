@@ -18,7 +18,7 @@ Stop at once if a hook appears in another project or a native prompt no longer s
 
 `Benchmarks/probe/probe.mjs` is the command of each trial hook. It gets the provider and the event as arguments, reads the JSON from standard input and appends one line to `Benchmarks/local/probe.jsonl`. It prints nothing and exits with code 0.
 
-It records the event name, the time, its own run time, and each key with the type and the size of its value. It also records the process chain: process ID, parent, name, path, terminal device, and the team and identifier of the signature. It never records a value of a prompt, command, path or answer. `--hold <seconds>` keeps the process alive, to see what happens to a waiting hook.
+It records the event name, the time, its own run time, and each key with the type and the size of its value. It also records the process chain: process ID, parent, name, path, terminal device, and the team and identifier of the signature. For each process it adds the process group and the foreground group of its terminal. It never records a value of a prompt, command, path or answer. `--hold <seconds>` keeps the process alive, to see what happens to a waiting hook.
 
 ## Order
 
@@ -44,10 +44,13 @@ It records the event name, the time, its own run time, and each key with the typ
 | `tty` | Compare the device with `tty` in the tab | The same device |
 | `tab-focus` | Open two tabs in two windows and run the script of 007/D10 | The right tab gets the keyboard |
 | `tab-refused` | End the session, then run the script again | The focus stays |
+| `tab-suspended` | Press Ctrl-Z in the session, compare the two process groups, then try the route of 007/D10 | The groups differ and the focus stays |
+| `foreground-tool` | Compare the two groups while a prompt waits and during the 60 seconds of `answer-event` | The groups are the same each time |
+| `tmux-suspended` | Suspend the assistant in a pane, then in a second try the only tmux client. Try the route of 007/D11 each time | The focus and the selected pane stay |
 | `prompt-visible` | Run the probe with `--hold 30` for `PermissionRequest` | If the terminal shows its prompt during the wait, and if an answer ends the probe |
 | `tool-delay-ms` | Run 20 small tool calls without a hook and with an async hook | The median difference |
 | `cleanup` | Remove the hooks and compare the files | No difference |
 
 ## After the trial
 
-Write one record per provider from the [template](verification/template.md). Mark a missing event as `Not supported` and say how you tried it. Then correct the tables D1 and D3 in the [design](../openspec/changes/007-assistants/design.md). If `permission-event` or `process-chain` fails for a provider, ask the owner whether that provider stays in the first release.
+Write one record per provider from the [template](verification/template.md). Mark a missing event as `Not supported` and say how you tried it. Then correct the tables D1 and D3 in the [design](../openspec/changes/007-assistants/design.md). If `permission-event` or `process-chain` fails for a provider, ask the owner whether that provider stays in the first release. If `tab-suspended` or `tmux-suspended` fails, leave that route out. If `foreground-tool` fails, stop and ask the owner.

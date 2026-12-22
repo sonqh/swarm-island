@@ -34,7 +34,7 @@ The app SHALL only observe and navigate. No code path answers a request, returns
 
 ### Requirement: REQ-INT-003 Terminal route
 
-The app SHALL open a tab only if exactly one tab has the terminal device of the provider process. That process must still run. The app checks both again after the click. The hook text never selects a target. If a check fails, the focus stays and the app shows how to find the task.
+The app SHALL open a tab only if exactly one tab has the terminal device of the provider process. That process must still run in the foreground of that device. The app checks all of this again after the click. The hook text never selects a target. If a check fails, the focus stays and the app shows how to find the task.
 
 #### Scenario: SCN-INT-003-1 Real route
 
@@ -55,6 +55,16 @@ The app SHALL open a tab only if exactly one tab has the terminal device of the 
 
 - **WHEN** the user refuses the Automation permission for Terminal
 - **THEN** the app opens no tab, explains the setting and offers to open Terminal
+
+#### Scenario: SCN-INT-003-9 Suspended assistant
+
+- **WHEN** the user suspends the assistant with Ctrl-Z and then selects Open
+- **THEN** the focus stays and the app shows how to find the task
+
+#### Scenario: SCN-INT-003-10 Suspended tmux client
+
+- **WHEN** the assistant runs in a tmux pane, the user suspends the only tmux client and then selects Open
+- **THEN** the focus and the selected pane stay, and the app shows how to find the task
 
 ### Requirement: REQ-INT-004 Reversible configuration
 

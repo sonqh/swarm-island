@@ -50,8 +50,11 @@
     "asked_at": "2026-12-22T06:20:34.436Z",
     "task": "007-assistants",
     "text": "New plan for the assistants, last in the first release: the trial with the scope approved on 2026-12-22, then the hook helper, the marker, messages, the exact terminal tab and setup. Snapshots, streams and reserved slots left the earlier plan. Approve to start?",
-    "status": "open",
-    "stage": "plan"
+    "status": "resolved",
+    "stage": "plan",
+    "verdict": "approved",
+    "answer": "Owner approved the plan for change 007 on 2026-12-22, with the foreground check of PR 9. The plans for 004, 005 and 006 stay open.",
+    "resolved_at": "2026-12-22T13:54:55.370Z"
   },
   {
     "n": 7,
