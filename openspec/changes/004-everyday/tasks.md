@@ -17,7 +17,7 @@ Start after change 003 is archived. Each feature has a logic task, then a system
 
 - [x] 3.1 Write the Shelf state from D9 and the messages from D12. Test the limit, duplicates, a rejected drop, remove and undo at each position. [REQ-SHELF-001] [REQ-SHELF-004] Verify: `bash scripts/test.sh --filter ShelfTests`
 - [x] 3.2 Write the file references from D9 with real files in a temporary folder. Test a rename, a move, a deletion, a folder without read permission and two hard links. [REQ-SHELF-001] [REQ-SHELF-003] Verify: `bash scripts/test.sh --filter FileReferencesTests`
-- [ ] 3.3 Write the drop target from D10. Test the pasteboard rules with a private `NSPasteboard`. [REQ-SHELF-002] [REQ-SHELF-001] Verify: `bash scripts/test.sh --filter DropTargetTests`
+- [x] 3.3 Write the drop target from D10. Test the pasteboard rules with a private `NSPasteboard`. [REQ-SHELF-002] [REQ-SHELF-001] Verify: `bash scripts/test.sh --filter DropTargetTests`
 - [ ] 3.4 Write the Shelf screen, the drag out, Copy, Share, Show in Finder and Remove from D11. Test the enabled state of each button and the pasteboard content after Copy. [REQ-SHELF-003] [REQ-SHELF-004] Verify: `bash scripts/test.sh --filter ShelfViewTests`
 
 ## 4. Meetings

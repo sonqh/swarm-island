@@ -1,0 +1,61 @@
+{
+  "at": "2026-12-22T17:42:22.745Z",
+  "bundle_chars": 19385,
+  "diff": [
+    "Sources/SwarmIslandApp/DropTarget.swift",
+    "Sources/SwarmIslandApp/DropView.swift",
+    "Sources/SwarmIslandApp/IslandPanel.swift",
+    "Sources/SwarmIslandApp/IslandView.swift",
+    "Sources/SwarmIslandApp/PanelPresenter.swift",
+    "Sources/SwarmIslandApp/Scenes.swift",
+    "Sources/SwarmIslandApp/Theme.swift",
+    "Sources/SwarmIslandCore/IslandReducer.swift",
+    "Sources/SwarmIslandCore/IslandState.swift",
+    "Sources/SwarmIslandCore/Layout.swift",
+    "Sources/SwarmIslandCore/Shelf.swift",
+    "Sources/SwarmIslandSystem/FileReferences.swift",
+    "Tests/SwarmIslandAppTests/DropTargetTests.swift",
+    "Tests/SwarmIslandAppTests/SnapshotTests.swift",
+    "Tests/SwarmIslandCoreTests/LayoutTests.swift",
+    "Tests/SwarmIslandCoreTests/ReducerTests.swift",
+    "Tests/SwarmIslandCoreTests/ShelfTests.swift",
+    "Tests/SwarmIslandSystemTests/FileReferencesTests.swift",
+    "docs/lessons.md"
+  ],
+  "files": {
+    "Sources/SwarmIslandApp/DropTarget.swift": "ddcd718d10ef968b9f81a9a01bba1bf3e0760ceb30756c5e2e917950229143a5",
+    "Sources/SwarmIslandApp/DropView.swift": "0b281fd3f3a5c7f301076093474f49bd05d34b8c002e734a9872691e2005c18b",
+    "Sources/SwarmIslandApp/IslandPanel.swift": "cefafabe6b9d79b05d20ef7ffbe5f4bd9c5d3e106393b42e77ec53b3b9cc99cc",
+    "Sources/SwarmIslandApp/IslandView.swift": "8cdfb8cb1d5f54fd090b996db0dd9d9144b02a5956f06a9dc9713728ccb9ab2d",
+    "Sources/SwarmIslandApp/PanelPresenter.swift": "ee7baddfb822cf17efdde26bc66189d105a92d723fa884e80cc9c1c31d1b8513",
+    "Sources/SwarmIslandApp/Scenes.swift": "bd3ea8192167afb3946622ad6be317cef5bc6cec58d80e47ed51275dd811a20d",
+    "Sources/SwarmIslandApp/Theme.swift": "815882730d509b4c5297021d78ec215e4244842395aba840476a882c611dd9d0",
+    "Sources/SwarmIslandCore/IslandReducer.swift": "9651983ee2e974ad3595e8db590907c836963c007c0e1c8e5c5fb66da3aee203",
+    "Sources/SwarmIslandCore/IslandState.swift": "6250b3faea3b701d10e616cbd374aba3bb21ed89872ef9380965a1b1a3f7e060",
+    "Sources/SwarmIslandCore/Layout.swift": "3ea9d820b6a6a4eb8d2b87f01a44fc016ba497d3f4c54d9ab9ba264a63f1786b",
+    "Sources/SwarmIslandCore/Shelf.swift": "7b558d9974765ffa83ea041f8fe968f2c5f45088697776419fabf474915ec3fa",
+    "Sources/SwarmIslandSystem/FileReferences.swift": "ee770faf94eb40fe4cad96f1bf0f72214bdfa49f271e35221ada11266821eea7",
+    "Tests/SwarmIslandAppTests/DropTargetTests.swift": "985710c52da75b416bb0926e5614de2567475fca0a8250ff9be8d8438895fe48",
+    "Tests/SwarmIslandAppTests/SnapshotTests.swift": "e6373ba00ad9aa0579b2b1ae36c0f1e422c9950d3741b38be0ab959431e39733",
+    "Tests/SwarmIslandCoreTests/LayoutTests.swift": "41b9d791dbb06f8c155533dab42465dd8e08e930294cd3528b5a90e77d82698e",
+    "Tests/SwarmIslandCoreTests/ReducerTests.swift": "c1afa22ba78c79a22285addfe3c720fec0b125e51b0d39d49f8e425091a58435",
+    "Tests/SwarmIslandCoreTests/ShelfTests.swift": "9d98ac90defe370ead065a25ad373338b282008fc9b46238d5f565f6a22fc211",
+    "Tests/SwarmIslandSystemTests/FileReferencesTests.swift": "a64625ce02160d5830319201e06b56bcfb71e93444a52dad9311a248c0e40bd9",
+    "docs/lessons.md": "6eae8695f822394dc0bf65cefc41ecd95b27fee35ec5ee2884ee1bc89652dc09",
+    "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-SHELF-002",
+    "REQ-SHELF-001"
+  ],
+  "started_at": "2026-12-22T17:28:58.712Z",
+  "task": "004/3.3",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "bash scripts/test.sh --filter DropTargetTests",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "8e3c78ef856130d2a799e34dcb11381459a404ac47605d65a0933addbbc3620d"
+  }
+}
