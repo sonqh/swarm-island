@@ -8,38 +8,35 @@ import Testing
 extension WindowTests {
     @MainActor @Suite(.serialized)
     struct ProbeTests {
-        @Test(arguments: ["direct", "after panel", "after panel, later turn", "panel stays key", "ignoring"])
+        @Test(arguments: ["once", "key again", "regular"])
         func activation(way: String) async {
             _ = NSApplication.shared
-            NSApp.setActivationPolicy(.accessory)
-            let panel = IslandPanel()
-            panel.setFrame(CGRect(x: 100, y: 100, width: 200, height: 100), display: true)
+            NSApp.setActivationPolicy(way == "regular" ? .regular : .accessory)
+            let front = NSWorkspace.shared.frontmostApplication
             let window = NSWindow(
                 contentRect: CGRect(x: 100, y: 300, width: 200, height: 100), styleMask: [.titled, .closable],
                 backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
-            var log = ["start active \(NSApp.isActive)"]
-            if way.contains("panel") {
-                panel.orderFrontRegardless()
-                panel.takeKeyboard()
-                log.append("panel key \(panel.isKeyWindow) active \(NSApp.isActive)")
-                if way != "panel stays key" { panel.returnKeyboard() }
-                log.append("returned, active \(NSApp.isActive)")
-            }
-            if way.contains("later") {
-                await wait(until: { !NSApp.isActive }, turns: 100)
-                log.append("later, active \(NSApp.isActive)")
-            }
-            if way == "ignoring" { NSApp.activate(ignoringOtherApps: true) } else { NSApp.activate() }
+            var log = ["front \(front?.bundleIdentifier ?? "none") finished \(NSRunningApplication.current.isFinishedLaunching) running \(NSApp.isRunning)"]
+            NSApp.activate()
             window.makeKeyAndOrderFront(nil)
-            log.append("at once key \(window.isKeyWindow)")
-            await wait(until: { window.isKeyWindow }, turns: 100)
-            log.append(
-                "end key \(window.isKeyWindow) running \(NSRunningApplication.current.isActive) front \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "none")"
-            )
+            window.orderFrontRegardless()
+            NSApp.activate(ignoringOtherApps: true)
+            await wait(until: { window.isKeyWindow }, turns: 200)
+            log.append("key \(window.isKeyWindow) app \(NSApp.isActive) running \(NSRunningApplication.current.isActive)")
+            if way == "key again" {
+                window.makeKey()
+                await wait(until: { window.isKeyWindow }, turns: 100)
+                log.append("again key \(window.isKeyWindow) app \(NSApp.isActive)")
+            }
             window.close()
-            panel.hide()
-            await wait(until: { !NSApp.isActive }, turns: 100)
+            if let front {
+                NSApp.yieldActivation(to: front)
+                log.append("back \(front.activate(from: .current))")
+            }
+            await wait(until: { !NSRunningApplication.current.isActive }, turns: 200)
+            log.append("end running \(NSRunningApplication.current.isActive) front \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "none")")
+            NSApp.setActivationPolicy(.accessory)
             Issue.record("PROBE \(way): \(log.joined(separator: "; "))")
         }
     }
