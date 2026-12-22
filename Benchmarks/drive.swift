@@ -61,9 +61,13 @@ func windows(of pid: pid_t) -> [Window] {
     }
 }
 
-func panel() -> Window {
+func panels() -> [Window] {
     let layer = NSWindow.Level.mainMenu.rawValue + 1
-    let found = windows(of: app().processIdentifier).filter { $0.layer == layer }
+    return windows(of: app().processIdentifier).filter { $0.layer == layer }
+}
+
+func panel() -> Window {
+    let found = panels()
     guard found.count == 1 else { stop(1, "expected one panel on screen, found \(found.count)") }
     return found[0]
 }
@@ -169,15 +173,19 @@ func type(_ text: String) {
     guard !codes.isEmpty, codes.allSatisfy({ $0 != nil }) else {
         stop(2, "type takes the letters a to z and spaces")
     }
+    // TextEdit stays in front while the island is open, but the keys go to the island.
+    guard !panelHasKeyboard() else { stop(1, "the island has the keyboard, so nothing was typed") }
+    guard let start = textBeforeCursor()?.count else { stop(1, "no text field of TextEdit has the keyboard") }
     for code in codes.compactMap({ $0 }) { press(code) }
     usleep(5 * step)
-    guard let before = lengthBefore(text) else { stop(1, "the text did not arrive in TextEdit") }
-    print("typed \"\(text)\" after \(before) characters")
+    guard let now = textBeforeCursor(), now.count == start + text.count, now.hasSuffix(text) else {
+        stop(1, "the text did not arrive in TextEdit")
+    }
+    print("typed \"\(text)\" after \(start) characters")
 }
 
-/// The length of the text in front of `text`, if the cursor of TextEdit stands behind `text`. It prints
-/// nothing else of the document.
-func lengthBefore(_ text: String) -> Int? {
+/// Never print it, because the document can belong to the user.
+func textBeforeCursor() -> String? {
     guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
         let field = attribute(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute),
         CFGetTypeID(field) == AXUIElementGetTypeID()
@@ -191,8 +199,7 @@ func lengthBefore(_ text: String) -> Int? {
         // rule-ok: unsafe D18, Swift has no conditional cast to a CF type and the type ID is checked above
         AXValueGetValue(selected as! AXValue, .cfRange, &range)
     else { return nil }
-    let before = (value as NSString).substring(to: min(range.location, (value as NSString).length))
-    return before.hasSuffix(text) ? before.count - text.count : nil
+    return (value as NSString).substring(to: min(range.location, (value as NSString).length))
 }
 
 /// Real key codes of a US keyboard, because an input method reads the code and not the text of an event.
@@ -213,13 +220,22 @@ func shortcutFlags() -> CGEventFlags {
 
 /// The open island has the keyboard while another app stays in front. The settings make the app active.
 func hasKeyboard() -> Bool {
-    if app().isActive { return true }
-    let frame = panel().frame
-    return elements().contains { $0.isFocused && $0.role != kAXWindowRole && frame.contains($0.frame) }
+    app().isActive || panelHasKeyboard()
+}
+
+func panelHasKeyboard() -> Bool {
+    let panels = panels()
+    return elements().contains { element in
+        element.isFocused && element.role != kAXWindowRole
+            && panels.contains { $0.frame.contains(element.frame) }
+    }
 }
 
 func key(_ name: String) {
-    if name == "shortcut" { return press(49, shortcutFlags()) }
+    if name == "shortcut" {
+        _ = app()  // Without the app, the keys would reach the app of the user.
+        return press(49, shortcutFlags())
+    }
     let keys: [String: (CGKeyCode, CGEventFlags)] = [
         "escape": (53, []), "return": (36, []), "tab": (48, []), "up": (126, []), "down": (125, []),
         "back": (33, .maskCommand),
@@ -263,7 +279,22 @@ func tree() throws {
 func click(label: String) {
     let found = elements().filter { $0.label == label && !$0.frame.isEmpty }
     guard found.count == 1 else { stop(1, "expected one element \"\(label)\", found \(found.count)") }
-    click(CGPoint(x: found[0].frame.midX, y: found[0].frame.midY))
+    let point = CGPoint(x: found[0].frame.midX, y: found[0].frame.midY)
+    guard owner(at: point) == app().processIdentifier else {
+        stop(1, "another app covers \"\(label)\", so nothing was clicked")
+    }
+    click(point)
+}
+
+/// The process that would get a click at this point.
+func owner(at point: CGPoint) -> pid_t? {
+    var element: AXUIElement?
+    var pid: pid_t = 0
+    let all = AXUIElementCreateSystemWide()
+    guard AXUIElementCopyElementAtPosition(all, Float(point.x), Float(point.y), &element) == .success,
+        let element, AXUIElementGetPid(element, &pid) == .success
+    else { return nil }
+    return pid
 }
 
 func shot(_ file: String) throws {
