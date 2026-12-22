@@ -2,14 +2,14 @@
 import Foundation
 
 public enum Screen: String, Equatable, Sendable {
-    case home, timer
+    case home, shelf, timer
     /// The form for a custom time, on top of the Timer screen.
     case customTimer
 
     public var parent: Screen? {
         switch self {
         case .home: nil
-        case .timer: .home
+        case .shelf, .timer: .home
         case .customTimer: .timer
         }
     }
@@ -59,6 +59,7 @@ public struct IslandState: Equatable, Sendable {
     public var isDropTarget = false
     public var timer: FocusTimer?
     public var endedTimer: EndedTimer?
+    public var shelf = Shelf()
     public var meetings: [Meeting] = []
     public var joinedMeeting: Meeting.ID?
     /// The reducer derives it from the timer, the meetings and the settings.
@@ -88,6 +89,7 @@ public enum IslandEvent: Equatable, Sendable {
     case locked, unlocked, displayChanged, clockChanged
     case settingsChanged(IslandSettings)
     case timer(TimerEvent)
+    case shelf(ShelfEvent)
 }
 
 public enum IslandEffect: Equatable, Sendable {

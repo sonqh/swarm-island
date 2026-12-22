@@ -22,6 +22,7 @@ public enum IslandReducer {
         } else {
             state.next = NextList.pick(candidates(state))
         }
+        if state.presentation != .open(.shelf) { state.shelf.endVisit() }
         state.glance = Glance(state, now: now)
         return effects
     }
@@ -87,6 +88,8 @@ public enum IslandReducer {
                 return [.saveSettings(settings)]
             }
         case .timer(let event):
+            state.handle(event, now: now)
+        case .shelf(let event):
             state.handle(event, now: now)
         case .deadline, .clockChanged:
             break  // They only settle.

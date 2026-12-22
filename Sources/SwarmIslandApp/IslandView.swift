@@ -126,6 +126,7 @@ struct IslandView: View {
     private func content(of screen: Screen) -> some View {
         switch screen {
         case .home: HomeView(timer: state.timer, send: send, onSettings: onSettings)
+        case .shelf: EmptyView()
         case .timer: TimerView(timer: state.timer, ended: state.endedTimer, send: send)
         case .customTimer: CustomTimerView(send: send)
         }
@@ -206,6 +207,7 @@ extension Screen {
     var title: String {
         switch self {
         case .home: "Home"
+        case .shelf: "Shelf"
         case .timer, .customTimer: "Timer"
         }
     }
