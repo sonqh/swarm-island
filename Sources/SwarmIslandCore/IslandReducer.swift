@@ -53,13 +53,18 @@ public enum IslandReducer {
                 return openHome(&state)
             }
         case .escape:
-            if state.presentation != .closed {
+            // The form is a step of its screen, so the first Escape leaves only the form.
+            if state.presentation == .open(.customTimer) {
+                state.presentation = .open(.timer)
+            } else if state.presentation != .closed {
                 return close(&state)
             }
         case .back:
-            if case .open(let screen) = state.presentation, screen != .home {
-                state.presentation = .open(.home)
+            if case .open(let screen) = state.presentation, let parent = screen.parent {
+                state.presentation = .open(parent)
             }
+        case .show(let screen):
+            if isOpen(state) { state.presentation = .open(screen) }
         case .lostKeyboard:
             if isOpen(state), !state.awaitingSystemPrompt {
                 return close(&state)
@@ -80,9 +85,8 @@ public enum IslandReducer {
             }
         case .timer(let event):
             state.handle(event, now: now)
-        case .deadline, .clockChanged, .show:
-            // `deadline` and `clockChanged` only settle. The table has no row for `show`.
-            break
+        case .deadline, .clockChanged:
+            break  // They only settle.
         }
         return []
     }

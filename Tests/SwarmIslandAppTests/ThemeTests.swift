@@ -34,7 +34,9 @@ struct ThemeTests {
 
     // Covers: SCN-UI-009-2
     @Test func theTextOfThePrimaryButtonIsLegible() {
-        #expect(contrast(Theme.onPrimary, Theme.primary) >= 4.5)
+        for surface in [Theme.primary, Theme.primaryHover] {
+            #expect(contrast(Theme.onPrimary, surface) >= 4.5)
+        }
     }
 
     // Covers: REQ-UI-009

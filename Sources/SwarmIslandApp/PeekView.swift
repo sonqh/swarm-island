@@ -3,15 +3,13 @@ import SwarmIslandCore
 import SwiftUI
 
 struct PeekView: View {
-    var largerText = false
-
     var body: some View {
         VStack(alignment: .leading, spacing: Layout.lineSpacing) {
             Text("SwarmIsland")
-                .font(Theme.font(.row, largerText: largerText))
+                .islandText(.row)
                 .foregroundStyle(Theme.text.color)
             Text("Click to open Home")
-                .font(Theme.font(.detail, largerText: largerText))
+                .islandText(.detail)
                 .foregroundStyle(Theme.secondary.color)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

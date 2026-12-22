@@ -13,7 +13,7 @@ struct IslandView: View {
     var revision = 0
     /// Replaces the setting of macOS in a test.
     var reducesMotion: Bool?
-    var onClick: () -> Void = {}
+    var send: (IslandEvent) -> Void = { _ in }
     var onSettings: () -> Void = {}
     var onSettled: @MainActor () -> Void = {}
 
@@ -38,6 +38,7 @@ struct IslandView: View {
             .padding(.horizontal, concaveRadius)
             .background(Theme.background.color)
             .clipShape(shape)
+            .environment(\.largerText, largerText)
             .onAppear { drawn = state }
             .onChange(of: Drawing(state: state, revision: revision)) { _, next in
                 move(to: next.state)
@@ -69,43 +70,80 @@ struct IslandView: View {
     private func content(for mode: IslandMode) -> some View {
         switch mode {
         case .idle, .compact, .drop:
-            Button(action: onClick) {
+            Button { send(.clicked) } label: {
                 band.contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("SwarmIsland")
         case .hud:
-            Button(action: onClick) {
+            Button { send(.clicked) } label: {
                 VStack(spacing: 0) {
                     if isBelowMenuBar {
                         Color.clear.frame(height: Layout.freeTopPadding - Layout.peekTopPadding)
                     } else {
                         band
                     }
-                    if let hud = (drawn ?? state).hud { HudView(hud: hud, largerText: largerText) }
+                    if let hud = (drawn ?? state).hud { HudView(hud: hud) }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         case .peek:
-            Button(action: onClick) {
+            Button { send(.clicked) } label: {
                 VStack(spacing: 0) {
                     band
-                    PeekView(largerText: largerText)
+                    PeekView()
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         case .open:
-            VStack(spacing: 0) {
-                if isBelowMenuBar {
-                    Color.clear.frame(height: Layout.freeTopPadding)
-                } else {
-                    band.padding(.bottom, Layout.openTopPadding)
+            if case .open(let screen) = (drawn ?? state).presentation {
+                VStack(spacing: 0) {
+                    top(of: screen)
+                    content(of: screen)
                 }
-                HomeView(largerText: largerText, onSettings: onSettings)
             }
         }
+    }
+
+    @ViewBuilder
+    private func content(of screen: Screen) -> some View {
+        switch screen {
+        case .home: HomeView(onSettings: onSettings)
+        case .timer: TimerView(timer: state.timer, ended: state.endedTimer, send: send)
+        case .customTimer: CustomTimerView(send: send)
+        }
+    }
+
+    /// The space above a screen. Beside the camera it has the Back button.
+    @ViewBuilder
+    private func top(of screen: Screen) -> some View {
+        if let parent = screen.parent {
+            band
+                .frame(minHeight: Layout.buttonHeight)
+                .overlay(alignment: .leading) { backButton(to: parent) }
+                .padding(.top, isBelowMenuBar ? Layout.rowVerticalPadding : 0)
+                .padding(.bottom, isBelowMenuBar ? 0 : Layout.openTopPadding)
+        } else if isBelowMenuBar {
+            Color.clear.frame(height: Layout.freeTopPadding)
+        } else {
+            band.padding(.bottom, Layout.openTopPadding)
+        }
+    }
+
+    private func backButton(to parent: Screen) -> some View {
+        IslandButton(look: .plain) {
+            send(.back)
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                Label(parent.title, systemImage: "chevron.left").lineLimit(1)
+                Image(systemName: "chevron.left")
+            }
+        }
+        .accessibilityLabel("Back to \(parent.title)")
+        .frame(maxWidth: Layout.backWidth(camera: camera), alignment: .leading)
+        .padding(.leading, Layout.openSidePadding - Layout.plainButtonSidePadding)
     }
 
     /// The strip beside the camera. Content starts below it, so no text crosses the camera.
@@ -146,5 +184,14 @@ private struct IslandShape: Shape {
                         height: 2 * concaveRadius)))
         }
         return rounded.union(strip)
+    }
+}
+
+extension Screen {
+    var title: String {
+        switch self {
+        case .home: "Home"
+        case .timer, .customTimer: "Timer"
+        }
     }
 }

@@ -14,7 +14,7 @@ struct ColorToken: Equatable, Sendable {
 }
 
 enum TextStyle: CaseIterable {
-    case title, row, button, tile, detail, caption
+    case title, row, button, primaryButton, tile, note, detail, caption, largeTime
 }
 
 /// Every color, font size and duration. The island is black in light and dark mode.
@@ -33,24 +33,28 @@ enum Theme {
     static let meeting = ColorToken(0x6CB4FF)
     static let focusRing = ColorToken(0x4DA3FF)
     static let primary = ColorToken(0x0071E3)
+    static let primaryHover = ColorToken(0x0063C6)
     static let onPrimary = ColorToken(0xFFFFFF)
+
+    static let disabledOpacity = 0.45
 
     private static let largerTextScale: CGFloat = 1.2
 
     static func font(_ style: TextStyle, largerText: Bool) -> Font {
         let size: CGFloat =
             switch style {
+            case .largeTime: 44
             case .title: 15
             case .row: 14.5
-            case .button: 13.5
-            case .tile: 13
+            case .button, .primaryButton: 13.5
+            case .tile, .note: 13
             case .detail: 12.5
             case .caption: 11.5
             }
         let weight: Font.Weight =
             switch style {
-            case .title, .row, .tile: .semibold
-            case .button, .detail, .caption: .regular
+            case .largeTime, .title, .row, .primaryButton, .tile: .semibold
+            case .button, .note, .detail, .caption: .regular
             }
         return .system(size: largerText ? size * largerTextScale : size, weight: weight)
     }
@@ -59,5 +63,24 @@ enum Theme {
     static func motion(opening: Bool, reduceMotion: Bool) -> Animation? {
         if reduceMotion { return nil }
         return opening ? .easeOut(duration: 0.160) : .easeIn(duration: 0.120)
+    }
+}
+
+extension EnvironmentValues {
+    /// The setting "Larger text".
+    @Entry var largerText = false
+}
+
+extension View {
+    func islandText(_ style: TextStyle) -> some View { modifier(IslandText(style: style)) }
+}
+
+private struct IslandText: ViewModifier {
+    let style: TextStyle
+
+    @Environment(\.largerText) private var largerText
+
+    func body(content: Content) -> some View {
+        content.font(Theme.font(style, largerText: largerText))
     }
 }

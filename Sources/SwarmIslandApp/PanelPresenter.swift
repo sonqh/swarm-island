@@ -81,7 +81,9 @@ final class PanelPresenter {
             if place != nil { panel.takeKeyboard() }
         case .returnKeyboard:
             if place != nil { panel.returnKeyboard() }
-        case .saveSettings, .announce:
+        case .announce(let text):
+            AccessibilityNotification.Announcement(text).post()
+        case .saveSettings:
             break
         }
     }
@@ -194,7 +196,7 @@ final class PanelPresenter {
         var island = islandView(at: place)
         island.revision = drawing
         island.reducesMotion = reducesMotion
-        island.onClick = { [weak self] in self?.store.send(.clicked) }
+        island.send = { [weak self] in self?.store.send($0) }
         island.onSettings = { [weak self] in self?.onSettings() }
         island.onSettled = { [weak self] in self?.settled(drawing) }
         view.rootView = PanelContent(island: island)

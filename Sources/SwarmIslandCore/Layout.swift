@@ -20,6 +20,17 @@ public enum Layout {
     public static let rowVerticalPadding: CGFloat = 8
     public static let iconWidth: CGFloat = 24
     public static let iconSpacing: CGFloat = 12
+    public static let groupSpacing: CGFloat = 10
+    public static let buttonHeight: CGFloat = 32
+    public static let largeButtonHeight: CGFloat = 40
+    public static let buttonSidePadding: CGFloat = 14
+    public static let plainButtonSidePadding: CGFloat = 8
+    public static let buttonSpacing: CGFloat = 8
+    public static let minutesFieldWidth: CGFloat = 70
+    public static let fieldRadius: CGFloat = 10
+    public static let noteMinHeight: CGFloat = 44
+    public static let noteLeadingPadding: CGFloat = 12
+    public static let notePadding: CGFloat = 6
     public static let badgeSize: CGFloat = 28
     public static let badgeSpacing: CGFloat = 10
     public static let borderWidth: CGFloat = 1
@@ -53,6 +64,11 @@ public enum Layout {
         case .peek: .peek
         case .closed: state.hud == nil ? .idle : .hud
         }
+    }
+
+    /// The room for the Back button on one side of the camera.
+    public static func backWidth(camera: CGSize) -> CGFloat {
+        (openWidth - camera.width) / 2 - openSidePadding
     }
 
     /// `contentHeight` counts for the modes with content below the camera. The others are as high as the camera.

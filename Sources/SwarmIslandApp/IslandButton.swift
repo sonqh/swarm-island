@@ -1,0 +1,110 @@
+// Implements: REQ-UI-006
+// Implements: REQ-UI-009
+import SwarmIslandCore
+import SwiftUI
+
+/// Every button of the open island. It shows the pointer, the keyboard focus and Increase Contrast.
+struct IslandButton<Label: View>: View {
+    enum Look { case tile, primary, bordered, plain }
+
+    var look = Look.bordered
+    var isLarge = false
+    /// Takes the keyboard when it appears. One control of a screen has this.
+    var takesFocus = false
+    let action: () -> Void
+    @ViewBuilder let label: Label
+
+    @Environment(\.isEnabled) private var isEnabled
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Button(action: action) { label }
+            .buttonStyle(IslandButtonStyle(look: look, isLarge: isLarge, isFocused: isFocused))
+            // A button takes the keyboard only with Keyboard navigation on. REQ-UI-006 has no such condition.
+            .focusable(isEnabled, interactions: .edit)
+            .focused($isFocused)
+            .focusEffectDisabled()
+            .onKeyPress(keys: [.space, .return], phases: .down) { _ in
+                action()
+                return .handled
+            }
+            .onAppear { if takesFocus { isFocused = true } }
+    }
+}
+
+extension IslandButton where Label == Text {
+    init(
+        _ title: String, look: Look = .bordered, isLarge: Bool = false, takesFocus: Bool = false,
+        action: @escaping () -> Void
+    ) {
+        self.init(look: look, isLarge: isLarge, takesFocus: takesFocus, action: action) { Text(title) }
+    }
+}
+
+private struct IslandButtonStyle<Label: View>: ButtonStyle {
+    let look: IslandButton<Label>.Look
+    let isLarge: Bool
+    let isFocused: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        Face(configuration: configuration, look: look, isLarge: isLarge, isFocused: isFocused)
+    }
+
+    private struct Face: View {
+        let configuration: Configuration
+        let look: IslandButton<Label>.Look
+        let isLarge: Bool
+        let isFocused: Bool
+
+        @Environment(\.colorSchemeContrast) private var contrast
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var isHovered = false
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: look == .tile ? Layout.rowRadius : height / 2)
+            configuration.label
+                .islandText(look == .tile ? .tile : look == .primary ? .primaryButton : .button)
+                .foregroundStyle((look == .primary ? Theme.onPrimary : Theme.text).color)
+                .padding(.horizontal, sidePadding)
+                .frame(maxWidth: look == .tile ? .infinity : nil, minHeight: height, alignment: .leading)
+                .background(shape.fill(fill))
+                .overlay {
+                    if isFocused {
+                        shape.strokeBorder(Theme.focusRing.color, lineWidth: Layout.focusRingWidth)
+                    } else if let border {
+                        shape.strokeBorder(border.color, lineWidth: Layout.borderWidth)
+                    }
+                }
+                .contentShape(shape)
+                .opacity(isEnabled ? 1 : Theme.disabledOpacity)
+                .onHover { isHovered = $0 }
+        }
+
+        private var height: CGFloat {
+            look == .tile
+                ? Layout.rowMinHeight : isLarge ? Layout.largeButtonHeight : Layout.buttonHeight
+        }
+
+        private var sidePadding: CGFloat {
+            switch look {
+            case .tile: Layout.rowSidePadding
+            case .plain: Layout.plainButtonSidePadding
+            case .primary, .bordered: Layout.buttonSidePadding
+            }
+        }
+
+        private var fill: Color {
+            let isLit = isEnabled && (isHovered || configuration.isPressed)
+            return switch look {
+            case .primary: (isLit ? Theme.primaryHover : Theme.primary).color
+            case .plain: isLit ? Theme.raised.color : .clear
+            case .tile, .bordered: (isLit ? Theme.hover : Theme.raised).color
+            }
+        }
+
+        private var border: ColorToken? {
+            if contrast == .increased { return Theme.contrastBorder }
+            return look == .bordered ? Theme.border : nil
+        }
+    }
+}

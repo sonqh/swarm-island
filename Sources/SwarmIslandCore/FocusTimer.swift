@@ -30,7 +30,8 @@ public struct FocusTimer: Equatable, Sendable {
         }
     }
 
-    var finishedText: String { kind == .custom ? "Timer finished" : "\(name) timer finished" }
+    public var endedText: String { kind == .custom ? "Timer ended" : "\(name) timer ended" }
+    public var finishedText: String { kind == .custom ? "Timer finished" : "\(name) timer finished" }
 }
 
 /// The text in the field of a custom timer.
@@ -42,13 +43,22 @@ public struct TimerMinutes: Equatable, Sendable {
     public init() {}
 
     /// Nil when the text is not a whole number in the range.
-    public var value: Int? { nil }
+    public var value: Int? {
+        let digits = text.trimmingCharacters(in: .whitespaces)
+        // `Int` also takes a sign.
+        guard digits.allSatisfy({ ("0"..."9").contains($0) }), let value = Int(digits),
+            FocusTimer.minutes.contains(value)
+        else { return nil }
+        return value
+    }
 
-    public var canStepDown: Bool { false }
-    public var canStepUp: Bool { false }
+    public var canStepDown: Bool { (value ?? 0) > Self.step }
+    public var canStepUp: Bool { value != FocusTimer.minutes.upperBound }
 
-    public mutating func stepDown() {}
-    public mutating func stepUp() {}
+    public mutating func stepDown() { text = String(max(Self.step, (value ?? 0) - Self.step)) }
+    public mutating func stepUp() {
+        text = String(min(FocusTimer.minutes.upperBound, (value ?? 0) + Self.step))
+    }
 }
 
 public enum TimerEvent: Equatable, Sendable {
@@ -73,6 +83,7 @@ extension IslandState {
             timer = FocusTimer(
                 kind: kind, duration: duration, phase: .running(until: now.addingTimeInterval(duration)))
             endedTimer = nil
+            if presentation == .open(.customTimer) { presentation = .open(.timer) }
         case (.pause, .running(let until)):
             timer?.phase = .paused(remaining: until.timeIntervalSince(now))
         case (.resume, .paused(let remaining)):
