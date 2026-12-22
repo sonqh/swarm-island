@@ -20,7 +20,8 @@
                 name: "settings-shortcut-in-use",
                 view: AnyView(
                     SettingsView(
-                        settings: IslandSettings(), loginItem: .needsApproval, conflict: ShortcutConflict(choice: .optionSpace)))
+                        settings: IslandSettings(), loginItem: .needsApproval,
+                        conflict: ShortcutConflict(choice: .optionSpace)))
             ),
             IslandScene(
                 name: "settings-privacy",

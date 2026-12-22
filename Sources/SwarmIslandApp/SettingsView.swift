@@ -64,8 +64,10 @@ struct SettingsView: View {
         }
         Section {
             Picker(selection: binding(\.shortcut)) {
-                Text(IslandSettings.ShortcutChoice.optionSpace.label).tag(IslandSettings.ShortcutChoice.optionSpace)
-                Text(IslandSettings.ShortcutChoice.controlOptionSpace.label).tag(IslandSettings.ShortcutChoice.controlOptionSpace)
+                Text(IslandSettings.ShortcutChoice.optionSpace.label).tag(
+                    IslandSettings.ShortcutChoice.optionSpace)
+                Text(IslandSettings.ShortcutChoice.controlOptionSpace.label).tag(
+                    IslandSettings.ShortcutChoice.controlOptionSpace)
             } label: {
                 Text("Open the island")
                 Text("Clicking the notch or the menu bar icon does the same")
