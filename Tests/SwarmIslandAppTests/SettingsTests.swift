@@ -81,6 +81,16 @@ private final class Harness {
     }
 }
 
+private let lockScreen = "com.apple.loginwindow"
+
+/// Tells the app that macOS made `app` active.
+@MainActor
+private func activated(_ app: NSRunningApplication) {
+    NSWorkspace.shared.notificationCenter.post(
+        name: NSWorkspace.didActivateApplicationNotification, object: nil,
+        userInfo: [NSWorkspace.applicationUserInfoKey: app])
+}
+
 extension WindowTests {
     @MainActor @Suite(.serialized)
     struct SettingsTests {
@@ -200,16 +210,37 @@ extension WindowTests {
             defer { harness.stop() }
             let window = harness.app.settingsWindow
             window.show()
+            // Closing really activates the last app, so the test ends with the first one again.
+            let previous = window.previousApp
+            defer { if let previous { activated(previous) } }
             let other = try #require(
-                NSWorkspace.shared.runningApplications.first { $0 != .current && $0 != window.previousApp })
+                NSWorkspace.shared.runningApplications.first {
+                    $0 != .current && $0 != previous && $0.activationPolicy != .prohibited
+                        && $0.bundleIdentifier != lockScreen
+                })
 
-            for app in [other, .current] {
-                NSWorkspace.shared.notificationCenter.post(
-                    name: NSWorkspace.didActivateApplicationNotification, object: nil,
-                    userInfo: [NSWorkspace.applicationUserInfoKey: app])
-            }
+            activated(other)
+            activated(.current)
 
             #expect(window.previousApp == other)
+        }
+
+        // The user locks the Mac while Settings is open. After the unlock the lock screen hears no keys.
+        // Covers: REQ-UI-010
+        @Test func theLockScreenNeverGetsTheKeyboardBack() throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let window = harness.app.settingsWindow
+            window.show()
+            let previous = window.previousApp
+            let lock = try #require(
+                NSRunningApplication.runningApplications(withBundleIdentifier: lockScreen).first)
+            #expect(previous != lock)
+
+            activated(lock)
+            activated(.current)
+
+            #expect(window.previousApp == previous)
         }
 
         // Covers: REQ-UI-010
