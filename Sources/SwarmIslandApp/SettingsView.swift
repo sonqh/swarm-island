@@ -3,13 +3,33 @@
 import SwarmIslandCore
 import SwiftUI
 
+/// A shortcut that macOS refused.
+struct ShortcutConflict: Equatable {
+    var choice: IslandSettings.ShortcutChoice
+    var isUsedByAnotherApp = true
+
+    var title: String {
+        isUsedByAnotherApp ? "Another app uses \(choice.label)" : "macOS did not accept \(choice.label)"
+    }
+}
+
+extension IslandSettings.ShortcutChoice {
+    var label: String {
+        switch self {
+        case .optionSpace: "⌥ Space"
+        case .controlOptionSpace: "⌃⌥ Space"
+        }
+    }
+
+    var other: Self { self == .optionSpace ? .controlOptionSpace : .optionSpace }
+}
+
 struct SettingsView: View {
     enum Page: Hashable { case general, privacy }
 
     let settings: IslandSettings
     let loginItem: LoginItemState
-    /// The shortcut that macOS refused, because another app owns it.
-    var refusedShortcut: IslandSettings.ShortcutChoice?
+    var conflict: ShortcutConflict?
     var page = Page.general
     var onChange: (IslandSettings) -> Void = { _ in }
     var onLoginItem: (Bool) -> Void = { _ in }
@@ -44,18 +64,17 @@ struct SettingsView: View {
         }
         Section {
             Picker(selection: binding(\.shortcut)) {
-                Text(name(of: .optionSpace)).tag(IslandSettings.ShortcutChoice.optionSpace)
-                Text(name(of: .controlOptionSpace)).tag(IslandSettings.ShortcutChoice.controlOptionSpace)
+                Text(IslandSettings.ShortcutChoice.optionSpace.label).tag(IslandSettings.ShortcutChoice.optionSpace)
+                Text(IslandSettings.ShortcutChoice.controlOptionSpace.label).tag(IslandSettings.ShortcutChoice.controlOptionSpace)
             } label: {
                 Text("Open the island")
                 Text("Clicking the notch or the menu bar icon does the same")
             }
-            if let refusedShortcut {
-                let other = other(than: refusedShortcut)
+            if let conflict {
                 LabeledContent {
-                    Button("Use \(name(of: other))") { change(\.shortcut, to: other) }
+                    Button("Use \(conflict.choice.other.label)", action: useOtherShortcut)
                 } label: {
-                    Text("Another app uses \(name(of: refusedShortcut))")
+                    Text(conflict.title)
                     Text("The menu bar icon still opens the island")
                 }
             }
@@ -82,6 +101,10 @@ struct SettingsView: View {
         }
     }
 
+    func useOtherShortcut() {
+        if let conflict { change(\.shortcut, to: conflict.choice.other) }
+    }
+
     private func binding<Value>(_ key: WritableKeyPath<IslandSettings, Value>) -> Binding<Value> {
         Binding(get: { settings[keyPath: key] }, set: { change(key, to: $0) })
     }
@@ -90,16 +113,5 @@ struct SettingsView: View {
         var next = settings
         next[keyPath: key] = value
         onChange(next)
-    }
-
-    private func name(of shortcut: IslandSettings.ShortcutChoice) -> String {
-        switch shortcut {
-        case .optionSpace: "⌥ Space"
-        case .controlOptionSpace: "⌃⌥ Space"
-        }
-    }
-
-    private func other(than shortcut: IslandSettings.ShortcutChoice) -> IslandSettings.ShortcutChoice {
-        shortcut == .optionSpace ? .controlOptionSpace : .optionSpace
     }
 }

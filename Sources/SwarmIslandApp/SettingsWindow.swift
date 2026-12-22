@@ -10,18 +10,21 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     let window: NSWindow
     private let store: IslandStore
     private let loginItem: any LoginItemService
-    private let refusedShortcut: () -> IslandSettings.ShortcutChoice?
+    private let conflict: () -> ShortcutConflict?
     private var loginItemState = LoginItemState.off
     /// The app that gets the keyboard back when the window closes.
-    private var previousApp: NSRunningApplication?
+    private(set) var previousApp: NSRunningApplication?
+    /// Counts the answers of macOS, because a refusal must draw the switch again too.
+    private var answers = 0
+    private var isStopped = false
 
     init(
         store: IslandStore, loginItem: any LoginItemService,
-        refusedShortcut: @escaping () -> IslandSettings.ShortcutChoice?
+        conflict: @escaping () -> ShortcutConflict?
     ) {
         self.store = store
         self.loginItem = loginItem
-        self.refusedShortcut = refusedShortcut
+        self.conflict = conflict
         window = ClosableWindow(
             contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: true)
         super.init()
@@ -32,7 +35,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     var content: SettingsView {
         SettingsView(
-            settings: store.state.settings, loginItem: loginItemState, refusedShortcut: refusedShortcut(),
+            settings: store.state.settings, loginItem: loginItemState, conflict: conflict(),
             onChange: { [weak self] in self?.store.send(.settingsChanged($0)) },
             onLoginItem: { [weak self] in
                 guard let self else { return }
@@ -42,11 +45,14 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     func show() {
+        guard !isStopped else { return }
         show(loginItem.state)
+        remember(NSWorkspace.shared.frontmostApplication)
         if !window.isVisible {
             window.center()
-            let front = NSWorkspace.shared.frontmostApplication
-            previousApp = front == .current ? nil : front
+            NSWorkspace.shared.notificationCenter.addObserver(
+                self, selector: #selector(appActivated), name: NSWorkspace.didActivateApplicationNotification,
+                object: nil)
         }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
@@ -55,6 +61,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     func stop() {
+        isStopped = true
         window.close()
         window.contentViewController = nil
     }
@@ -67,6 +74,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     /// macOS leaves an app without windows active, and then nobody would hear the keyboard.
     func windowWillClose(_ notification: Notification) {
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
         guard let previousApp else { return }
         self.previousApp = nil
         guard NSRunningApplication.current.isActive else { return }
@@ -74,9 +82,20 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         previousApp.activate(from: .current)
     }
 
+    /// The user can work in other apps while the window stays open.
+    @objc private func appActivated(_ notification: Notification) {
+        remember(notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
+    }
+
+    private func remember(_ app: NSRunningApplication?) {
+        if let app, app != .current { previousApp = app }
+    }
+
     private func show(_ state: LoginItemState) {
+        guard !isStopped else { return }
         loginItemState = state
-        let root = SettingsRoot(owner: self, loginItem: state)
+        answers += 1
+        let root = SettingsRoot(owner: self, answer: answers)
         if let host = window.contentViewController as? NSHostingController<SettingsRoot> {
             host.rootView = root
         } else {
@@ -88,8 +107,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 /// Reads the store in its body, so that SwiftUI draws each change of it.
 private struct SettingsRoot: View {
     weak var owner: SettingsWindow?
-    /// Makes a new answer of macOS a new view.
-    let loginItem: LoginItemState
+    /// A new number makes SwiftUI read the owner again.
+    let answer: Int
 
     var body: some View { owner?.content }
 }

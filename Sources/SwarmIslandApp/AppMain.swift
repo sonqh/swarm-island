@@ -1,5 +1,6 @@
 // Implements: REQ-UI-001
 import AppKit
+import Carbon.HIToolbox
 import SwarmIslandCore
 import SwarmIslandSystem
 
@@ -36,17 +37,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var presenter: PanelPresenter = PanelPresenter(
         store: store, panel: panel, displays: displays,
         anchor: { [weak self] in self?.menuBarItem.anchor })
-    private lazy var menuBarItem = MenuBarItem(
+    private(set) lazy var menuBarItem = MenuBarItem(
         store: store, onSettings: { [weak self] in self?.openSettings() },
         quit: { NSApplication.shared.terminate(nil) })
     private lazy var shortcut = Shortcut(registrar: hotKeys) { [weak self] in
         self?.store.send(.shortcut)
     }
     private(set) lazy var settingsWindow = SettingsWindow(
-        store: store, loginItem: loginItem, refusedShortcut: { [weak self] in
-            guard let shortcut = self?.shortcut, case .unavailable = shortcut.registration else { return nil }
-            return shortcut.choice
+        store: store, loginItem: loginItem,
+        conflict: { [weak self] in
+            guard let shortcut = self?.shortcut, let choice = shortcut.choice,
+                case .unavailable(let status) = shortcut.registration
+            else { return nil }
+            return ShortcutConflict(
+                choice: choice, isUsedByAnotherApp: status == OSStatus(eventHotKeyExistsErr))
         })
+    private var isStopped = false
     private lazy var systemEvents = SystemEvents(local: notifications) { [weak self] event in
         guard let self else { return }
         store.send(event)
@@ -78,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func stop() {
+        isStopped = true
         systemEvents.stop()
         shortcut.stop()
         presenter.stop()
@@ -86,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func perform(_ effect: IslandEffect) {
+        guard !isStopped else { return }
         if case .saveSettings(let settings) = effect {
             settingsStore.save(settings)
             if settings.shortcut != shortcut.choice { shortcut.use(settings.shortcut) }
@@ -94,6 +102,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func openSettings() {
+        guard !isStopped else { return }
+        // The other app can have released the keys since the last attempt.
+        if case .unavailable = shortcut.registration, let choice = shortcut.choice { shortcut.use(choice) }
         // First give the keyboard back, so that the closing island cannot take it from the window.
         store.send(.escape)
         settingsWindow.show()

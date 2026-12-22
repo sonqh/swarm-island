@@ -15,6 +15,8 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | The plan expected macOS to refuse a shortcut of another app, but it refuses only when both apps ask exclusively | 003/2.4 | judgment | Try a claim about macOS between two processes before a design depends on it |
 | Two serialized suites ran at the same time and took the keyboard from each other | 003/2.5 | judgment | Put each suite with a real window inside `WindowTests` |
 | A flag in the object hid a callback that stayed registered, so the test of its removal proved nothing | 003/2.4, 003/3.1 | test | `Tests/SwarmIslandSystemTests/ShortcutTests.swift` and `Tests/SwarmIslandSystemTests/SystemEventsTests.swift` see the callback itself |
+| The tests called the closures of a view, so a missing row in the view and a missing connection in the app both passed | 003/3.2 | test | `Tests/SwarmIslandAppTests/SettingsTests.swift` starts the whole app and measures the drawn window |
+| `swift test` runs no event loop of AppKit, so a normal window never gets the keyboard there | 003/3.2 | judgment | Prove the keyboard of a normal window on a Mac, as in 003/3.3 |
 
 ## How to read a row
 

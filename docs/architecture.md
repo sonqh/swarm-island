@@ -44,6 +44,7 @@ The deadline covers the hover time, messages, the focus timer, meetings and retr
 | Menu bar entry | `MenuBarItem` | 1 | Quit |
 | Shortcut | `Shortcut` | 1 | A change of the choice, quit |
 | Settings window | `SettingsWindow` | 1 | Quit |
+| Observer of the active app | `SettingsWindow` | 1, only while the window is open | The window closes |
 | Meetings | `CalendarReader` | 50, today and tomorrow | Lost access, a new read |
 | Shelf | Store | 4 references in memory | Remove, quit |
 | Adapter process | `MediaAdapter` | 1, plus 1 for a click | Feature off, lock, quit |

@@ -39,8 +39,9 @@ struct SnapshotTests {
     // Covers: REQ-UI-001
     @Test(arguments: [
         ("idle", CGFloat(200)), ("peek", CGFloat(360)), ("home-empty", CGFloat(520)),
-        ("home-empty-large", CGFloat(520)), ("home-menu-bar", CGFloat(520)), ("settings-general", CGFloat(480)),
-            ("settings-shortcut-in-use", CGFloat(480)), ("settings-privacy", CGFloat(480)),
+        ("home-empty-large", CGFloat(520)), ("home-menu-bar", CGFloat(520)),
+        ("settings-general", CGFloat(480)),
+        ("settings-shortcut-in-use", CGFloat(480)), ("settings-privacy", CGFloat(480)),
     ])
     func eachSceneRendersAtItsWidth(name: String, width: CGFloat) throws {
         let image = try render(try scene(name))
@@ -52,6 +53,15 @@ struct SnapshotTests {
     // Covers: REQ-UI-001
     @Test func theClosedIslandIsAsHighAsTheCamera() throws {
         #expect(try render(try scene("idle")).size.height == 32)
+    }
+
+    // The pictures show the conflict and the missing approval only in the second scene.
+    // Covers: SCN-UI-006-3, SCN-UI-010-2
+    @Test func theProblemsMakeTheSettingsHigher() throws {
+        let usual = try render(try scene("settings-general")).size.height
+        let problems = try render(try scene("settings-shortcut-in-use")).size.height
+
+        #expect(problems > usual)
     }
 
     // Covers: SCN-UI-009-1

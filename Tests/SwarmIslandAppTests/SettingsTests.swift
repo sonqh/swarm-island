@@ -19,12 +19,13 @@ private final class FakeDisplays: DisplayReading {
 private final class FakeHotKeys: HotKeyRegistering {
     /// The keys that another app owns.
     var taken: [HotKey] = []
+    var refusal = OSStatus(eventHotKeyExistsErr)
     private(set) var current: HotKey?
     private(set) var registrations = 0
 
     func register(_ key: HotKey, pressed: @escaping @MainActor () -> Void) -> OSStatus {
         registrations += 1
-        guard !taken.contains(key) else { return OSStatus(eventHotKeyExistsErr) }
+        guard !taken.contains(key) else { return refusal }
         current = key
         return noErr
     }
@@ -53,11 +54,12 @@ private final class Harness {
     let notifications = NotificationCenter()
     private(set) var app: AppDelegate
 
-    init(taken: [HotKey] = []) throws {
+    init(taken: [HotKey] = [], refusal: OSStatus = OSStatus(eventHotKeyExistsErr)) throws {
         _ = NSApplication.shared  // CI has no running app.
         NSApp.setActivationPolicy(.accessory)
         defaults = try #require(UserDefaults(suiteName: name))
         keys.taken = taken
+        keys.refusal = refusal
         app = AppDelegate(
             settingsStore: SettingsStore(defaults: defaults), displays: displays, hotKeys: keys,
             loginItem: loginItem, notifications: notifications)
@@ -117,14 +119,39 @@ extension WindowTests {
         @Test func aShortcutInUseIsNamedAndTheOtherOneSolvesIt() throws {
             let harness = try Harness(taken: [HotKey(.optionSpace)])
             defer { harness.stop() }
-            #expect(harness.app.settingsWindow.content.refusedShortcut == .optionSpace)
+            let window = harness.app.settingsWindow
+            #expect(window.content.conflict?.title == "Another app uses ⌥ Space")
 
-            var settings = harness.app.settingsWindow.content.settings
-            settings.shortcut = .controlOptionSpace
-            harness.app.settingsWindow.content.onChange(settings)
+            harness.app.menuBarItem.click(nil)
+            #expect(harness.app.store.state.presentation == .open(.home))
 
-            #expect(harness.app.settingsWindow.content.refusedShortcut == nil)
+            window.content.useOtherShortcut()
+
+            #expect(window.content.settings.shortcut == .controlOptionSpace)
+            #expect(window.content.conflict == nil)
             #expect(harness.keys.current == HotKey(.controlOptionSpace))
+        }
+
+        // Covers: REQ-UI-010
+        @Test func anotherErrorBlamesNoApp() throws {
+            let harness = try Harness(taken: [HotKey(.optionSpace)], refusal: OSStatus(paramErr))
+            defer { harness.stop() }
+
+            #expect(harness.app.settingsWindow.content.conflict?.title == "macOS did not accept ⌥ Space")
+        }
+
+        // Covers: SCN-UI-006-3
+        @Test func theMenuOpensSettingsAndTriesARefusedShortcutAgain() throws {
+            let harness = try Harness(taken: [HotKey(.optionSpace)])
+            defer { harness.stop() }
+            harness.keys.taken = []
+
+            let menu = harness.app.menuBarItem.menu()
+            menu.performActionForItem(at: menu.indexOfItem(withTitle: "Settings…"))
+
+            #expect(harness.app.settingsWindow.window.isVisible)
+            #expect(harness.app.settingsWindow.content.conflict == nil)
+            #expect(harness.keys.current == HotKey(.optionSpace))
         }
 
         // Covers: SCN-UI-010-2
@@ -146,6 +173,60 @@ extension WindowTests {
             #expect(window.content.loginItem == .on)
         }
 
+        // Covers: SCN-UI-010-2
+        @Test func theDrawnWindowFollowsAnApprovalInLoginItems() async throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let window = harness.app.settingsWindow
+            window.show()
+            let view = try #require(window.window.contentViewController?.view)
+            let usual = view.fittingSize.height
+
+            window.content.onLoginItem(true)
+            await wait(until: { view.fittingSize.height > usual })
+            #expect(view.fittingSize.height > usual)
+
+            harness.loginItem.state = .on
+            window.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
+            await wait(until: { view.fittingSize.height == usual })
+            #expect(view.fittingSize.height == usual)
+            #expect(window.content.loginItem == .on)
+        }
+
+        // Covers: REQ-UI-010
+        @Test func theLastOtherAppGetsTheKeyboardBack() throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let window = harness.app.settingsWindow
+            window.show()
+            let other = try #require(
+                NSWorkspace.shared.runningApplications.first { $0 != .current && $0 != window.previousApp })
+
+            for app in [other, .current] {
+                NSWorkspace.shared.notificationCenter.post(
+                    name: NSWorkspace.didActivateApplicationNotification, object: nil,
+                    userInfo: [NSWorkspace.applicationUserInfoKey: app])
+            }
+
+            #expect(window.previousApp == other)
+        }
+
+        // Covers: REQ-UI-010
+        @Test func afterStopNothingRegistersOrOpens() throws {
+            let harness = try Harness()
+            harness.app.stop()
+            defer { harness.stop() }
+            var settings = IslandSettings()
+            settings.shortcut = .controlOptionSpace
+
+            harness.app.settingsWindow.content.onChange(settings)
+            harness.app.presenter.onSettings()
+            harness.app.settingsWindow.show()
+
+            #expect(harness.keys.current == nil)
+            #expect(!harness.app.settingsWindow.window.isVisible)
+        }
+
         // Covers: REQ-UI-006
         @Test func settingsTakesTheKeyboardFromTheIslandAndGivesItBack() async throws {
             let harness = try Harness()
@@ -163,8 +244,9 @@ extension WindowTests {
             NSApp.activate(ignoringOtherApps: true)
             await wait(until: { NSRunningApplication.current.isActive })
             #expect(NSRunningApplication.current.isActive)
-            await wait(until: { window.isKeyWindow })
-            #expect(window.isKeyWindow)
+            // Not `window.isKeyWindow`: the tests have no event loop of AppKit, so no normal window gets the
+            // keyboard here. Task 003/3.3 tries it on a Mac.
+            #expect(window.isVisible)
             #expect(harness.app.store.state.presentation == .closed)
             #expect(harness.app.panel.isVisible)
 
