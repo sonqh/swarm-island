@@ -37,8 +37,14 @@ final class PanelPresenter {
     private var isStopped = false
 
     var island: IslandView { view.rootView.island }
-    /// The screen that has the island.
-    var screen: CGRect? { geometry?.screen }
+    /// The screen that has the island. Below the menu bar it can be another one than the screen of the camera.
+    var screen: CGRect? {
+        switch place {
+        case .camera(_, let screen): screen
+        case .menuBar(let anchor): anchor.screen
+        case nil: nil
+        }
+    }
 
     /// `reducesMotion` replaces the setting of macOS in a test.
     init(
