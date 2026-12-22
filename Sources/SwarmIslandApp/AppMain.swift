@@ -26,8 +26,17 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     private lazy var presenter: PanelPresenter = PanelPresenter(
         store: store, panel: IslandPanel(), displays: Displays())
+    private lazy var shortcut = Shortcut(registrar: CarbonHotKeys()) { [weak self] in
+        self?.store.send(.shortcut)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         _ = presenter
+        shortcut.use(store.state.settings.shortcut)
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        shortcut.stop()
+        presenter.stop()
     }
 }

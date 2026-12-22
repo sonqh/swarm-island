@@ -108,4 +108,37 @@ struct ShortcutTests {
         first.unregister()
         #expect(second.register(key) {} == noErr)
     }
+
+    // A real Carbon event, sent to the target that macOS uses for a press.
+    // Covers: REQ-UI-006
+    @Test func carbonDeliversAPressToItsOwnerOnly() throws {
+        let first = CarbonHotKeys()
+        let second = CarbonHotKeys()
+        defer {
+            first.unregister()
+            second.unregister()
+        }
+        var presses: [String] = []
+        #expect(first.register(HotKey(.optionSpace)) { presses.append("first") } == noErr)
+        #expect(second.register(HotKey(.controlOptionSpace)) { presses.append("second") } == noErr)
+
+        try press(first.keyID)
+        try press(second.keyID)
+        first.unregister()
+        try press(first.keyID)
+
+        #expect(presses == ["first", "second"])
+    }
+}
+
+private func press(_ key: EventHotKeyID) throws {
+    var event: EventRef?
+    CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed), 0, 0, &event)
+    let created = try #require(event)
+    defer { ReleaseEvent(created) }
+    var key = key
+    SetEventParameter(
+        created, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+        MemoryLayout<EventHotKeyID>.size, &key)
+    SendEventToEventTarget(created, GetEventDispatcherTarget())
 }
