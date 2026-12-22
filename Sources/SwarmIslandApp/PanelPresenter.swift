@@ -60,6 +60,7 @@ final class PanelPresenter {
     }
 
     func perform(_ effect: IslandEffect) {
+        guard !isStopped else { return }
         switch effect {
         // A hidden panel must stay hidden, so it neither takes nor returns the keyboard.
         case .takeKeyboard:
@@ -71,7 +72,7 @@ final class PanelPresenter {
         }
     }
 
-    /// Reads the screens again and places the panel once, without motion.
+    /// Reads the screens again and places the panel once.
     func displaysChanged() {
         geometry = displays.geometry()
         guard let geometry, let camera else {

@@ -357,6 +357,27 @@ struct PanelTests {
         #expect(presses == 1)
     }
 
+    // A closing view can still exist when the island opens again.
+    // Covers: REQ-UI-006
+    @Test(arguments: [true, false])
+    func theFirstControlTakesTheKeyboardAgain(afterTheEndOfClosing: Bool) async throws {
+        let harness = Harness()
+        defer { harness.stop() }
+        var presses = 0
+        harness.presenter.onSettings = { presses += 1 }
+        harness.send(.clicked)
+        await settle()
+        harness.send(.escape)
+        await wait { !afterTheEndOfClosing || harness.panel.frame == idleFrame }
+
+        harness.send(.clicked)
+        await settle()
+        harness.panel.sendEvent(try keyDown(" ", code: 49))
+        await wait { presses > 0 }
+
+        #expect(presses == 1)
+    }
+
     // Covers: SCN-UI-006-2
     @Test func aPanelThatLosesTheKeyboardClosesTheIsland() {
         let harness = Harness()

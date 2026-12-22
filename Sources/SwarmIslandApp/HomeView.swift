@@ -1,3 +1,4 @@
+// Implements: REQ-UI-006
 // Implements: REQ-UI-009
 import SwarmIslandCore
 import SwiftUI
