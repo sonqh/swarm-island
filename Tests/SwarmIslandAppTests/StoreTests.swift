@@ -99,4 +99,17 @@ struct StoreTests {
         #expect(harness.store.work == before)
         #expect(harness.effects.count == 2000)
     }
+
+    // Covers: SCN-TIMER-002-2
+    @Test func aRunningTimerChangesTheStateOnlyAtItsStartAndItsEnd() {
+        let harness = Harness()
+
+        harness.store.send(.timer(.start(.focus, minutes: 25)))
+        harness.time.advance(by: .seconds(25 * 60 - 1))
+        #expect(harness.store.work == WorkCounter(deadlinesSet: 1, effectsRun: 0, stateAssignments: 1))
+        harness.time.advance(by: .seconds(60 * 60))
+
+        #expect(harness.store.work == WorkCounter(deadlinesSet: 1, effectsRun: 1, stateAssignments: 2))
+        #expect(harness.effects == [.announce("Focus timer finished")])
+    }
 }

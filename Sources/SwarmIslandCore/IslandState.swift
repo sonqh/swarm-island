@@ -44,6 +44,8 @@ public struct IslandState: Equatable, Sendable {
     public var hud: Hud?
     /// A file drag is over the island.
     public var isDropTarget = false
+    public var timer: FocusTimer?
+    public var endedTimer: EndedTimer?
     /// The rows of Next. Home chooses them when it opens, and they stay until Home closes.
     public var next: [NextItem] = []
 
@@ -68,6 +70,7 @@ public enum IslandEvent: Equatable, Sendable {
     case deadline
     case locked, unlocked, displayChanged, clockChanged
     case settingsChanged(IslandSettings)
+    case timer(TimerEvent)
 }
 
 public enum IslandEffect: Equatable, Sendable {

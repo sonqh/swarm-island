@@ -77,6 +77,8 @@ public enum IslandReducer {
                 state.settings = settings
                 return [.saveSettings(settings)]
             }
+        case .timer(let event):
+            state.handle(event, now: now)
         case .deadline, .clockChanged, .show:
             // `deadline` and `clockChanged` only settle. The table has no row for `show`.
             break
