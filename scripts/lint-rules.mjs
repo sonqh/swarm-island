@@ -72,8 +72,10 @@ function checkSwift(file, text) {
 function checkStop(file, lines) {
   let type = ''
   lines.forEach((line, index) => {
+    // A protocol only declares `stop()`. Its types need the test.
+    if (/^(?:\S.*\s)?protocol\s/.test(line)) type = ''
     type = line.match(/^(?:\S.*\s)?(?:struct|class|actor|extension)\s+(\w+)/)?.[1] ?? type
-    if (!/^\s+(?:public\s+)?func stop\(\)/.test(line) || stoppedTypes().has(type)) return
+    if (!type || !/^\s+(?:public\s+)?func stop\(\)/.test(line) || stoppedTypes().has(type)) return
     report(file, index + 1, 'stop-test', `write a test that calls \`stop()\`, then uses ${type} again and expects no effect. Put \`// Stopped: ${type}\` above it`)
   })
 }
