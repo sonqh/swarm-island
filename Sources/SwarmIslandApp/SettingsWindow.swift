@@ -44,12 +44,19 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             onOpenLoginItems: { [weak self] in self?.loginItem.openSystemSettings() })
     }
 
-    func show() {
+    /// `screen` is where the user asked for the window. An open window stays where it is.
+    func show(on screen: CGRect? = nil) {
         guard !isStopped else { return }
         show(loginItem.state)
         remember(NSWorkspace.shared.frontmostApplication)
         if !window.isVisible {
-            window.center()
+            // The first content has no size before its layout, and the window would hang to the right.
+            window.layoutIfNeeded()
+            if let screen {
+                window.setFrameOrigin(Layout.settingsOrigin(size: window.frame.size, screen: screen))
+            } else {
+                window.center()
+            }
             NSWorkspace.shared.notificationCenter.addObserver(
                 self, selector: #selector(appActivated), name: NSWorkspace.didActivateApplicationNotification,
                 object: nil)

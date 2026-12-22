@@ -84,6 +84,11 @@ public enum Layout {
         return beside >= minimumBesideCamera ? camera : nil
     }
 
+    /// Centered, and a little above the middle, as macOS places a new window.
+    public static func settingsOrigin(size: CGSize, screen: CGRect) -> CGPoint {
+        CGPoint(x: screen.midX - size.width / 2, y: screen.minY + (screen.height - size.height) * 2 / 3)
+    }
+
     /// Below the menu bar and centered on the entry, but inside the screen.
     public static func menuBarPanelFrame(size: CGSize, entry: CGRect, screen: CGRect) -> CGRect {
         let margin = screenMargin / 2

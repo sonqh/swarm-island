@@ -37,6 +37,8 @@ final class PanelPresenter {
     private var isStopped = false
 
     var island: IslandView { view.rootView.island }
+    /// The screen that has the island.
+    var screen: CGRect? { geometry?.screen }
 
     /// `reducesMotion` replaces the setting of macOS in a test.
     init(
@@ -53,7 +55,7 @@ final class PanelPresenter {
         view = IslandHostingView(
             rootView: PanelContent(island: IslandView(presentation: .closed, camera: .zero, screen: .zero)))
         panel.host(view)
-        panel.send = { [weak store] in store?.send($0) }
+        panel.send = { [weak self] in self?.receive($0) }
         displaysChanged()
         observe()
     }
@@ -209,14 +211,22 @@ final class PanelPresenter {
 
     /// AppKit can send no exit event when the window shrinks away from a resting pointer.
     private func checkPointer() {
+        if store.state.pointerInside, !isPointerOnPanel { store.send(.pointerExited) }
+    }
+
+    /// AppKit sends an exit and an entry when the panel leaves the screen for a moment, also to a pointer
+    /// that rests on it.
+    private func receive(_ event: IslandEvent) {
+        if event == .pointerExited, isPointerOnPanel { return }
+        store.send(event)
+    }
+
+    /// Includes the top edge, because the pointer at the top of the screen is on it. The other far edges
+    /// belong to the first point outside.
+    private var isPointerOnPanel: Bool {
         let point = pointer()
         let frame = panel.frame
-        // Includes the edges, because the pointer at the top of the screen is on the top edge.
-        let isInside =
-            point.x >= frame.minX && point.x <= frame.maxX && point.y >= frame.minY && point.y <= frame.maxY
-        if store.state.pointerInside, !isInside {
-            store.send(.pointerExited)
-        }
+        return point.x >= frame.minX && point.x < frame.maxX && point.y > frame.minY && point.y <= frame.maxY
     }
 
     private func islandView(at place: Place?) -> IslandView {

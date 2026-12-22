@@ -37,8 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var presenter: PanelPresenter = PanelPresenter(
         store: store, panel: panel, displays: displays,
         anchor: { [weak self] in self?.menuBarItem.anchor })
-    private(set) lazy var menuBarItem = MenuBarItem(
-        store: store, onSettings: { [weak self] in self?.openSettings() },
+    private(set) lazy var menuBarItem: MenuBarItem = MenuBarItem(
+        store: store, onSettings: { [weak self] in self?.openSettings(on: self?.menuBarItem.anchor?.screen) },
         quit: { NSApplication.shared.terminate(nil) })
     private lazy var shortcut = Shortcut(registrar: hotKeys) { [weak self] in
         self?.store.send(.shortcut)
@@ -78,7 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func start() {
         _ = menuBarItem
-        presenter.onSettings = { [weak self] in self?.openSettings() }
+        presenter.onSettings = { [weak self] in self?.openSettings(on: self?.presenter.screen) }
         _ = systemEvents
         shortcut.use(store.state.settings.shortcut)
     }
@@ -101,12 +101,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         presenter.perform(effect)
     }
 
-    private func openSettings() {
+    private func openSettings(on screen: CGRect?) {
         guard !isStopped else { return }
         // The other app can have released the keys since the last attempt.
         if case .unavailable = shortcut.registration, let choice = shortcut.choice { shortcut.use(choice) }
         // First give the keyboard back, so that the closing island cannot take it from the window.
         store.send(.escape)
-        settingsWindow.show()
+        settingsWindow.show(on: screen)
     }
 }

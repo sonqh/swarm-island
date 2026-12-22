@@ -17,6 +17,9 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | A flag in the object hid a callback that stayed registered, so the test of its removal proved nothing | 003/2.4, 003/3.1 | test | `Tests/SwarmIslandSystemTests/ShortcutTests.swift` and `Tests/SwarmIslandSystemTests/SystemEventsTests.swift` see the callback itself |
 | The tests called the closures of a view, so a missing row in the view and a missing connection in the app both passed | 003/3.2 | test | `Tests/SwarmIslandAppTests/SettingsTests.swift` starts the whole app and measures the drawn window |
 | `swift test` runs no event loop of AppKit, so a normal window never gets the keyboard there | 003/3.2 | judgment | Prove the keyboard of a normal window on a Mac, as in 003/3.3 |
+| A test sent an exit event of the pointer, but on a Mac AppKit also sends one when the panel hides under a resting pointer | 003/2.2 | test | `Tests/SwarmIslandAppTests/PanelTests.swift` sends both events while the pointer rests |
+| A window was centered before its content had a size, so it hung to the right | 003/3.2 | test | `Tests/SwarmIslandAppTests/SettingsTests.swift` compares the middle of the window with the screen |
+| The shortcut tests failed because the built app was still running and held the keys | 003/2.6 | judgment | Quit the app of this checkout before `scripts/test.sh` |
 
 ## How to read a row
 

@@ -264,6 +264,8 @@ extension WindowTests {
             let harness = try Harness()
             defer { harness.stop() }
             harness.displays.screen = CGRect(x: 0, y: 0, width: 700, height: 700)
+            harness.notifications.post(
+                name: NSApplication.didChangeScreenParametersNotification, object: nil)
             harness.app.store.send(.clicked)
 
             harness.app.presenter.onSettings()
