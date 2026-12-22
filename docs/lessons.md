@@ -32,6 +32,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | Each commit with only failing tests turned the hosted Mac red, so the owner got an email for each planned failure | 003/3.2, 004/1.1, 004/1.2, 004/2.1, 004/2.2 | test | `scripts/expect-red.sh`, for a commit that starts with `red: ` |
 | The drop target waited for the files, and a disk of the network can take forever to answer | 004/3.3 | test | `Tests/SwarmIslandAppTests/DropTargetTests.swift` |
 | Copy still ran when the disk answered after the island was closed, and replaced what the user copied in between | 004/3.4 | test | `Tests/SwarmIslandAppTests/ShelfViewTests.swift` |
+| A flag during a read limits only a burst that comes while the read runs. Quick reads with 20 ms between the changes ran 50 times | 004/4.3 | test | `Tests/SwarmIslandCoreTests/CalendarReaderTests.swift` spreads the 50 changes over one second |
 
 ## How to read a row
 

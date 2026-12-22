@@ -24,7 +24,7 @@ Start after change 003 is archived. Each feature has a logic task, then a system
 
 - [x] 4.1 Write the choice of the meeting and the deadlines from D15. Test each limit and both scenarios for started and joined meetings. Test SCN-RES-001-3 with a hover, a timer and a meeting that wait together. [REQ-MEET-002] [REQ-MEET-004] [REQ-RES-001] Verify: `bash scripts/test.sh --filter MeetingsTests`
 - [x] 4.2 Write the join link rules from D16. Test each service, both look-alike hosts, `http`, a link with a password parameter and a note of 100 KB. [REQ-MEET-003] Verify: `bash scripts/test.sh --filter JoinLinksTests`
-- [ ] 4.3 Write the calendar reader from D13 and D14 behind a protocol. Test the filters, the duplicate rule and 50 changes in a burst with a fake source. The real `EKEventStore` runs only in task 5.2. [REQ-MEET-001] [REQ-MEET-002] [REQ-MEET-004] Verify: `bash scripts/test.sh --filter CalendarReaderTests`
+- [x] 4.3 Write the calendar reader from D13 and D14 behind a protocol. Test the filters, the duplicate rule and 50 changes in a burst with a fake source. The real `EKEventStore` runs only in task 5.2. [REQ-MEET-001] [REQ-MEET-002] [REQ-MEET-004] Verify: `bash scripts/test.sh --filter CalendarReaderTests`
 - [ ] 4.4 Write the meeting row, the access row and Today from D3 and D17. Test each row state, including Ended, Rejoin and access off. [REQ-MEET-001] [REQ-MEET-003] [REQ-HOME-002] Verify: `bash scripts/test.sh --filter MeetingViewTests`
 
 ## 5. Together
