@@ -12,6 +12,9 @@ struct HomeView: View {
     var body: some View {
         VStack(spacing: Layout.sectionSpacing) {
             nothingNeedsYou
+            Theme.hairline.color
+                .frame(height: Layout.hairlineWidth)
+                .accessibilityHidden(true)
             Button(action: onSettings) {
                 HStack(spacing: Layout.iconSpacing) {
                     Image(systemName: "gearshape")
@@ -39,7 +42,7 @@ struct HomeView: View {
 
     private var nothingNeedsYou: some View {
         HStack(spacing: Layout.iconSpacing) {
-            Image(systemName: "checkmark")
+            Image(systemName: "checkmark.circle.fill")
                 .foregroundStyle(Theme.done.color)
                 .frame(width: Layout.iconWidth)
                 .accessibilityHidden(true)

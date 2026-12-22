@@ -97,6 +97,7 @@ Names, constants and rules are the contract. The code blocks fix names and types
   | `compact` | camera width + 2 × side, where side is 52, or 64 with Larger text | camera height | 10 |
   | `peek` | 360 | content | 22 |
   | `open` | 520 | content, at most the screen height minus 46 | 26 |
+  At the camera, the open island also has a concave corner with a radius of 10 at each end of its top edge. So its window is 10 points wider on each side than the table says. Below the menu bar it has no concave corner.
   The panel frame is centered on the camera. Its top edge is the top edge of the screen. Below 300 points of screen width beside the camera, use the menu bar.
 - D7 **Screen geometry.** `Sources/SwarmIslandCore/DisplayGeometry.swift` has the value type and the pure function. `Sources/SwarmIslandSystem/Displays.swift` reads `NSScreen`. A screen has a camera housing only when `safeAreaInsets.top > 0` and both `auxiliaryTopLeftArea` and `auxiliaryTopRightArea` are present. The camera rectangle lies between these two areas and has the height of the top inset. In every other case `camera` is nil and the menu bar takes over. Pick the built-in screen when several screens have a camera. Test a camera width of 180 and 200, a scaled resolution, a second screen to the left with a negative origin, and one missing area. Refs: REQ-UI-003
   ```swift
@@ -119,7 +120,7 @@ Names, constants and rules are the contract. The code blocks fix names and types
   | `attention`, `done`, `failed` | `#FFB340`, `#63D978`, `#FF8A80` | always with a symbol or a word |
   | `meeting`, `focusRing` | `#6CB4FF`, `#4DA3FF` | calendar symbol, 2 point outline |
   | `primary` | `#0071E3` with `#FFFFFF` text | at most one button per screen |
-  | `title`, `row`, `button`, `tile`, `detail`, `caption` | 15, 14.5, 13.5, 13, 12.5, 11.5 points | `title` and `row` are semibold |
+  | `title`, `row`, `button`, `tile`, `detail`, `caption` | 15, 14.5, 13.5, 13, 12.5, 11.5 points | `title`, `row` and `tile` are semibold |
   | `openMotion`, `closeMotion` | 160 ms ease out, 120 ms ease in | no motion with Reduce Motion |
   Buttons are capsules, 32 points high, with 13 points of side padding. A row is at least 48 points high with a radius of 14. The content of an open screen has 18 points of side padding and 16 at the bottom.
 - D12 **Views.** `IslandView.swift` draws the black shape and picks the content for the mode. `HomeView.swift` shows one row with a check mark, "Nothing needs you" and "Your next meeting and requests appear here", then the tile grid. This change has one tile, Settings. `PeekView.swift` shows "SwarmIsland" and "Click to open Home". A screen other than Home has a Back button in the band beside the camera, with the name of the parent screen when it fits. Each view takes values and closures. It does not import SwarmIslandSystem. Refs: REQ-UI-001, REQ-UI-009

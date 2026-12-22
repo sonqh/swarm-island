@@ -47,7 +47,11 @@ enum Theme {
             case .detail: 12.5
             case .caption: 11.5
             }
-        let weight: Font.Weight = style == .title || style == .row ? .semibold : .regular
+        let weight: Font.Weight =
+            switch style {
+            case .title, .row, .tile: .semibold
+            case .button, .detail, .caption: .regular
+            }
         return .system(size: largerText ? size * largerTextScale : size, weight: weight)
     }
 

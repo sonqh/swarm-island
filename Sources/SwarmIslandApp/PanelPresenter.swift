@@ -248,9 +248,11 @@ final class PanelPresenter {
                 largerText: island.largerText, isBelowMenuBar: island.isBelowMenuBar)
             contentHeight = NSHostingView(rootView: measured).fittingSize.height
         }
-        return Layout.size(
+        var size = Layout.size(
             for: mode, camera: place.camera, screen: place.screen, contentHeight: contentHeight,
             largerText: island.largerText)
+        if !island.isBelowMenuBar { size.width += 2 * Layout.concaveTopRadius(for: mode) }
+        return size
     }
 
     private func observe() {

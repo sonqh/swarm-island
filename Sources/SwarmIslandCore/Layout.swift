@@ -25,6 +25,10 @@ public enum Layout {
 
     public static let settingsWidth: CGFloat = 480
 
+    /// Between the camera and the first row of an open screen.
+    public static let openTopPadding: CGFloat = 10
+    public static let hairlineWidth: CGFloat = 1
+
     public static let menuBarHeight: CGFloat = 24
     /// Above the content when no camera keeps it away from the top edge.
     public static let freeTopPadding: CGFloat = 16
@@ -36,6 +40,7 @@ public enum Layout {
     private static let openWidth: CGFloat = 520
     private static let screenMargin: CGFloat = 24
     private static let openBottomMargin: CGFloat = 46
+    private static let concaveRadius: CGFloat = 10
     private static let minimumBesideCamera: CGFloat = 300
 
     public static func mode(for presentation: Presentation) -> IslandMode {
@@ -69,6 +74,11 @@ public enum Layout {
         case .peek: 22
         case .open: 26
         }
+    }
+
+    /// The radius of the concave corners at the top edge. The shape needs this much more room on each side.
+    public static func concaveTopRadius(for mode: IslandMode) -> CGFloat {
+        mode == .open ? concaveRadius : 0
     }
 
     public static func panelFrame(size: CGSize, camera: CGRect, screen: CGRect) -> CGRect {
