@@ -73,6 +73,11 @@ private final class FakeCalendar: CalendarSource, Sendable {
     }
 }
 
+@MainActor
+private final class FrontApp {
+    var id: pid_t = 1
+}
+
 /// The whole app with a Mac that the test controls.
 @MainActor
 private final class Harness {
@@ -82,7 +87,7 @@ private final class Harness {
     let keys = FakeHotKeys()
     let loginItem = FakeLoginItem()
     let calendar = FakeCalendar()
-    var frontApp: pid_t = 1
+    let front = FrontApp()
     let notifications = NotificationCenter()
     private(set) var app: AppDelegate
 
@@ -98,7 +103,7 @@ private final class Harness {
         app = AppDelegate(
             settingsStore: SettingsStore(defaults: defaults), displays: displays, hotKeys: keys,
             loginItem: loginItem, calendar: CalendarReader(source: calendar, calendar: .current),
-            frontApp: { [unowned self] in frontApp }, notifications: notifications)
+            frontApp: { [front] in front.id }, notifications: notifications)
         app.start()
     }
 
@@ -107,7 +112,7 @@ private final class Harness {
         app = AppDelegate(
             settingsStore: SettingsStore(defaults: defaults), displays: displays, hotKeys: keys,
             loginItem: loginItem, calendar: CalendarReader(source: calendar, calendar: .current),
-            frontApp: { [unowned self] in frontApp }, notifications: notifications)
+            frontApp: { [front] in front.id }, notifications: notifications)
         app.start()
     }
 
@@ -468,7 +473,7 @@ extension WindowTests {
             store.send(.meetings(.ask))
             await wait(until: { harness.calendar.requests.withLock { $0 } == 1 })
 
-            harness.frontApp = 2
+            harness.front.id = 2
             harness.calendar.answer()
             await wait(until: { !store.state.awaitingSystemPrompt })
 
