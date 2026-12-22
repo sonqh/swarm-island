@@ -211,7 +211,7 @@ extension WindowTests {
             harness.send(.clicked)
             let open = harness.panel.frame
 
-            #expect([peek.minX, peek.width, peek.maxY] == [332, 360, 768])
+            #expect([peek.minX, peek.width, peek.maxY] == [322, 380, 768])
             #expect([open.minX, open.width, open.maxY] == [242, 540, 768])
             #expect(peek.height > 32)
             #expect(open.height > peek.height)

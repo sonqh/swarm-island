@@ -36,10 +36,11 @@ struct SnapshotTests {
         try #require(IslandScene.all.first { $0.name == name })
     }
 
-    // The widths of D6 for a camera of 200 points. The open island has 10 points more on each side at the camera.
+    // The widths of D6 for a camera of 200 points. Peek and Home have 10 points more on each
+    // side at the camera.
     // Covers: REQ-UI-001
     @Test(arguments: [
-        ("idle", CGFloat(200)), ("peek", CGFloat(360)), ("home-empty", CGFloat(540)),
+        ("idle", CGFloat(200)), ("peek", CGFloat(380)), ("home-empty", CGFloat(540)),
         ("home-empty-large", CGFloat(540)), ("home-menu-bar", CGFloat(520)),
         ("settings-general", CGFloat(480)),
         ("settings-shortcut-in-use", CGFloat(480)), ("settings-privacy", CGFloat(480)),
@@ -51,10 +52,11 @@ struct SnapshotTests {
         #expect(image.pixelsWide == Int(width * 2))
     }
 
-    // The black of the open island widens to the top edge of the screen, and only there.
+    // The black widens to the top edge of the screen, and only there.
     // Covers: REQ-UI-001
-    @Test func theOpenIslandHasConcaveTopCorners() throws {
-        let bitmap = try render(try scene("home-empty")).bitmap
+    @Test(arguments: ["peek", "home-empty"])
+    func theIslandHasConcaveTopCorners(name: String) throws {
+        let bitmap = try render(try scene(name)).bitmap
         func isBlack(_ x: Int, _ y: Int) throws -> Bool {
             try #require(bitmap.colorAt(x: x, y: y)).alphaComponent > 0.5
         }

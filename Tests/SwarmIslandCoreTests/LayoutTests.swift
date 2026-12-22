@@ -93,6 +93,16 @@ struct LayoutTests {
         #expect(Layout.bottomCornerRadius(for: mode) == radius)
     }
 
+    // The closed island keeps the shape of the camera housing.
+    // Covers: REQ-UI-001
+    @Test(arguments: [
+        (IslandMode.idle, CGFloat(0)), (IslandMode.compact, CGFloat(0)), (IslandMode.peek, CGFloat(10)),
+        (IslandMode.open, CGFloat(10)),
+    ])
+    func peekAndTheOpenIslandHaveConcaveCorners(mode: IslandMode, radius: CGFloat) {
+        #expect(Layout.concaveTopRadius(for: mode) == radius)
+    }
+
     // Covers: REQ-UI-003
     @Test func theSizeStaysInsideASmallScreen() {
         let size = Layout.size(
