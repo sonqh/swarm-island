@@ -102,7 +102,8 @@ final class PanelPresenter {
         if let geometry, let camera {
             // Large enough for the old and the new shape, until the motion ends.
             let next = size(
-                of: islandView(camera: camera.size, screen: geometry.screen.size), on: geometry, camera: camera)
+                of: islandView(camera: camera.size, screen: geometry.screen.size), on: geometry,
+                camera: camera)
             let union = CGSize(
                 width: max(next.width, panel.frame.width), height: max(next.height, panel.frame.height))
             panel.setFrame(
