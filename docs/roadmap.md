@@ -2,7 +2,7 @@
 
 Help people notice a wait and return to their work, whether they use a desktop app or a terminal. Expand permissions only after that workflow works on a MacBook.
 
-The owner approved the plan for [change 001](../openspec/changes/001-resident-sessions/tasks.md) on 2026-12-20. It covers M0 through M3. M0 comes first. Its live trial needs a [separate approval of the scope](feasibility.md#scope-the-run-before-making-changes).
+The owner approved the plan for [change 001](../openspec/changes/001-resident-sessions/tasks.md) on 2026-12-20. It covers M0 through M3. M0 comes first. Its live trial needs a [separate approval of the scope](feasibility.md#scope-the-run-before-making-changes). Read the [readiness review](readiness.md) first. It names three design problems to solve before M0. The Mac App Store waits in [change 002](../openspec/changes/002-mac-app-store/proposal.md).
 
 | Stage | User outcome | Evidence to proceed |
 | --- | --- | --- |

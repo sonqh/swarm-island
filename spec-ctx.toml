@@ -7,13 +7,14 @@ tests = ["Tests/**/*.swift"]
 ignore = ["Tests/Fixtures/**", ".build/**"]
 
 [ids]
-caps = ["RES", "SES", "UI", "INT"]
+caps = ["RES", "SES", "UI", "INT", "DIST"]
 
 [ids.paths]
 RES = "resident-runtime"
 SES = "sessions"
 UI = "panel"
 INT = "integrations"
+DIST = "distribution"
 
 [bundle]
 budget = 8000
