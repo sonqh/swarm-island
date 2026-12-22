@@ -40,6 +40,8 @@ const violations = [
   ['terminal-input', 'Sources/SwarmIslandSystem/A.swift', 'let source = "tell application id \\"com.apple.Terminal\\" to do script \\"ls\\""'],
   ['test-library', 'Tests/SwarmIslandCoreTests/A.swift', 'import XCTest'],
   ['test-wait', 'Tests/SwarmIslandCoreTests/A.swift', 'try await Task.sleep(for: .seconds(1))'],
+  ['test-focus', 'Tests/SwarmIslandAppTests/A.swift', '#expect(!NSApp.isActive)'],
+  ['test-focus', 'Tests/SwarmIslandAppTests/A.swift', 'NSApp.activate(ignoringOtherApps: true)'],
 ]
 for (const [rule, path, line] of violations) {
   test(`${rule} rejects: ${line}`, () => {

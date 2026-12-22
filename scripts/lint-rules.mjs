@@ -39,6 +39,9 @@ const swiftRules = [
   { id: 'test-library', in: /^Tests\//, find: /^\s*import\s+XCTest\b/, say: 'use `import Testing`' },
   { id: 'test-wait', in: /^Tests\//, find: /\bTask\.sleep\b|\bThread\.sleep\b|\busleep\(|\bsleep\(/,
     say: 'advance FakeTime. A test with a real process needs an exception' },
+  // `NSApp.isActive` is true while the panel is key, and an activation by the test hides that the app has none.
+  { id: 'test-focus', in: /^Tests\//, find: /\b(?:NSApp|NSApplication\.shared)[!?]?\.(?:isActive|activate)\b|\.activate\((?:ignoringOtherApps|options|from)\b/,
+    say: 'let the app take the focus itself. Then wait and ask NSRunningApplication.current.isActive or NSWorkspace.shared.frontmostApplication' },
 ]
 
 const findings = []
