@@ -23,7 +23,9 @@
                 scene(isPrivate, "compact-timer", timer: .running(until: tenFifty)),
                 scene(isPrivate, "compact-meeting", meetings: [catchUp]),
                 scene(isPrivate, "compact-large", timer: .paused(remaining: 724), largerText: true),
-                scene(isPrivate, "peek-timer", .peek, timer: .running(until: tenFifty), meetings: [catchUp], now: ten),
+                scene(
+                    isPrivate, "peek-timer", .peek, timer: .running(until: tenFifty), meetings: [catchUp],
+                    now: ten),
                 scene(isPrivate, "peek-also", .peek, timer: .finished(at: tenFifty), meetings: [catchUp]),
                 scene(isPrivate, "home-finished", .open(.home), timer: .finished(at: tenFifty)),
                 scene(isPrivate, "drop", draggedFiles: 1),
@@ -37,7 +39,8 @@
                 scene(isPrivate, "home-calendar-off", .open(.home), access: .refused),
                 scene(isPrivate, "home-meeting", .open(.home), meetings: day, now: ten),
                 scene(isPrivate, "home-meeting-joined", .open(.home), meetings: day, joined: "a"),
-                scene(isPrivate, "home-meeting-large", .open(.home), meetings: day, now: ten, largerText: true),
+                scene(
+                    isPrivate, "home-meeting-large", .open(.home), meetings: day, now: ten, largerText: true),
                 scene(isPrivate, "home-event", .open(.home), meetings: [day[2]], now: ten),
                 scene(isPrivate, "peek-event", .peek, meetings: [day[2]], now: day[2].start),
                 scene(isPrivate, "today", .open(.today), meetings: day),
@@ -47,7 +50,9 @@
                 scene(isPrivate, "timer-presets-large", .open(.timer), largerText: true),
                 scene(isPrivate, "timer-custom", .open(.customTimer)),
                 scene(isPrivate, "timer-menu-bar", .open(.timer), isBelowMenuBar: true),
-                scene(isPrivate, "timer-running", .open(.timer), timer: .running(until: .now.addingTimeInterval(1380))),
+                scene(
+                    isPrivate, "timer-running", .open(.timer),
+                    timer: .running(until: .now.addingTimeInterval(1380))),
                 scene(isPrivate, "timer-paused", .open(.timer), timer: .paused(remaining: 724)),
                 scene(isPrivate, "timer-finished", .open(.timer), timer: .finished(at: tenFifty)),
                 scene(isPrivate, "timer-ended", .open(.timer), hasEndedTimer: true),

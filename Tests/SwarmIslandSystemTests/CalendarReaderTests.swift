@@ -88,7 +88,8 @@ struct CalendarReaderTests {
         #expect(meetings.first?.join?.service == "Zoom")
         // Another time, end or title is another meeting.
         #expect(
-            await read(entry("a"), entry("a", from: 12, to: 13), entry("b", to: 12), entry("c", "Review")).count
+            await read(entry("a"), entry("a", from: 12, to: 13), entry("b", to: 12), entry("c", "Review"))
+                .count
                 == 4)
     }
 
@@ -109,7 +110,8 @@ struct CalendarReaderTests {
 
         #expect(meetings.map(\.title) == ["A", "B", "Z", "Z"])
         #expect(Set(meetings.map(\.id)).count == 4)
-        #expect(await read(entry("a"), now: at(9)).first?.id == (await read(entry("a"), now: at(12))).first?.id)
+        #expect(
+            await read(entry("a"), now: at(9)).first?.id == (await read(entry("a"), now: at(12))).first?.id)
     }
 
     // Covers: REQ-MEET-002
@@ -121,11 +123,12 @@ struct CalendarReaderTests {
     }
 
     // Covers: REQ-MEET-002
-    @Test(arguments: [
-        ("Room 4", "Room 4"), ("Room 4, https://zoom.us/j/1", "Room 4"), ("https://zoom.us/j/1", nil),
-        ("Room (4) (https://zoom.us/j/1)", "Room (4)"),
-        ("Main Office\n1 Long Street", "Main Office"), ("  ", nil), (nil, nil),
-    ] as [(String?, String?)])
+    @Test(
+        arguments: [
+            ("Room 4", "Room 4"), ("Room 4, https://zoom.us/j/1", "Room 4"), ("https://zoom.us/j/1", nil),
+            ("Room (4) (https://zoom.us/j/1)", "Room (4)"),
+            ("Main Office\n1 Long Street", "Main Office"), ("  ", nil), (nil, nil),
+        ] as [(String?, String?)])
     func thePlaceIsNeverAURL(location: String?, place: String?) async {
         var entry = entry("a")
         entry.location = location

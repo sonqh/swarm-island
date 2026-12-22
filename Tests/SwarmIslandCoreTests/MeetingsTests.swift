@@ -21,7 +21,8 @@ struct MeetingsTests {
     }
 
     @discardableResult
-    private func send(_ event: IslandEvent, to state: inout IslandState, at seconds: Double) -> [IslandEffect] {
+    private func send(_ event: IslandEvent, to state: inout IslandState, at seconds: Double) -> [IslandEffect]
+    {
         IslandReducer.reduce(&state, event, now: ten(seconds))
     }
 
@@ -178,7 +179,10 @@ struct MeetingsTests {
 
         send(.meetings(.read(.granted, [meeting("a", from: 600, to: 1200)])), to: &state, at: 1)
 
-        #expect(state.next == [NextItem(id: "meeting:a", rank: .nextMeeting, order: ten(600).timeIntervalSinceReferenceDate)])
+        #expect(
+            state.next == [
+                NextItem(id: "meeting:a", rank: .nextMeeting, order: ten(600).timeIntervalSinceReferenceDate)
+            ])
     }
 
     // Covers: SCN-HOME-001-2

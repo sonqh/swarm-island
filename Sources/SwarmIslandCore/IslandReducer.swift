@@ -37,7 +37,8 @@ public enum IslandReducer {
         guard let meeting = state.glance.next else { return [] }
         return [
             NextItem(
-                id: Meetings.itemID(meeting), rank: state.glance.isUrgent(meeting) ? .meetingSoon : .nextMeeting,
+                id: Meetings.itemID(meeting),
+                rank: state.glance.isUrgent(meeting) ? .meetingSoon : .nextMeeting,
                 order: meeting.start.timeIntervalSinceReferenceDate)
         ]
     }
@@ -105,7 +106,9 @@ public enum IslandReducer {
         case .timer(let event):
             state.handle(event, now: now)
         case .meetings(.ask):
-            guard isOpen(state), !state.awaitingSystemPrompt, state.calendarAccess == .undecided else { break }
+            guard isOpen(state), !state.awaitingSystemPrompt, state.calendarAccess == .undecided else {
+                break
+            }
             state.awaitingSystemPrompt = true
             return [.askForCalendar]
         case .meetings(.changed):
@@ -151,8 +154,11 @@ public enum IslandReducer {
     }
 
     public static func nextDeadline(_ state: IslandState) -> Date? {
-        [state.hoverDeadline, state.hud?.until, state.timerDeadline, state.meetingDeadline, state.calendarReads.deadline]
-            .compactMap(\.self).min()
+        [
+            state.hoverDeadline, state.hud?.until, state.timerDeadline, state.meetingDeadline,
+            state.calendarReads.deadline,
+        ]
+        .compactMap(\.self).min()
     }
 
     private static func settle(_ state: inout IslandState, now: Date) {

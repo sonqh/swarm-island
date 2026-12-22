@@ -35,7 +35,8 @@ extension WindowTests {
 
             for personal in IslandScene.personalTexts {
                 // Without this the search could look at nothing.
-                #expect(usual.values.joined().contains { $0.contains(personal) }, "\(personal) is in no scene")
+                #expect(
+                    usual.values.joined().contains { $0.contains(personal) }, "\(personal) is in no scene")
                 for (scene, texts) in hidden {
                     #expect(!texts.contains { $0.contains(personal) }, "\(scene) shows \(personal)")
                 }
@@ -56,7 +57,7 @@ extension WindowTests {
                 place: name)
             let events: [IslandEvent] = [
                 .meetings(.read(.granted, [meeting])), .clicked, .show(screen),
-.shelf(.dropped([file], duplicates: 0, rejected: 0)),
+                .shelf(.dropped([file], duplicates: 0, rejected: 0)),
             ]
             for event in events { _ = IslandReducer.reduce(&state, event, now: now) }
             let view = NSHostingView(

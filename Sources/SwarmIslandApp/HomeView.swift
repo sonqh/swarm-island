@@ -109,7 +109,9 @@ struct HomeView: View {
             ForEach(Array(stride(from: 0, to: tiles.count, by: columns)), id: \.self) { start in
                 HStack(spacing: Layout.sectionSpacing) {
                     ForEach(tiles[start..<min(start + columns, tiles.count)]) { tile in
-                        button(for: tile, takesFocus: tile.id == firstControl, catchesFocus: tile.id == tiles.first?.id)
+                        button(
+                            for: tile, takesFocus: tile.id == firstControl,
+                            catchesFocus: tile.id == tiles.first?.id)
                     }
                 }
             }

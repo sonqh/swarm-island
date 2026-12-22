@@ -29,7 +29,8 @@ extension WindowTests {
             (.custom, .paused(remaining: 724), ["pause.fill", "12:04", "Timer paused", "12:04 left"]),
         ])
         func aTimerHasItsTexts(kind: FocusTimer.Kind, phase: FocusTimer.Phase, texts: [String]) {
-            let look = Activity.timer(FocusTimer(kind: kind, duration: 1500, phase: phase)).look(clock, isPrivate: false)
+            let look = Activity.timer(FocusTimer(kind: kind, duration: 1500, phase: phase)).look(
+                clock, isPrivate: false)
 
             #expect([look.symbol, look.value, look.title, look.detail] == texts)
         }

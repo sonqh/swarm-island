@@ -165,7 +165,8 @@ extension IslandState {
             shelf.add(items)
             var parts = [
                 items.count == 1
-                    ? PrivateText.name(of: items[0], isPrivate: settings.privateMode) : Shelf.count(items.count)
+                    ? PrivateText.name(of: items[0], isPrivate: settings.privateMode)
+                    : Shelf.count(items.count)
             ]
             if duplicates > 0 { parts.append("\(duplicates) already there") }
             if rejected > 0 { parts.append("\(rejected) not a file") }

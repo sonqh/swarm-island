@@ -84,7 +84,8 @@ private struct IslandButtonStyle<Label: View>: ButtonStyle {
                 .padding(.horizontal, sidePadding)
                 .frame(
                     minWidth: look == .round ? height : nil, maxWidth: isWide ? .infinity : nil,
-                    minHeight: height, alignment: look == .round ? .center : .leading)
+                    minHeight: height, alignment: look == .round ? .center : .leading
+                )
                 .background(shape.fill(fill))
                 .overlay {
                     if isFocused {

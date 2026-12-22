@@ -92,7 +92,8 @@ private final class Harness {
     private(set) var app: AppDelegate
 
     init(
-        taken: [HotKey] = [], refusal: OSStatus = OSStatus(eventHotKeyExistsErr), isCalendarGranted: Bool = false
+        taken: [HotKey] = [], refusal: OSStatus = OSStatus(eventHotKeyExistsErr),
+        isCalendarGranted: Bool = false
     ) throws {
         calendar.isGranted.withLock { $0 = isCalendarGranted }
         _ = NSApplication.shared  // CI has no running app.

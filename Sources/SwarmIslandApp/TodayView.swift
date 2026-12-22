@@ -20,7 +20,8 @@ struct TodayView: View {
     /// that event counts, or the next Return would join another meeting.
     static func firstControl(_ state: IslandState) -> Meeting.ID? {
         let meeting = state.meetings.first { meeting in
-            let counts = if let viewed = state.viewedMeeting { meeting.id == viewed } else { !meeting.isTomorrow }
+            let counts =
+                if let viewed = state.viewedMeeting { meeting.id == viewed } else { !meeting.isTomorrow }
             return counts && meeting.join != nil && state.glance.stage(of: meeting) != .ended
         }
         return meeting?.id

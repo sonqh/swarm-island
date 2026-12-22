@@ -110,7 +110,8 @@ public actor CalendarReader {
     private static func place(_ location: String) -> String? {
         var text = location
         let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
-        let links = detector?.matches(in: location, range: NSRange(location.startIndex..., in: location)) ?? []
+        let links =
+            detector?.matches(in: location, range: NSRange(location.startIndex..., in: location)) ?? []
         for link in links.reversed() {
             if let range = Range(link.range, in: text) { text.removeSubrange(range) }
         }
@@ -151,7 +152,9 @@ private final class EventKitSource: CalendarSource {
                 title: event.title ?? "Meeting", start: event.startDate, end: event.endDate, url: event.url,
                 location: event.location, notes: event.notes, isAllDay: event.isAllDay,
                 isCanceled: event.status == .canceled,
-                isDeclined: event.attendees?.contains { $0.isCurrentUser && $0.participantStatus == .declined }
+                isDeclined: event.attendees?.contains {
+                    $0.isCurrentUser && $0.participantStatus == .declined
+                }
                     ?? false)
         }
     }
