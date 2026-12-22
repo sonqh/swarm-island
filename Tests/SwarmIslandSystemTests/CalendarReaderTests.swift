@@ -92,6 +92,15 @@ struct CalendarReaderTests {
                 == 4)
     }
 
+    // The copy with the link has the larger ID, so its place in the list is another one.
+    // Covers: REQ-MEET-002
+    @Test func theCopyWithTheLinkKeepsTheOrder() async {
+        var linked = entry("c")
+        linked.notes = "https://zoom.us/j/1"
+
+        #expect(await read(entry("a"), entry("b", "Review"), linked).map(\.title) == ["Review", "Standup"])
+    }
+
     // Repeated events share the identifier.
     // Covers: SCN-MEET-002-3
     @Test func theIDNamesOneOccurrenceAndOrdersMeetingsOfTheSameTime() async {
@@ -114,6 +123,7 @@ struct CalendarReaderTests {
     // Covers: REQ-MEET-002
     @Test(arguments: [
         ("Room 4", "Room 4"), ("Room 4, https://zoom.us/j/1", "Room 4"), ("https://zoom.us/j/1", nil),
+        ("Room (4) (https://zoom.us/j/1)", "Room (4)"),
         ("Main Office\n1 Long Street", "Main Office"), ("  ", nil), (nil, nil),
     ] as [(String?, String?)])
     func thePlaceIsNeverAURL(location: String?, place: String?) async {

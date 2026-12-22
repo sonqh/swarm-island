@@ -45,16 +45,25 @@ private final class FakeLoginItem: LoginItemService {
     func openSystemSettings() { opened += 1 }
 }
 
-/// The user gives the access when the app asks for it.
+/// The user gives the access when the app asks for it, or later with `answer()`.
 private final class FakeCalendar: CalendarSource, Sendable {
+    let isGranted = Mutex(false)
+    let answersLater = Mutex(false)
     let requests = Mutex(0)
+    private let question = Mutex<(@Sendable () -> Void)?>(nil)
     let reads = Mutex(0)
 
-    func access() -> CalendarAccess { requests.withLock { $0 } > 0 ? .granted : .undecided }
+    func access() -> CalendarAccess { isGranted.withLock { $0 } ? .granted : .undecided }
 
     func requestAccess(completion: @escaping @Sendable () -> Void) {
         requests.withLock { $0 += 1 }
-        completion()
+        question.withLock { $0 = completion }
+        if !answersLater.withLock({ $0 }) { answer() }
+    }
+
+    func answer() {
+        isGranted.withLock { $0 = true }
+        question.withLock { $0 }?()
     }
 
     func entries(in range: DateInterval) -> [CalendarEntry] {
@@ -73,10 +82,14 @@ private final class Harness {
     let keys = FakeHotKeys()
     let loginItem = FakeLoginItem()
     let calendar = FakeCalendar()
+    var frontApp: pid_t = 1
     let notifications = NotificationCenter()
     private(set) var app: AppDelegate
 
-    init(taken: [HotKey] = [], refusal: OSStatus = OSStatus(eventHotKeyExistsErr)) throws {
+    init(
+        taken: [HotKey] = [], refusal: OSStatus = OSStatus(eventHotKeyExistsErr), isCalendarGranted: Bool = false
+    ) throws {
+        calendar.isGranted.withLock { $0 = isCalendarGranted }
         _ = NSApplication.shared  // CI has no running app.
         NSApp.setActivationPolicy(.accessory)
         defaults = try #require(UserDefaults(suiteName: name))
@@ -85,7 +98,7 @@ private final class Harness {
         app = AppDelegate(
             settingsStore: SettingsStore(defaults: defaults), displays: displays, hotKeys: keys,
             loginItem: loginItem, calendar: CalendarReader(source: calendar, calendar: .current),
-            notifications: notifications)
+            frontApp: { [unowned self] in frontApp }, notifications: notifications)
         app.start()
     }
 
@@ -94,7 +107,7 @@ private final class Harness {
         app = AppDelegate(
             settingsStore: SettingsStore(defaults: defaults), displays: displays, hotKeys: keys,
             loginItem: loginItem, calendar: CalendarReader(source: calendar, calendar: .current),
-            notifications: notifications)
+            frontApp: { [unowned self] in frontApp }, notifications: notifications)
         app.start()
     }
 
@@ -430,6 +443,56 @@ extension WindowTests {
             #expect(harness.calendar.reads.withLock { $0 } == 1)
             #expect(!store.state.awaitingSystemPrompt)
             #expect(store.state.presentation == .open(.home))
+        }
+
+        // Covers: REQ-MEET-004
+        @Test func aLaterStartReadsWithoutAQuestion() async throws {
+            let harness = try Harness(isCalendarGranted: true)
+            defer { harness.stop() }
+            let store = harness.app.store
+
+            await wait(until: { !store.state.meetings.isEmpty })
+
+            #expect(store.state.calendarAccess == .granted)
+            #expect(harness.calendar.reads.withLock { $0 } == 1)
+            #expect(harness.calendar.requests.withLock { $0 } == 0)
+        }
+
+        // Covers: REQ-UI-003
+        @Test func anAnswerAfterAChangeOfTheAppTakesNoKeyboard() async throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let store = harness.app.store
+            harness.calendar.answersLater.withLock { $0 = true }
+            harness.app.menuBarItem.click(nil)
+            store.send(.meetings(.ask))
+            await wait(until: { harness.calendar.requests.withLock { $0 } == 1 })
+
+            harness.frontApp = 2
+            harness.calendar.answer()
+            await wait(until: { !store.state.awaitingSystemPrompt })
+
+            #expect(store.state.presentation == .closed)
+        }
+
+        // Covers: REQ-MEET-001
+        @Test func aLateAnswerDoesNotEndAnotherPrompt() async throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let store = harness.app.store
+            harness.calendar.answersLater.withLock { $0 = true }
+            harness.app.menuBarItem.click(nil)
+            store.send(.meetings(.ask))
+            await wait(until: { harness.calendar.requests.withLock { $0 } == 1 })
+            store.send(.escape)
+            harness.app.menuBarItem.click(nil)
+            store.send(.promptOpened)
+
+            harness.calendar.answer()
+            await wait(until: { store.state.calendarAccess == .granted })
+
+            #expect(store.state.calendarAccess == .granted)
+            #expect(store.state.awaitingSystemPrompt)
         }
     }
 }

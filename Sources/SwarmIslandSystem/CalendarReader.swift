@@ -67,8 +67,8 @@ public actor CalendarReader {
         let meetings = source.entries(in: DateInterval(start: today, end: end))
             .filter { !$0.isAllDay && !$0.isCanceled && !$0.isDeclined }
             .map { Self.meeting($0, tomorrow: tomorrow) }
-            .sorted { ($0.start, $0.id) < ($1.start, $1.id) }
-        return CalendarReading(access: access, meetings: Array(Self.unique(meetings).prefix(Self.limit)))
+        let sorted = Self.unique(meetings).sorted { ($0.start, $0.id) < ($1.start, $1.id) }
+        return CalendarReading(access: access, meetings: Array(sorted.prefix(Self.limit)))
     }
 
     private static func meeting(_ entry: CalendarEntry, tomorrow: Date) -> Meeting {
@@ -93,7 +93,11 @@ public actor CalendarReader {
         for meeting in meetings {
             let key = Key(title: meeting.title, start: meeting.start, end: meeting.end)
             if let index = indexes[key] {
-                if result[index].join == nil, meeting.join != nil { result[index] = meeting }
+                let other = result[index]
+                // The smaller ID wins between two equal ones, so that each read gives the same answer.
+                let isBetter =
+                    (other.join == nil) == (meeting.join == nil) ? meeting.id < other.id : other.join == nil
+                if isBetter { result[index] = meeting }
             } else {
                 indexes[key] = result.count
                 result.append(meeting)
@@ -110,7 +114,7 @@ public actor CalendarReader {
         for link in links.reversed() {
             if let range = Range(link.range, in: text) { text.removeSubrange(range) }
         }
-        return text.split(whereSeparator: \.isNewline)
+        return text.replacing("()", with: "").split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ",;:|-<>").union(.whitespaces)) }
             .first { !$0.isEmpty }
     }

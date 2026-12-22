@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hotKeys: any HotKeyRegistering
     private let loginItem: any LoginItemService
     private let calendar: CalendarReader
+    private let frontApp: @MainActor () -> pid_t?
     private let notifications: NotificationCenter
     /// The question of macOS is open and the island still waits for it.
     private var isAskingForCalendar = false
@@ -68,6 +69,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsStore: SettingsStore = SettingsStore(), displays: any DisplayReading = Displays(),
         hotKeys: any HotKeyRegistering = CarbonHotKeys(),
         loginItem: any LoginItemService = MainAppLoginItem(), calendar: CalendarReader = CalendarReader(),
+        frontApp: @escaping @MainActor () -> pid_t? = {
+            NSWorkspace.shared.frontmostApplication?.processIdentifier
+        },
         notifications: NotificationCenter = .default
     ) {
         self.settingsStore = settingsStore
@@ -75,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.hotKeys = hotKeys
         self.loginItem = loginItem
         self.calendar = calendar
+        self.frontApp = frontApp
         self.notifications = notifications
     }
 
@@ -127,12 +132,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func askForCalendar() {
         isAskingForCalendar = true
+        let app = frontApp()
         Task {
             await calendar.requestAccess()
             guard !isStopped else { return }
             if isAskingForCalendar {
                 isAskingForCalendar = false
-                store.send(.promptClosed(returnsKeyboard: true))
+                // The user can type in another app while the question is open.
+                store.send(.promptClosed(returnsKeyboard: frontApp() == app))
             }
             store.send(.meetings(.changed))
         }
