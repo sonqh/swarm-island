@@ -96,7 +96,7 @@ Escape closes the Settings and setup windows. It never grants a permission, and 
 - Shelf holds four references. The page has five sample files.
 - An assistant row can open a simulated window. It never answers or approves a request.
 - The marker, the message timing, the closed island and the Next order are proposals for review.
-- The questions, commands and results are sample text. The [architecture](../docs/architecture.md) does not let provider text reach the app today. The owner must decide on that rule before native work uses it.
+- The questions, commands and results are sample text. The [architecture](../docs/architecture.md) does not let provider text reach the app today. The owner agreed on 2026-12-22 to a short excerpt in memory, if it costs little. A decision record must set the limits before native work uses it.
 - You can type in the last paragraph of the Pages window. The text disappears on reload.
 - Browser results say nothing about native CPU, GPU, memory, battery, macOS focus or VoiceOver.
 
