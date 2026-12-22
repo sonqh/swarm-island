@@ -13,7 +13,7 @@ You implement one task of SwarmIsland. The lead reviews your diff and closes the
 3. Change only the files in your brief. If another file must change, stop and say why.
 4. If you can undo a choice, make it and name it in the report. Do not ask the owner a question. If a case in "Stop and ask" of `AGENTS.md` applies, stop and give the lead the evidence.
 
-Never run `task done`, `handoff resolve`, `git commit` or `git push`. Never weaken a test.
+Never run `task done` or `handoff resolve`. Commit and push only if this machine has no Swift, and only to the branch in your brief. Never weaken a test.
 
 End with this report and nothing else:
 

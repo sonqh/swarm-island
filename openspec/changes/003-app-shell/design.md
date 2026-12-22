@@ -14,7 +14,7 @@ Names, constants and rules are the contract. The code blocks fix names and types
 
 ## Decisions
 
-- D1 **Package.** Create `Package.swift` with the content below. Swift 6 language mode is on for every target. Do not declare `SwarmIslandAgents` or `SwarmIslandHook` yet. Change 007 adds them. Put tests in `Tests/<Target>Tests/`. Use Swift Testing (`import Testing`, `@Test`, `#expect`). Every test suite has the name that its task uses in `--filter`. Add the job `swift` to `.github/workflows/specs.yml` with `runs-on: xcode-27`, a 20 minute limit and the steps `swift build` and `bash scripts/test.sh`. Refs: REQ-RES-001
+- D1 **Package.** Create `Package.swift` with the content below. Swift 6 language mode is on for every target. Do not declare `SwarmIslandAgents` or `SwarmIslandHook` yet. Change 007 adds them. Put tests in `Tests/<Target>Tests/`. Use Swift Testing (`import Testing`, `@Test`, `#expect`). Every test suite has the name that its task uses in `--filter`. The workflow `.github/workflows/swift.yml` builds and tests on a hosted Mac as soon as `Package.swift` exists. Refs: REQ-RES-001
   ```swift
   // swift-tools-version: 6.2
   import PackageDescription
@@ -142,7 +142,7 @@ Names, constants and rules are the contract. The code blocks fix names and types
       public var quietMode = false
   }
   ```
-- D17 **App bundle.** `Support/Info.plist` has the bundle ID `io.github.sonqh.SwarmIsland`, `LSUIElement` true, `LSMinimumSystemVersion` 27.0 and version 0.1.0. `scripts/app.sh` runs `swift build -c release --arch arm64`, builds `dist/SwarmIsland.app` from the binary and the plist, and signs it with `codesign --force --options runtime --sign "${SIGN_IDENTITY:--}"`. The binary in the bundle is named `SwarmIsland`. `--run` opens the result. `--check` runs `codesign --verify --strict` and `plutil -lint`, starts the app, waits 3 seconds, checks that it still runs and quits it. An ad hoc signature changes with every build, so macOS forgets a calendar permission each time. Set `SIGN_IDENTITY` to an Apple Development certificate to keep it. Ignore `dist/` in Git. Refs: REQ-UI-008
+- D17 **App bundle.** `Support/Info.plist` has the bundle ID `io.github.sonqh.SwarmIsland`, `LSUIElement` true, `LSMinimumSystemVersion` 27.0 and version 0.1.0. `scripts/app.sh` runs `swift build -c release --arch arm64`, builds `dist/SwarmIsland.app` from the binary and the plist, and signs it with `codesign --force --options runtime --sign "${SIGN_IDENTITY:--}"`. The binary in the bundle is named `SwarmIsland`. `--run` opens the result. `--check` runs `codesign --verify --strict` and `plutil -lint`, starts the app, waits 3 seconds, checks that it still runs and quits it. An ad hoc signature changes with every build, so macOS forgets a calendar permission each time. Set `SIGN_IDENTITY` to an Apple Development certificate to keep it. Without Swift on the machine, `--check` calls `node scripts/hosted-mac.mjs step "Check the app"`. Ignore `dist/` in Git. Refs: REQ-UI-008
 - D18 **Drive the real app.** An agent needs a way to use the app as a person does. `Benchmarks/drive.swift` runs with `swift Benchmarks/drive.swift <command>` and is never part of the app. It acts only on the process whose binary lies in `dist/SwarmIsland.app` of this checkout. It needs the macOS permissions Accessibility and Screen Recording for the terminal that runs it. The owner gives them by hand, and the app itself never asks for them. Refs: REQ-UI-006, REQ-UI-009
   | Command | Effect |
   | --- | --- |

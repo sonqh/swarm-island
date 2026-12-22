@@ -12,6 +12,8 @@ The tool versions come from [`spec-ctx.toml`](../spec-ctx.toml) and the [CI work
 
 ## Build and test
 
+Without a Mac, read [how a cloud session builds](agents.md#without-a-mac).
+
 `Package.swift` does not exist yet. Task 003/1.1 adds it. After that, run the tests through the wrapper.
 
 ```sh

@@ -11,6 +11,7 @@
       "Bash(node scripts/lint-rules.mjs)",
       "Bash(node scripts/lint-rules.mjs *)",
       "Bash(node scripts/doctor.mjs)",
+      "Bash(node scripts/hosted-mac.mjs *)",
       "Bash(node --test *)",
       "Bash(xcrun swift-format *)",
       "Bash(python3 ../ste-humanize-skill/scripts/lint.py *)",
@@ -23,7 +24,9 @@
       "Edit(./.claude/hooks/**)",
       "Edit(./scripts/lint-rules.mjs)",
       "Edit(./scripts/check-record.mjs)",
-      "Edit(./scripts/test.sh)"
+      "Edit(./scripts/test.sh)",
+      "Edit(./scripts/hosted-mac.mjs)",
+      "Edit(./.github/workflows/**)"
     ],
     "deny": [
       "Edit(./.ctx/**)",
