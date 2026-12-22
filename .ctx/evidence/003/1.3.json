@@ -8,8 +8,8 @@
   ],
   "files": {
     "Sources/SwarmIslandCore/DisplayGeometry.swift": "b7a6912bbf9f892ace7757ca2e3b38a6f074e9f6d5152ba6e79de57fbe874dfe",
-    "Sources/SwarmIslandCore/Layout.swift": "0b93c165d9db22862e96ac71716add46174f28924bf92b733407466b1caf5f37",
-    "Tests/SwarmIslandCoreTests/LayoutTests.swift": "078b8908975f7af3be9ac3328835a724dc337e5811554df77cafb9cebdade0f6",
+    "Sources/SwarmIslandCore/Layout.swift": "bb0eaea897d4c55374124e8cced1d265a74cafe768d1670778d7193b9f8aaeee",
+    "Tests/SwarmIslandCoreTests/LayoutTests.swift": "c95b75925744e84967cbd16f7f1586fa5f588dbe1379ce42238e9e8804365287",
     "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
   },
   "kind": "command",
@@ -19,10 +19,11 @@
   "started_at": "2026-12-22T08:12:22.423Z",
   "task": "003/1.3",
   "tool_version": "0.8.0",
+  "verified_at": "2026-12-22T15:06:24.717Z",
   "verify": {
     "command": "bash scripts/test.sh --filter LayoutTests",
     "exit": 0,
     "stderr_tail": "",
-    "stdout_sha256": "836b32f24e5fb6088e67b6ed0002b855b8efb2a3a236351bbbb8ed39a90c2560"
+    "stdout_sha256": "9597a3b4d656639fa354a27a64ac7c72815dbedf81c6cfebceb60165fadad4ea"
   }
 }

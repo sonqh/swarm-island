@@ -12,14 +12,14 @@
     "Tests/SwarmIslandAppTests/ThemeTests.swift"
   ],
   "files": {
-    "Sources/SwarmIslandApp/HomeView.swift": "34463eeb6e59a9c56e7b77226513ef927d2679c46552fcd750f7f86db91a3f9f",
-    "Sources/SwarmIslandApp/IslandView.swift": "322df55b85838bb3fec50b24b0b6fc9d0b23166af8706519d92b6102aaa7bfa8",
+    "Sources/SwarmIslandApp/HomeView.swift": "fc094681eead49b6dacc2c419c9019dce7915e86477cbbb0dfa358c59239d503",
+    "Sources/SwarmIslandApp/IslandView.swift": "5aa0b4304217fc95b893dcfa88dd94b90601933c26d774fd691adc6ab51490e4",
     "Sources/SwarmIslandApp/PeekView.swift": "21967e5a2d36ffe6730ee2e06058e808e5f49eeb5f29c475b07b907073d3879b",
-    "Sources/SwarmIslandApp/Scenes.swift": "1ba7cc443629d0ae09d4664fc8188ac7ef71d74fcc17257841a23e02e2af3b9b",
-    "Sources/SwarmIslandApp/Theme.swift": "bec04e70f9b77233fbf13e86c8235d353b07486c47dce9540332b9a6b4c9c06c",
-    "Sources/SwarmIslandCore/Layout.swift": "3e348daae00317d985a673a5fbd5c86ad91895511280bef1c52392c6c1b7e5f5",
-    "Tests/SwarmIslandAppTests/SnapshotTests.swift": "b546e2abebf8534421cc5c0b8fea4614f304130a95efb03a294857c221431a56",
-    "Tests/SwarmIslandAppTests/ThemeTests.swift": "ea93785702235cb28d87ab28194b028c2b8347766dd0e2c30a6eb0524ee60c72",
+    "Sources/SwarmIslandApp/Scenes.swift": "e1778b7e15bf71762df14598f8ab291b6d830e172b45999731da8e730c9bccdf",
+    "Sources/SwarmIslandApp/Theme.swift": "a885aba897bdaf05e3adca61061d5c80f3a9720e48ff99d6816e4c761097c950",
+    "Sources/SwarmIslandCore/Layout.swift": "bb0eaea897d4c55374124e8cced1d265a74cafe768d1670778d7193b9f8aaeee",
+    "Tests/SwarmIslandAppTests/SnapshotTests.swift": "89270ce9ce87276f25883bd539990f003bb67584827db754506527f7043ce857",
+    "Tests/SwarmIslandAppTests/ThemeTests.swift": "2bd92cbbdf818f9c1140b1932aa046582dd021ac75df56826c5605e3bd47331f",
     "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
   },
   "kind": "command",
@@ -30,10 +30,11 @@
   "started_at": "2026-12-22T08:22:40.696Z",
   "task": "003/2.1",
   "tool_version": "0.8.0",
+  "verified_at": "2026-12-22T15:06:24.717Z",
   "verify": {
     "command": "bash scripts/test.sh --filter \"SnapshotTests|ThemeTests\"",
     "exit": 0,
     "stderr_tail": "",
-    "stdout_sha256": "251f57ec7397baa91a83af0edaaf7cc424ca77584683948351c481096e76d8a1"
+    "stdout_sha256": "ee152c43df8f3b271e7497c0677cc03ed7f93ed16a60feb7ceab44892955a4c4"
   }
 }

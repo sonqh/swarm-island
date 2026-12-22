@@ -13,15 +13,15 @@
     "docs/lessons.md"
   ],
   "files": {
-    "Sources/SwarmIslandApp/AppMain.swift": "37f144d09b10b45a12a9f563b6a419be972ccebc7ad111f272da19a239945833",
-    "Sources/SwarmIslandApp/HomeView.swift": "35b06dabac331fcc166d5125f5776ada306e273d784bf632d6a55db7bdcf0fc6",
-    "Sources/SwarmIslandApp/IslandPanel.swift": "9b847dfcf5d0b3ce9de2414b6c6c8c00343bfaaaa75d71731581308df8076803",
-    "Sources/SwarmIslandApp/IslandView.swift": "785e68d152db97b82924b9beb4972c7c74304eca7c056b2495c3ebba6b9bd3bc",
-    "Sources/SwarmIslandApp/PanelPresenter.swift": "6e6947e1e8bc630d5d7bc5a246efe227d11510a36b9bae51d2eeae3f59ec35cd",
+    "Sources/SwarmIslandApp/AppMain.swift": "610d4d92925d4bf7a113dc8dfb249266696c7b74768f1acb997b70a0a5091b32",
+    "Sources/SwarmIslandApp/HomeView.swift": "fc094681eead49b6dacc2c419c9019dce7915e86477cbbb0dfa358c59239d503",
+    "Sources/SwarmIslandApp/IslandPanel.swift": "d0991b0be49c9846a982d9ee4283f5c0ea0e080f9bb6cd1d81a730c870a93130",
+    "Sources/SwarmIslandApp/IslandView.swift": "5aa0b4304217fc95b893dcfa88dd94b90601933c26d774fd691adc6ab51490e4",
+    "Sources/SwarmIslandApp/PanelPresenter.swift": "3d3b28267b1f4ffe6dd2aebe1fc8eaca97b04745a5a7e7a75bd0271723704c80",
     "Sources/SwarmIslandSystem/Displays.swift": "c0ad3bfb13f4935c6ec124dbe728acbc30ae6077ec143920b2b850494e48c760",
-    "Tests/SwarmIslandAppTests/PanelTests.swift": "19dbf4bd02707cdc6ea030a7473bc2f2721a31e971bb3a0065279ef0dfeb068e",
+    "Tests/SwarmIslandAppTests/PanelTests.swift": "a868626d5f1a0d1103f4f514d16da07d1feb2de71ffe0e14497358baa96a5b10",
     "Tests/SwarmIslandSystemTests/DisplaysTests.swift": "751c37be28966bdc00acbdadf5448d0626b680e3a3204b373a8a657a6542b9db",
-    "docs/lessons.md": "b7abd611d9b8977ebedc8abecc093668456872431b393c47f1ffb078b2636e38",
+    "docs/lessons.md": "7b150f9df22013d5dcc02e642b2e31f898bcdc9085d9c50299fa6b58a649f73e",
     "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
   },
   "kind": "command",
@@ -33,10 +33,11 @@
   "started_at": "2026-12-22T08:31:13.902Z",
   "task": "003/2.2",
   "tool_version": "0.8.0",
+  "verified_at": "2026-12-22T15:06:24.717Z",
   "verify": {
     "command": "bash scripts/test.sh --filter PanelTests",
     "exit": 0,
     "stderr_tail": "",
-    "stdout_sha256": "3e52d220e182a14258021539dab78e77996aea0e10ad6d2b6f587ab4a129a04b"
+    "stdout_sha256": "2f51939184f1ef6f4d3b283dfa5df95772aafb806eed8a276687f89cce6f50f9"
   }
 }
