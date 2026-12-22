@@ -88,7 +88,7 @@ The panel SHALL distinguish session counts, confirmed request counts and possibl
 #### Scenario: SCN-UI-004-4 Optional details
 
 - **WHEN** a user expands and dismisses technical details for one session
-- **THEN** the same selection and counts remain, no subscription starts and no raw ID, command or path appears
+- **THEN** the same selection and counts remain, no subscription starts and Details adds no raw ID, command or path
 
 ### Requirement: REQ-UI-005 First use
 

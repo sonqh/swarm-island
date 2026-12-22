@@ -58,7 +58,7 @@ The helper SHALL forward at most one filtered frame and exit within 250 ms of en
 
 #### Scenario: SCN-SES-003-2 Private payload
 
-- **WHEN** a hook includes raw prompt text, a path and a secret test value
+- **WHEN** the user has not consented to excerpts and a hook includes prompt text, a question, a command, a path and a secret test value
 - **THEN** no marked value crosses IPC or reaches state, UI, diagnostics or the report
 
 #### Scenario: SCN-SES-003-3 Untrusted peer
@@ -75,6 +75,12 @@ The helper SHALL forward at most one filtered frame and exit within 250 ms of en
 
 - **WHEN** a hook presents the ID and sequence of a later trusted closure
 - **THEN** the hint cannot suppress the trusted event, advance its counter or close the request
+
+#### Scenario: SCN-SES-003-6 Consented excerpt
+
+- **WHEN** the user has consented and a hook includes a user prompt, a question of 2000 bytes and a command of 5000 bytes
+- **THEN** only a marked excerpt of at most 1536 bytes and a notice about the long command cross IPC
+- **AND** neither text reaches storage, diagnostics or the report
 
 ### Requirement: REQ-SES-004 Source ordering
 

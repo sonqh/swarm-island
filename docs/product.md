@@ -49,7 +49,7 @@ Use the system font, SF Symbols and standard control sizes. Keep glass effects o
 
 Support arrows, Escape, Return and VoiceOver. Give every control a name and announce the status and action together. Every action must work without hover or color. Keep keyboard focus visible.
 
-Keep prompts, commands, paths, branch names and raw IDs out of the panel. Reveal a configured alias only on explicit interaction. A local meeting or privacy switch hides aliases and suppresses interruptions. Respect Focus where the system exposes it. Never probe other apps to infer a meeting.
+With consent, the panel can include the question, the waiting command and the final answer within the limits of [ADR-005](../decisions/ADR-005-assistant-excerpt.md). Keep user prompts, separate path fields, branch names and raw IDs out of the panel. Reveal a configured alias only on explicit interaction. A local meeting or privacy switch hides aliases and this text, and it suppresses interruptions. Respect Focus where the system exposes it. Never probe other apps to infer a meeting.
 
 Lock clears visible details and pending interaction. Unlock returns collapsed. The user can clear session data or disconnect a provider. An observation cannot approve a tool.
 
