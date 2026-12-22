@@ -1,6 +1,6 @@
 # ADR-008 Build everyday features first on one state owner
 
-Status: proposed. Date: 2026-12-22. The owner decided the order in point 1. Points 2 and 3 need the approval of the plan for change 003.
+Status: accepted. Date: 2026-12-22. The owner accepted it with the plan for change 003.
 
 The first plan started with the assistant work. That part has the most unknowns: hooks, terminals, processes and two tools that change every week. The owner decided on 2026-12-22 to build the other parts first and the assistant work last.
 

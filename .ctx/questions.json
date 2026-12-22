@@ -15,8 +15,11 @@
     "asked_at": "2026-12-22T06:20:30.610Z",
     "task": "003-app-shell",
     "text": "Plan for the app shell: a SwiftPM package, one store with one deadline, the notch panel, the shortcut, the menu bar, Settings and a local app bundle. It has 12 tasks and adds no dependency. This also accepts points 2 and 3 of ADR-008. Approve to start?",
-    "status": "open",
-    "stage": "plan"
+    "status": "resolved",
+    "stage": "plan",
+    "verdict": "approved",
+    "answer": "Owner approved the plan for change 003 on 2026-12-22, with points 2 and 3 of ADR-008. The plans for 004 to 007 stay open.",
+    "resolved_at": "2026-12-22T06:33:34.212Z"
   },
   {
     "n": 3,
