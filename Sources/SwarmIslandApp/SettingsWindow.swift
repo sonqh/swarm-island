@@ -106,7 +106,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     private func remember(_ app: NSRunningApplication?) {
-        if let app, app != .current { previousApp = app }
+        // macOS makes the lock screen the active app too, and after the unlock it hears no keys.
+        guard let app, app != .current, app.bundleIdentifier != "com.apple.loginwindow" else { return }
+        previousApp = app
     }
 
     private func show(_ state: LoginItemState) {
