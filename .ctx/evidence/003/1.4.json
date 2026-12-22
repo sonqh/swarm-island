@@ -19,7 +19,7 @@
     "Tests/SwarmIslandCoreTests/IdleTests.swift": "a90301fa969ed0742715e17d42cfc0085873e1a519423ec59acacd553307ed0e",
     "Tests/SwarmIslandSystemTests/SystemTimeTests.swift": "f2776e308c8e6b64fa63c2a810516d624efa21ec54fdfdae2301613b987c2783",
     "Tests/SwarmIslandTestSupport/FakeTime.swift": "bda8dbf0a95d2def9629641bea2702af68ac127212c3dd8c25f48c1ce9894694",
-    "openspec/changes/003-app-shell/design.md": "9617a541f2dbd793e06d0b1a1cd327cd172242b22e9119271fc7a8c6de467857",
+    "openspec/changes/003-app-shell/design.md": "aba86508af409c1951c00b6271b6cd7e71dc0f504e4980ea1ad2fcec1e0902bf",
     "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
   },
   "kind": "command",
@@ -29,10 +29,11 @@
   "started_at": "2026-12-22T08:17:32.797Z",
   "task": "003/1.4",
   "tool_version": "0.8.0",
+  "verified_at": "2026-12-22T15:06:24.717Z",
   "verify": {
     "command": "bash scripts/test.sh --filter StoreTests",
     "exit": 0,
     "stderr_tail": "",
-    "stdout_sha256": "5c662f40f759ca1eed5f6cf85b0fbb63b19245ca9a5c2fb06fadf548ff73643c"
+    "stdout_sha256": "4f6f44f80bd34b861821a2f82a77ad27c25857d538145acdfc235dcabe7a2e38"
   }
 }

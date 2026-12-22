@@ -4,7 +4,7 @@
 
 Change 003 gives one store, one reducer, one deadline and one panel. Each feature here adds a value type and a reducer file in Core and one screen in App. A feature that needs macOS also adds an adapter in System. The [prototype](../../../prototype/README.md) shows the approved look. Open it at the starting points Everyday and Busy day.
 
-The rules of the code blocks in [change 003](../003-app-shell/design.md) apply: keep names and behavior, change a detail that does not compile.
+The rules of the code blocks in [change 003](../archive/2026-12-22-003-app-shell/design.md) apply: keep names and behavior, change a detail that does not compile.
 
 ## Goals / Non-Goals
 

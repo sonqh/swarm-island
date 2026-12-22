@@ -20,22 +20,22 @@
     "openspec/changes/003-app-shell/design.md"
   ],
   "files": {
-    "Sources/SwarmIslandApp/AppMain.swift": "ae0164071f5f1088e75879ca75aa79bcc299ab8bbfa59b333eb4bc13a78b2bc3",
-    "Sources/SwarmIslandApp/IslandView.swift": "38472147fc6aa77a95af5faa3a9f67bfc3733acbc6ea8efa4c405ff7e808d5d2",
-    "Sources/SwarmIslandApp/MenuBarItem.swift": "1f95422747930e3f845946a8c521e460ad6ed1845517a9434067fce6bf4b230f",
-    "Sources/SwarmIslandApp/PanelPresenter.swift": "65d687797a0872a9e3f4b703dac4e7e3543dbb475c7b77e72c5cb430919e55d5",
-    "Sources/SwarmIslandApp/Scenes.swift": "8ffc720b9f8fae6bb881bc44daf7d0ef9c0b82519962003b9764b3f1cd6236ec",
+    "Sources/SwarmIslandApp/AppMain.swift": "610d4d92925d4bf7a113dc8dfb249266696c7b74768f1acb997b70a0a5091b32",
+    "Sources/SwarmIslandApp/IslandView.swift": "5aa0b4304217fc95b893dcfa88dd94b90601933c26d774fd691adc6ab51490e4",
+    "Sources/SwarmIslandApp/MenuBarItem.swift": "703c516e9add957ff85c158eed5459a99833b0f3548cc5773b97b411f28a3fa7",
+    "Sources/SwarmIslandApp/PanelPresenter.swift": "3d3b28267b1f4ffe6dd2aebe1fc8eaca97b04745a5a7e7a75bd0271723704c80",
+    "Sources/SwarmIslandApp/Scenes.swift": "e1778b7e15bf71762df14598f8ab291b6d830e172b45999731da8e730c9bccdf",
     "Sources/SwarmIslandCore/IslandReducer.swift": "50c60da6dcb495d77e71113777480a31831b4777e94c2e89b789c20fbc8c963e",
-    "Sources/SwarmIslandCore/Layout.swift": "a093de8def20c3a26508b28532faf116afc4f53c1c660a033eff7d7824e113ef",
+    "Sources/SwarmIslandCore/Layout.swift": "bb0eaea897d4c55374124e8cced1d265a74cafe768d1670778d7193b9f8aaeee",
     "Tests/SwarmIslandAppTests/MenuBarTests.swift": "c68389deb8ec0ab362715850686b504030e3a4941e911f82d4a897cb4e3288f0",
-    "Tests/SwarmIslandAppTests/PanelTests.swift": "bc62b413c959fc252482a02e31b764afa133c1f1fe3c390142022c9afe4ae3b9",
-    "Tests/SwarmIslandAppTests/SnapshotTests.swift": "c3e94ed89ada790a62be2af0e9d542396c858b60ef6b8a20f2eb33917d353dfb",
+    "Tests/SwarmIslandAppTests/PanelTests.swift": "a868626d5f1a0d1103f4f514d16da07d1feb2de71ffe0e14497358baa96a5b10",
+    "Tests/SwarmIslandAppTests/SnapshotTests.swift": "89270ce9ce87276f25883bd539990f003bb67584827db754506527f7043ce857",
     "Tests/SwarmIslandAppTests/WindowTests.swift": "35550ecc0e7e7e9284f357ee409efd6ffef18cdabeb302a12d16947810dc94f9",
-    "Tests/SwarmIslandCoreTests/LayoutTests.swift": "192c70bd134fa760b4cc36646e3f821e45de611f0a10fc6bc2c147f0702f1005",
+    "Tests/SwarmIslandCoreTests/LayoutTests.swift": "c95b75925744e84967cbd16f7f1586fa5f588dbe1379ce42238e9e8804365287",
     "Tests/SwarmIslandCoreTests/ReducerTests.swift": "acb6b2ea0688b6746070fd4f55e2bff394288d73299a4a85ebcb2d104816983f",
-    "docs/architecture.md": "02daad0c8d19a55d1977e537be9300baeb5a0297994d0415325b54a84a1f35e7",
-    "docs/lessons.md": "7ad7af88d1673105b7b0e6a5fa220f0454b4d542492baf3861e75c5abb117102",
-    "openspec/changes/003-app-shell/design.md": "79f3355d4471455a1f32579316d57bfe27785d94f9810aaf0ce9f7efd19f6ac9",
+    "docs/architecture.md": "d70072bd97d73eed5f63176bf246a66ada553d570769750fb21b43e8ca993fdb",
+    "docs/lessons.md": "7b150f9df22013d5dcc02e642b2e31f898bcdc9085d9c50299fa6b58a649f73e",
+    "openspec/changes/003-app-shell/design.md": "aba86508af409c1951c00b6271b6cd7e71dc0f504e4980ea1ad2fcec1e0902bf",
     "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
   },
   "kind": "command",
@@ -46,10 +46,11 @@
   "started_at": "2026-12-22T09:23:14.468Z",
   "task": "003/2.5",
   "tool_version": "0.8.0",
+  "verified_at": "2026-12-22T15:06:24.717Z",
   "verify": {
     "command": "bash scripts/test.sh --filter MenuBarTests",
     "exit": 0,
     "stderr_tail": "",
-    "stdout_sha256": "f168f3fb899758bcd75edae960d2b39ea219c12d97d92a1c5d2d7262f61f3b63"
+    "stdout_sha256": "b04cb81f0f8e4f2ddf7a7795dab202ae854e82f02c252ef098eb9a79af18bbe3"
   }
 }

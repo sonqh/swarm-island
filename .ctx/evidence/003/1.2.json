@@ -8,10 +8,10 @@
     "docs/lessons.md"
   ],
   "files": {
-    "Sources/SwarmIslandCore/IslandReducer.swift": "3159321d7063021f403eceb8cc8cdefe3108d858a899060b00109ba662fb8a6b",
-    "Sources/SwarmIslandCore/IslandState.swift": "9807b1f25ec50bd1dd7eb38ce1b4ced8a70fb0577c4afbefb59a41055a43c08a",
-    "Tests/SwarmIslandCoreTests/ReducerTests.swift": "4e0f92a5e8cb6b3a20bc273ce1c91657416bdd840cdb1b9326b563bdcb76793d",
-    "docs/lessons.md": "be4c5a10f2aab1c621f85b267429efa21f44f51da69faa7c71d918deecbe6b3a",
+    "Sources/SwarmIslandCore/IslandReducer.swift": "50c60da6dcb495d77e71113777480a31831b4777e94c2e89b789c20fbc8c963e",
+    "Sources/SwarmIslandCore/IslandState.swift": "5acd55c827075578642e1ac90d4fe78a5cf22c49ee6aaec3db884ab1ed7cbe12",
+    "Tests/SwarmIslandCoreTests/ReducerTests.swift": "acb6b2ea0688b6746070fd4f55e2bff394288d73299a4a85ebcb2d104816983f",
+    "docs/lessons.md": "7b150f9df22013d5dcc02e642b2e31f898bcdc9085d9c50299fa6b58a649f73e",
     "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
   },
   "kind": "command",
@@ -23,10 +23,11 @@
   "started_at": "2026-12-22T07:50:29.799Z",
   "task": "003/1.2",
   "tool_version": "0.8.0",
+  "verified_at": "2026-12-22T15:06:24.717Z",
   "verify": {
     "command": "bash scripts/test.sh --filter ReducerTests",
     "exit": 0,
     "stderr_tail": "",
-    "stdout_sha256": "20d686b447bb742c8fabd21a8cbb1bedf75c268404aa8bfbbe552e263e463e18"
+    "stdout_sha256": "15de47c2dec35bbb686c448ff0bbda8ef72933ccab7e177fd2435fd9623e2a3d"
   }
 }
