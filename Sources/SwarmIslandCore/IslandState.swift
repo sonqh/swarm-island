@@ -2,14 +2,14 @@
 import Foundation
 
 public enum Screen: String, Equatable, Sendable {
-    case home, shelf, timer
+    case home, shelf, timer, today
     /// The form for a custom time, on top of the Timer screen.
     case customTimer
 
     public var parent: Screen? {
         switch self {
         case .home: nil
-        case .shelf, .timer: .home
+        case .shelf, .timer, .today: .home
         case .customTimer: .timer
         }
     }
@@ -64,6 +64,8 @@ public struct IslandState: Equatable, Sendable {
     public var calendarReads = CalendarReads()
     public var meetings: [Meeting] = []
     public var joinedMeeting: Meeting.ID?
+    /// The event whose details Today shows.
+    public var viewedMeeting: Meeting.ID?
     /// The next moment that changes the choice of a meeting. The reducer derives it.
     public var meetingDeadline: Date?
     /// The reducer derives it from the timer, the meetings and the settings.

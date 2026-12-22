@@ -136,13 +136,13 @@ struct IslandView: View {
     private func content(of screen: Screen) -> some View {
         switch screen {
         case .home:
-            HomeView(
-                shelfCount: state.shelf.items.count, timer: state.timer, send: send, onSettings: onSettings)
+            HomeView(state: state, send: send, onSettings: onSettings)
         case .shelf:
             ShelfView(
                 shelf: state.shelf, isPrivate: state.settings.privateMode, actions: shelfActions, send: send)
         case .timer: TimerView(timer: state.timer, ended: state.endedTimer, send: send)
         case .customTimer: CustomTimerView(send: send)
+        case .today: TodayView(state: state, send: send)
         }
     }
 
@@ -163,7 +163,11 @@ struct IslandView: View {
     }
 
     private func backButton(to parent: Screen) -> some View {
-        IslandButton(look: .plain) {
+        // Today can have no other control.
+        let takesFocus =
+            state.presentation == .open(.today) && state.calendarAccess != .undecided
+            && TodayView.firstControl(state) == nil
+        return IslandButton(look: .plain, takesFocus: takesFocus) {
             send(.back)
         } label: {
             ViewThatFits(in: .horizontal) {
@@ -223,6 +227,7 @@ extension Screen {
         case .home: "Home"
         case .shelf: "Shelf"
         case .timer, .customTimer: "Timer"
+        case .today: "Today"
         }
     }
 }

@@ -33,6 +33,6 @@ struct PeekView: View {
     private var meeting: String? {
         if let also = glance.also { return "Also: \(also.title)" }
         guard let next = glance.next, glance.activity != .meeting(next) else { return nil }
-        return "\(next.title) at \(clock.time(next.start))"
+        return "\(next.title)\(next.isTomorrow ? " tomorrow" : "") at \(clock.time(next.start))"
     }
 }

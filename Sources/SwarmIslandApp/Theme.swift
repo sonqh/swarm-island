@@ -35,12 +35,14 @@ enum Theme {
     static let focusRing = ColorToken(0x4DA3FF)
     static let primary = ColorToken(0x0071E3)
     static let rowHover = ColorToken(0x141416)
+    static let rowBorder = ColorToken(0x3A3A3C)
     static let selection = ColorToken(0x10243A)
     static let selectionBorder = ColorToken(0x2F6FB3)
     static let primaryHover = ColorToken(0x0063C6)
     static let onPrimary = ColorToken(0xFFFFFF)
 
     static let disabledOpacity = 0.45
+    static let pastOpacity = 0.5
     static let dropOpacity = 0.22
 
     private static let largerTextScale: CGFloat = 1.2

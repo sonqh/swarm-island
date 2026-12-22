@@ -17,8 +17,16 @@ public struct Glance: Equatable, Sendable {
 
     /// The meeting around its start that the user did not join.
     private var urgent: Meeting.ID?
+    private var started: Set<Meeting.ID> = []
+    private var joined: Meeting.ID?
 
     public init() {}
+
+    public func stage(of meeting: Meeting) -> MeetingStage {
+        if !ahead.contains(meeting.id) { return .ended }
+        if meeting.id == joined { return .joined }
+        return started.contains(meeting.id) ? .started : .upcoming
+    }
 
     func isUrgent(_ meeting: Meeting) -> Bool { meeting.id == urgent }
 
@@ -30,6 +38,8 @@ public struct Glance: Equatable, Sendable {
             state.next.contains { $0.id == Meetings.itemID(meeting) }
         }
         ahead = Set(meetings.map(\.id))
+        started = Set(meetings.filter { $0.start <= now }.map(\.id))
+        self.joined = joined
         next = Meetings.next(meetings, pinned: pinned?.id, urgent: urgent, joined: joined, now: now)
         self.urgent = urgent?.id
         let timer = state.timer.map { Activity.timer($0) }

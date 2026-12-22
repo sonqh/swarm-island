@@ -20,6 +20,7 @@ struct PanelContent: View {
 @MainActor
 final class PanelPresenter {
     var onSettings: () -> Void = {}
+    var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
     let dropTarget: DropTarget
     let shelfFiles: ShelfFiles
@@ -93,7 +94,7 @@ final class PanelPresenter {
         case .announce(let text):
             AccessibilityNotification.Announcement(text).post()
         case .open(let url):
-            NSWorkspace.shared.open(url)
+            openURL(url)
         case .saveSettings, .askForCalendar, .readCalendar:
             break  // The app delegate does these.
         }

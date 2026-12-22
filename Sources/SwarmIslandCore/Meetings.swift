@@ -34,6 +34,8 @@ public struct JoinLink: Equatable, Sendable {
     }
 }
 
+public enum MeetingStage: Equatable, Sendable { case upcoming, started, joined, ended }
+
 public enum MeetingEvent: Equatable, Sendable {
     /// The user selected Show meetings.
     case ask
@@ -42,6 +44,8 @@ public enum MeetingEvent: Equatable, Sendable {
     /// The answer to `readCalendar`. Without access it has no meetings.
     case read(CalendarAccess, [Meeting])
     case join(Meeting.ID)
+    /// Shows the details of an event on Today.
+    case view(Meeting.ID)
 }
 
 public enum Meetings {

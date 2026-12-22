@@ -21,6 +21,9 @@ struct ClockFormat: Equatable {
         return date.formatted(style)
     }
 
+    /// The times have AM or PM.
+    var hasPeriod: Bool { [.oneToTwelve, .zeroToEleven].contains(locale.hourCycle) }
+
     /// Minutes and seconds, also for more than an hour.
     func minutes(_ interval: TimeInterval) -> String {
         Duration.seconds(interval).formatted(.time(pattern: .minuteSecond).locale(locale))

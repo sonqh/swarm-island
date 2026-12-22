@@ -27,6 +27,7 @@ public enum IslandReducer {
             state.next = wasHome ? NextList.extended(state.next, with: items) : NextList.pick(items)
         }
         state.meetingDeadline = Meetings.nextChange(state.meetings, now: now)
+        if state.presentation != .open(.today) { state.viewedMeeting = nil }
         if state.presentation != .open(.shelf) { state.shelf.endVisit() }
         return effects
     }
@@ -120,6 +121,10 @@ public enum IslandReducer {
             else { break }
             state.joinedMeeting = id
             return close(&state) + [.open(link.url)]
+        case .meetings(.view(let id)):
+            guard isOpen(state) else { break }
+            state.presentation = .open(.today)
+            state.viewedMeeting = id
         case .shelf(let event):
             state.handle(event, now: now)
         case .promptOpened:

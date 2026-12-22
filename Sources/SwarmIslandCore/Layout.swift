@@ -33,6 +33,7 @@ public enum Layout {
     public static let actionSpacing: CGFloat = 14
     public static let unitSpacing: CGFloat = 6
     public static let minutesFieldWidth: CGFloat = 70
+    public static let listHeight: CGFloat = 300
     public static let fieldRadius: CGFloat = 10
     public static let noteMinHeight: CGFloat = 44
     public static let noteLeadingPadding: CGFloat = 12
@@ -91,6 +92,11 @@ public enum Layout {
     public static func tileColumns(count: Int, largerText: Bool) -> Int {
         let room = openWidth - 2 * openSidePadding - CGFloat(count - 1) * sectionSpacing
         return room / CGFloat(count) >= (largerText ? largeTileWidth : tileWidth) ? count : 2
+    }
+
+    /// The column of the times on Today.
+    public static func timeWidth(hasPeriod: Bool, largerText: Bool) -> CGFloat {
+        (hasPeriod ? 60 : 40) * (largerText ? 1.2 : 1)
     }
 
     /// The room for the Back button on one side of the camera.

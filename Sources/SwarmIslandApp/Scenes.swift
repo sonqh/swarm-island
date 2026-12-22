@@ -24,6 +24,13 @@
             scene("shelf-removed", .open(.shelf), shelf: files, removesOne: true),
             scene("shelf-large", .open(.shelf), shelf: files, largerText: true),
             scene("home-empty", .open(.home)),
+            scene("home-calendar-ask", .open(.home), access: .undecided),
+            scene("home-calendar-off", .open(.home), access: .refused),
+            scene("home-meeting", .open(.home), meetings: day, now: ten),
+            scene("home-meeting-joined", .open(.home), meetings: day, joined: "a"),
+            scene("home-meeting-large", .open(.home), meetings: day, now: ten, largerText: true),
+            scene("today", .open(.today), meetings: day),
+            scene("today-event", .open(.today), meetings: day, viewed: "b"),
             scene("home-empty-large", .open(.home), largerText: true),
             scene("timer-presets", .open(.timer)),
             scene("timer-presets-large", .open(.timer), largerText: true),
@@ -60,6 +67,18 @@
         private static let tenThirty = Date(timeIntervalSinceReferenceDate: 10.5 * 3600)
         private static let catchUp = Meeting(
             id: "a", title: "Team catch-up", start: tenThirty, end: tenThirty.addingTimeInterval(1800))
+        private static let day: [Meeting] = [
+            Meeting(
+                id: "0", title: "Daily standup", start: ten.addingTimeInterval(-3600),
+                end: ten.addingTimeInterval(-2700), join: zoom),
+            Meeting(
+                id: "a", title: "Team catch-up", start: tenThirty, end: tenThirty.addingTimeInterval(1800),
+                join: zoom),
+            Meeting(
+                id: "b", title: "Design review", start: ten.addingTimeInterval(4 * 3600),
+                end: ten.addingTimeInterval(5 * 3600), place: "Room 4"),
+        ]
+        private static let zoom = JoinLink(service: "Zoom", url: URL(filePath: "/zoom"))
         private static let tenFifty = Date(timeIntervalSinceReferenceDate: 10 * 3600 + 50 * 60)
         private static let clock = ClockFormat(locale: Locale(identifier: "en_GB"), timeZone: .gmt)
 
@@ -68,7 +87,9 @@
             _ name: String, _ presentation: Presentation = .closed,
             hud: (title: String, detail: String)? = nil,
             draggedFiles: Int? = nil, shelf: [ShelfItem] = [], removesOne: Bool = false,
-            timer: FocusTimer.Phase? = nil, meetings: [Meeting] = [], now: Date = tenThirty,
+            timer: FocusTimer.Phase? = nil, access: CalendarAccess = .granted,
+            meetings: [Meeting] = [], joined: Meeting.ID? = nil, viewed: Meeting.ID? = nil,
+            now: Date = tenThirty,
             hasEndedTimer: Bool = false, largerText: Bool = false,
             isBelowMenuBar: Bool = false
         ) -> IslandScene {
@@ -79,7 +100,10 @@
                 Hud(symbol: .done, title: $0.title, detail: $0.detail, until: .distantFuture)
             }
             state.timer = timer.map { FocusTimer(kind: .focus, duration: 1500, phase: $0) }
+            state.calendarAccess = access
             state.meetings = meetings
+            state.joinedMeeting = joined
+            state.viewedMeeting = viewed
             state.draggedFiles = draggedFiles
             state.shelf.items = shelf
             if removesOne {
@@ -88,6 +112,9 @@
                 state.shelf.selection = [first.id]
             }
             state.glance = Glance(state, now: now)
+            if presentation == .open(.home), let next = state.glance.next {
+                state.next = [NextItem(id: Meetings.itemID(next), rank: .nextMeeting, order: 0)]
+            }
             if hasEndedTimer {
                 state.endedTimer = EndedTimer(
                     FocusTimer(kind: .focus, duration: 1500, phase: .paused(remaining: 600)))

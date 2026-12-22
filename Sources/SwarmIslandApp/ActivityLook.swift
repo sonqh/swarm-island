@@ -54,8 +54,21 @@ extension FocusTimer {
 
 extension Meeting {
     func detail(_ clock: ClockFormat) -> String {
-        [clock.time(start), join?.service ?? place].compactMap(\.self).joined(separator: " · ")
+        [day(clock.time(start)), join?.service ?? place].compactMap(\.self).joined(separator: " · ")
     }
+
+    /// The line in the row on Home.
+    func detail(_ clock: ClockFormat, stage: MeetingStage) -> String {
+        let place = join?.service ?? place ?? "No meeting link"
+        return switch stage {
+        case .ended: "Ended"
+        case .joined: "In meeting · \(place)"
+        case .started: "Started \(clock.time(start)) · \(place)"
+        case .upcoming: "\(day(clock.time(start))) · \(place)"
+        }
+    }
+
+    private func day(_ time: String) -> String { isTomorrow ? "Tomorrow \(time)" : time }
 }
 
 /// One symbol on the left and one short value on the right of the camera.
