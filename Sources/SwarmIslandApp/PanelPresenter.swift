@@ -108,10 +108,7 @@ final class PanelPresenter {
     func update() {
         guard !isStopped else { return }
         guard store.state.settings.placement == placement else { return displaysChanged() }
-        guard
-            store.state.presentation != island.state.presentation
-                || store.state.settings.largerText != island.state.settings.largerText
-        else {
+        guard store.state.visible != island.state.visible else {
             // The island opened and closed before this turn, so no motion will end and hide the panel.
             if settledRevision == revision { hideClosedIsland() }
             return
@@ -124,6 +121,8 @@ final class PanelPresenter {
             panel.setFrame(place.frame(for: union), display: true)
         }
         draw()
+        // Below the menu bar a short message comes without a click, so nothing else shows the panel.
+        if let place, !panel.isVisible, !hidesClosedIsland(at: place) { panel.orderFrontRegardless() }
     }
 
     /// A hidden panel gets no exit event, and a pending hover must not open Peek.
@@ -180,7 +179,7 @@ final class PanelPresenter {
     /// Below the menu bar nothing is visible while the island is closed.
     private func hidesClosedIsland(at place: Place) -> Bool {
         guard case .menuBar = place else { return false }
-        return store.state.presentation == .closed
+        return Layout.mode(for: store.state) == .idle
     }
 
     private func hideClosedIsland() {
@@ -206,7 +205,7 @@ final class PanelPresenter {
         guard !isStopped, drawing == revision, let place else { return }
         settledRevision = drawing
         // The state can be newer than the drawing, so take the size of what the shape shows.
-        if case .menuBar = place, island.state.presentation == .closed {
+        if case .menuBar = place, Layout.mode(for: island.state) == .idle {
             return hideClosedIsland()
         }
         let frame = place.frame(for: size(of: island, at: place))
@@ -246,7 +245,7 @@ final class PanelPresenter {
     private func size(of island: IslandView, at place: Place) -> CGSize {
         let mode = Layout.mode(for: island.state)
         var contentHeight: CGFloat = 0
-        if mode == .peek || mode == .open {
+        if mode != .idle, mode != .compact {
             // A new view, so that the measurement holds none of the closures of the drawn one.
             let measured = IslandView(
                 state: island.state, camera: place.camera, screen: place.screen,

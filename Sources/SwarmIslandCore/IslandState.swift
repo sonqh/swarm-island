@@ -48,6 +48,17 @@ public struct IslandState: Equatable, Sendable {
     public var next: [NextItem] = []
 
     public init() {}
+
+    /// The state without what the island never shows. Two equal ones need no new drawing.
+    public var visible: IslandState {
+        var state = self
+        state.pointerInside = false
+        state.hoverDeadline = nil
+        state.ignoresHoverUntilExit = false
+        state.isLocked = false
+        state.awaitingSystemPrompt = false
+        return state
+    }
 }
 
 public enum IslandEvent: Equatable, Sendable {

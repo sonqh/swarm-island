@@ -2,6 +2,7 @@
 // Implements: REQ-UI-006
 // Implements: REQ-UI-007
 // Implements: REQ-HOME-002
+// Implements: REQ-HOME-004
 import Foundation
 
 public enum IslandReducer {
@@ -65,6 +66,7 @@ public enum IslandReducer {
         case .locked:
             let effects = close(&state)
             state.isLocked = true
+            state.hud = nil
             return effects
         case .unlocked:
             state.isLocked = false
@@ -83,13 +85,17 @@ public enum IslandReducer {
     }
 
     public static func nextDeadline(_ state: IslandState) -> Date? {
-        state.hoverDeadline
+        [state.hoverDeadline, state.hud?.until].compactMap(\.self).min()
     }
 
     private static func settle(_ state: inout IslandState, now: Date) {
         if state.presentation == .closed, let deadline = state.hoverDeadline, now >= deadline {
             state.presentation = .peek
             state.hoverDeadline = nil
+        }
+        // More time than a message gets means that the user set the clock back.
+        if let hud = state.hud, hud.until <= now || hud.until > now.addingTimeInterval(Hud.duration) {
+            state.hud = nil
         }
     }
 
@@ -101,6 +107,7 @@ public enum IslandReducer {
     private static func openHome(_ state: inout IslandState) -> [IslandEffect] {
         state.presentation = .open(.home)
         state.hoverDeadline = nil
+        state.hud = nil
         return [.takeKeyboard]
     }
 

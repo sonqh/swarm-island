@@ -22,5 +22,9 @@ public struct Hud: Equatable, Sendable {
 
 extension IslandState {
     /// Call it only for an action of the user. An open island already shows the result.
-    public mutating func confirm(_ symbol: Hud.Symbol, _ title: String, _ detail: String, now: Date) {}
+    public mutating func confirm(_ symbol: Hud.Symbol, _ title: String, _ detail: String, now: Date) {
+        guard !isLocked else { return }
+        if case .open = presentation { return }
+        hud = Hud(symbol: symbol, title: title, detail: detail, until: now.addingTimeInterval(Hud.duration))
+    }
 }

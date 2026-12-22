@@ -20,6 +20,8 @@ public enum Layout {
     public static let rowVerticalPadding: CGFloat = 8
     public static let iconWidth: CGFloat = 24
     public static let iconSpacing: CGFloat = 12
+    public static let badgeSize: CGFloat = 28
+    public static let badgeSpacing: CGFloat = 10
     public static let borderWidth: CGFloat = 1
     public static let focusRingWidth: CGFloat = 2
 
@@ -37,6 +39,7 @@ public enum Layout {
     private static let compactSide: CGFloat = 52
     private static let largeCompactSide: CGFloat = 64
     private static let peekWidth: CGFloat = 360
+    private static let dropWidth: CGFloat = 380
     private static let openWidth: CGFloat = 520
     private static let screenMargin: CGFloat = 24
     private static let openBottomMargin: CGFloat = 46
@@ -44,14 +47,15 @@ public enum Layout {
     private static let minimumBesideCamera: CGFloat = 300
 
     public static func mode(for state: IslandState) -> IslandMode {
-        switch state.presentation {
-        case .closed: .idle
-        case .peek: .peek
+        if state.isDropTarget { return .drop }
+        return switch state.presentation {
         case .open: .open
+        case .peek: .peek
+        case .closed: state.hud == nil ? .idle : .hud
         }
     }
 
-    /// `contentHeight` counts for Peek and the open island. The closed modes are as high as the camera.
+    /// `contentHeight` counts for the modes with content below the camera. The others are as high as the camera.
     public static func size(
         for mode: IslandMode, camera: CGSize, screen: CGSize, contentHeight: CGFloat, largerText: Bool
     ) -> CGSize {
@@ -62,8 +66,8 @@ public enum Layout {
                 CGSize(
                     width: camera.width + 2 * (largerText ? largeCompactSide : compactSide),
                     height: camera.height)
-            case .peek: CGSize(width: peekWidth, height: contentHeight)
-            case .hud, .drop: camera
+            case .hud, .peek: CGSize(width: peekWidth, height: contentHeight)
+            case .drop: CGSize(width: dropWidth, height: contentHeight)
             case .open: CGSize(width: openWidth, height: min(contentHeight, screen.height - openBottomMargin))
             }
         return CGSize(width: min(size.width, screen.width - screenMargin), height: size.height)
@@ -71,8 +75,8 @@ public enum Layout {
 
     public static func bottomCornerRadius(for mode: IslandMode) -> CGFloat {
         switch mode {
-        case .idle, .compact, .hud, .drop: 10
-        case .peek: 22
+        case .idle, .compact: 10
+        case .hud, .peek, .drop: 22
         case .open: 26
         }
     }
@@ -80,8 +84,8 @@ public enum Layout {
     /// The radius of the concave corners at the top edge. The shape needs this much more room on each side.
     public static func concaveTopRadius(for mode: IslandMode) -> CGFloat {
         switch mode {
-        case .idle, .compact, .hud, .drop: 0
-        case .peek, .open: concaveRadius
+        case .idle, .compact: 0
+        case .hud, .peek, .open, .drop: concaveRadius
         }
     }
 

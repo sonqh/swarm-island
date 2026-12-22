@@ -51,8 +51,11 @@ struct IslandView: View {
 
     /// The completion also comes without motion, at once.
     private func move(to next: IslandState) {
-        let animation = Theme.motion(
-            opening: Layout.mode(for: next) != .idle, reduceMotion: reducesMotion ?? reduceMotion)
+        let mode = Layout.mode(for: next)
+        // Only a new shape moves. A new text or row in the same shape just appears.
+        let animation =
+            mode == drawn.map(Layout.mode)
+            ? nil : Theme.motion(opening: mode != .idle, reduceMotion: reducesMotion ?? reduceMotion)
         let settled = onSettled
         withAnimation(animation) {
             drawn = next
@@ -65,12 +68,25 @@ struct IslandView: View {
     @ViewBuilder
     private func content(for mode: IslandMode) -> some View {
         switch mode {
-        case .idle, .compact, .hud, .drop:
+        case .idle, .compact, .drop:
             Button(action: onClick) {
                 band.contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("SwarmIsland")
+        case .hud:
+            Button(action: onClick) {
+                VStack(spacing: 0) {
+                    if isBelowMenuBar {
+                        Color.clear.frame(height: Layout.freeTopPadding - Layout.peekTopPadding)
+                    } else {
+                        band
+                    }
+                    if let hud = (drawn ?? state).hud { HudView(hud: hud, largerText: largerText) }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         case .peek:
             Button(action: onClick) {
                 VStack(spacing: 0) {
