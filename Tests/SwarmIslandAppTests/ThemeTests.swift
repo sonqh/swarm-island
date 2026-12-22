@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import SwarmIslandApp
@@ -34,5 +35,12 @@ struct ThemeTests {
     // Covers: SCN-UI-009-2
     @Test func theTextOfThePrimaryButtonIsLegible() {
         #expect(contrast(Theme.onPrimary, Theme.primary) >= 4.5)
+    }
+
+    // Covers: REQ-UI-009
+    @Test func theTitlesOfRowsAndTilesAreSemibold() {
+        #expect(Theme.font(.row, largerText: false) == .system(size: 14.5, weight: .semibold))
+        #expect(Theme.font(.tile, largerText: false) == .system(size: 13, weight: .semibold))
+        #expect(Theme.font(.detail, largerText: false) == .system(size: 12.5, weight: .regular))
     }
 }

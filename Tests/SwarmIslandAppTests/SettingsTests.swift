@@ -8,10 +8,11 @@ import Testing
 
 @MainActor
 private final class FakeDisplays: DisplayReading {
+    var screen = CGRect(x: 0, y: 0, width: 1024, height: 768)
     var camera = CGRect(x: 412, y: 736, width: 200, height: 32)
 
     func geometry() -> DisplayGeometry? {
-        DisplayGeometry(screen: CGRect(x: 0, y: 0, width: 1024, height: 768), camera: camera)
+        DisplayGeometry(screen: screen, camera: camera)
     }
 }
 
@@ -255,6 +256,21 @@ extension WindowTests {
             #expect(!window.isVisible)
             await wait(until: { NSWorkspace.shared.frontmostApplication?.processIdentifier != own })
             #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == previous)
+        }
+
+        // With two screens, the keyboard can be on the other one.
+        // Covers: REQ-UI-010
+        @Test func settingsOpensOnTheScreenOfTheIsland() throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            harness.displays.screen = CGRect(x: 0, y: 0, width: 700, height: 700)
+            harness.app.store.send(.clicked)
+
+            harness.app.presenter.onSettings()
+
+            let frame = harness.app.settingsWindow.window.frame
+            #expect(frame.midX == 350)
+            #expect(harness.displays.screen.contains(frame))
         }
 
         // The app has no menu that could offer the key.

@@ -6,7 +6,8 @@ import Testing
 
 /// Draws a view at scale 2, writes it to `.build/snapshots/` and returns its size in points.
 @MainActor
-private func render(_ scene: IslandScene) throws -> (size: CGSize, pixelsWide: Int) {
+private func render(_ scene: IslandScene) throws -> (size: CGSize, pixelsWide: Int, bitmap: NSBitmapImageRep)
+{
     _ = NSApplication.shared  // CI has no running app.
     let view = NSHostingView(rootView: scene.view)
     view.frame = CGRect(origin: .zero, size: view.fittingSize)
@@ -26,7 +27,7 @@ private func render(_ scene: IslandScene) throws -> (size: CGSize, pixelsWide: I
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let png = try #require(bitmap.representation(using: .png, properties: [:]))
     try png.write(to: folder.appending(path: "\(scene.name).png"))
-    return (size, bitmap.pixelsWide)
+    return (size, bitmap.pixelsWide, bitmap)
 }
 
 @MainActor
@@ -35,11 +36,11 @@ struct SnapshotTests {
         try #require(IslandScene.all.first { $0.name == name })
     }
 
-    // The widths of D6 for a camera of 200 points.
+    // The widths of D6 for a camera of 200 points. The open island has 10 points more on each side at the camera.
     // Covers: REQ-UI-001
     @Test(arguments: [
-        ("idle", CGFloat(200)), ("peek", CGFloat(360)), ("home-empty", CGFloat(520)),
-        ("home-empty-large", CGFloat(520)), ("home-menu-bar", CGFloat(520)),
+        ("idle", CGFloat(200)), ("peek", CGFloat(360)), ("home-empty", CGFloat(540)),
+        ("home-empty-large", CGFloat(540)), ("home-menu-bar", CGFloat(520)),
         ("settings-general", CGFloat(480)),
         ("settings-shortcut-in-use", CGFloat(480)), ("settings-privacy", CGFloat(480)),
     ])
@@ -48,6 +49,22 @@ struct SnapshotTests {
 
         #expect(image.size.width == width)
         #expect(image.pixelsWide == Int(width * 2))
+    }
+
+    // The black of the open island widens to the top edge of the screen, and only there.
+    // Covers: REQ-UI-001
+    @Test func theOpenIslandHasConcaveTopCorners() throws {
+        let bitmap = try render(try scene("home-empty")).bitmap
+        func isBlack(_ x: Int, _ y: Int) throws -> Bool {
+            try #require(bitmap.colorAt(x: x, y: y)).alphaComponent > 0.5
+        }
+
+        for x in [6, bitmap.pixelsWide - 7] {
+            #expect(try isBlack(x, 0))
+            #expect(try !isBlack(x, 16))
+        }
+        #expect(try isBlack(24, 40))
+        #expect(try !isBlack(12, 40))
     }
 
     // Covers: REQ-UI-001

@@ -171,6 +171,7 @@ extension WindowTests {
             owner.mouseEntered(with: try pointerEvent(.mouseEntered))
             #expect(harness.store.state.pointerInside)
             harness.time.advance(by: .milliseconds(179))
+            harness.pointer = CGPoint(x: 512, y: 500)
             owner.mouseExited(with: try pointerEvent(.mouseExited))
             harness.time.advance(by: .seconds(1))
 
@@ -184,10 +185,10 @@ extension WindowTests {
             defer { harness.stop() }
 
             harness.store.send(.clicked)
-            await wait { harness.panel.frame.width == 520 }
+            await wait { harness.panel.frame.width == 540 }
 
             #expect(harness.presenter.island.presentation == .open(.home))
-            #expect(harness.panel.frame.width == 520)
+            #expect(harness.panel.frame.width == 540)
 
             harness.store.send(.escape)
             await wait { harness.panel.frame == idleFrame }
@@ -209,7 +210,7 @@ extension WindowTests {
             let open = harness.panel.frame
 
             #expect([peek.minX, peek.width, peek.maxY] == [332, 360, 768])
-            #expect([open.minX, open.width, open.maxY] == [252, 520, 768])
+            #expect([open.minX, open.width, open.maxY] == [242, 540, 768])
             #expect(peek.height > 32)
             #expect(open.height > peek.height)
         }
@@ -226,6 +227,18 @@ extension WindowTests {
 
             #expect(drawn == [.closed])
             #expect(harness.presenter.island.presentation == .open(.home))
+        }
+
+        // Covers: REQ-UI-001
+        @Test func theWindowHasRoomForTheConcaveCorners() async {
+            let harness = Harness()
+            defer { harness.stop() }
+
+            harness.send(.clicked)
+            await settle()
+
+            #expect(harness.panel.frame.width == 540)
+            #expect(harness.panel.frame.midX == idleFrame.midX)
         }
 
         // Covers: REQ-UI-001
@@ -321,6 +334,49 @@ extension WindowTests {
 
             #expect(harness.store.state.pointerInside)
             #expect(harness.store.state.ignoresHoverUntilExit)
+        }
+
+        // The panel leaves the screen for a moment to return the keyboard, so AppKit sends both events.
+        // Covers: SCN-UI-001-5
+        @Test func aRestingPointerDoesNotOpenPeekAfterEscape() async throws {
+            let harness = Harness()
+            defer { harness.stop() }
+            let area = try #require(
+                harness.panel.contentView?.trackingAreas.first { $0.options.contains(.activeAlways) })
+            let owner = try #require(area.owner as? NSResponder)
+            owner.mouseEntered(with: try pointerEvent(.mouseEntered))
+            harness.send(.clicked)
+
+            harness.send(.escape)
+            owner.mouseExited(with: try pointerEvent(.mouseExited))
+            owner.mouseEntered(with: try pointerEvent(.mouseEntered))
+            await wait { harness.panel.frame == idleFrame }
+            harness.time.advance(by: .seconds(1))
+            #expect(harness.store.state.presentation == .closed)
+
+            harness.pointer = CGPoint(x: 512, y: 500)
+            owner.mouseExited(with: try pointerEvent(.mouseExited))
+            harness.pointer = CGPoint(x: 512, y: 750)
+            owner.mouseEntered(with: try pointerEvent(.mouseEntered))
+            harness.time.advance(by: .milliseconds(180))
+            #expect(harness.store.state.presentation == .peek)
+        }
+
+        // The first point beside the island is outside, or Peek would stay open.
+        // Covers: REQ-UI-001
+        @Test(arguments: [CGPoint(x: 612, y: 750), CGPoint(x: 512, y: 736)])
+        func aPointerOnTheOuterEdgeHasExited(point: CGPoint) throws {
+            let harness = Harness()
+            defer { harness.stop() }
+            let area = try #require(
+                harness.panel.contentView?.trackingAreas.first { $0.options.contains(.activeAlways) })
+            let owner = try #require(area.owner as? NSResponder)
+            owner.mouseEntered(with: try pointerEvent(.mouseEntered))
+
+            harness.pointer = point
+            owner.mouseExited(with: try pointerEvent(.mouseExited))
+
+            #expect(!harness.store.state.pointerInside)
         }
 
         // Covers: SCN-UI-006-1
