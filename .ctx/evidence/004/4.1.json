@@ -1,0 +1,36 @@
+{
+  "at": "2026-12-22T18:13:47.590Z",
+  "bundle_chars": 23949,
+  "diff": [
+    "Sources/SwarmIslandApp/PanelPresenter.swift",
+    "Sources/SwarmIslandCore/Activity.swift",
+    "Sources/SwarmIslandCore/IslandReducer.swift",
+    "Sources/SwarmIslandCore/IslandState.swift",
+    "Sources/SwarmIslandCore/Meetings.swift",
+    "Tests/SwarmIslandCoreTests/MeetingsTests.swift"
+  ],
+  "files": {
+    "Sources/SwarmIslandApp/PanelPresenter.swift": "4802a35c17e6fd79695b1f57467a812c047eb8e1f9273ed01922b54e1595e249",
+    "Sources/SwarmIslandCore/Activity.swift": "0d5b4be0d46a3c3cd56b72e5bfcffb084ed2bfb5f76c2a4a620864fe50477f8a",
+    "Sources/SwarmIslandCore/IslandReducer.swift": "8788e9ed83e624dfa9f0f022e363d355b958c4a814fa79b5f5acb60e2d0199a3",
+    "Sources/SwarmIslandCore/IslandState.swift": "74713b1d6fe01925a68afa77b9bfe6d397acddd7a3416f43e637c3be2a77297f",
+    "Sources/SwarmIslandCore/Meetings.swift": "e814ca03f006a55188782333549fe41314b0172dc838eea4be1f51ed374c1264",
+    "Tests/SwarmIslandCoreTests/MeetingsTests.swift": "6958afed8dbacf2f4bec4e179175fc6b61251f7b333bd36b94db4fa05b046bec",
+    "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-MEET-002",
+    "REQ-MEET-004",
+    "REQ-RES-001"
+  ],
+  "started_at": "2026-12-22T18:08:54.924Z",
+  "task": "004/4.1",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "bash scripts/test.sh --filter MeetingsTests",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "df478e364d9f09248896fb81aa87ecba8beeec435e5a0a5371cb6d5f56788a6a"
+  }
+}
