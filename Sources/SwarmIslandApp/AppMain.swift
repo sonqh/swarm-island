@@ -34,13 +34,22 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         self?.store.send(.shortcut)
     }
 
+    private lazy var systemEvents = SystemEvents { [weak self] event in
+        guard let self else { return }
+        store.send(event)
+        // The state of a closed island does not change, so the presenter would not notice.
+        if event == .displayChanged { presenter.displaysChanged() }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         _ = menuBarItem
         _ = presenter
+        _ = systemEvents
         shortcut.use(store.state.settings.shortcut)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        systemEvents.stop()
         shortcut.stop()
         presenter.stop()
         menuBarItem.stop()
