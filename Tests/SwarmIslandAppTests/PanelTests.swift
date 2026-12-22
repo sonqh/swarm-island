@@ -545,5 +545,16 @@ extension PanelTests {
             await settle()
             probe("\(round) escape and settled", harness.panel)
         }
+        // Does the system view change at all when this process asks to be active?
+        harness.send(.clicked)
+        NSApp.activate()
+        await settle()
+        probe("control activate()", harness.panel)
+        NSApp.activate(ignoringOtherApps: true)
+        await settle()
+        probe("control activate(ignoringOtherApps:)", harness.panel)
+        NSApp.deactivate()
+        await settle()
+        probe("control deactivate()", harness.panel)
     }
 }
