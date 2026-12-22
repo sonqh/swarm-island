@@ -272,6 +272,21 @@ struct PanelTests {
         #expect(harness.panel.frame == open)
     }
 
+    // The state can be newer than the drawing, because the observation draws in a later turn.
+    // Covers: REQ-UI-001
+    @Test func theEndOfAMotionSizesTheWindowForTheDrawnShape() {
+        let harness = Harness()
+        defer { harness.stop() }
+        harness.send(.clicked)
+        let open = harness.panel.frame
+        let endOfOpening = harness.presenter.island.onSettled
+        harness.store.send(.escape)  // No `update()`, so the shape still shows Home.
+
+        endOfOpening()
+
+        #expect(harness.panel.frame == open)
+    }
+
     // Covers: SCN-UI-003-3
     @Test func withReduceMotionTheWindowStillShrinks() async {
         let harness = Harness(reducesMotion: true)
@@ -327,6 +342,23 @@ struct PanelTests {
 
         #expect(harness.store.state.presentation == .closed)
         #expect(!harness.panel.canBecomeKey)
+    }
+
+    // The panel is key only while the island is open, and the app never becomes the active one.
+    // Covers: SCN-UI-006-1
+    @Test func thePanelGivesTheKeyboardUpOnEscape() throws {
+        let harness = Harness()
+        defer { harness.stop() }
+
+        harness.send(.clicked)
+        #expect(harness.panel.isKeyWindow)
+        #expect(!NSApp.isActive)
+
+        harness.panel.sendEvent(try keyDown("\u{1b}", code: 53))
+
+        #expect(!harness.panel.isKeyWindow)
+        #expect(harness.panel.isVisible)
+        #expect(!NSApp.isActive)
     }
 
     // Covers: REQ-UI-006
@@ -462,5 +494,27 @@ struct PanelTests {
 
         #expect(!harness.panel.isVisible)
         #expect(harness.panel.frame == idleFrame)
+    }
+
+    // Covers: SCN-RES-001-2
+    @Test func aStoppedPresenterIgnoresAScreenChange() {
+        let harness = Harness()
+        harness.presenter.stop()
+
+        harness.presenter.displaysChanged()
+
+        #expect(!harness.panel.isVisible)
+    }
+
+    // Covers: SCN-RES-001-2
+    @Test func aStopDuringAHoverNeverOpensPeek() {
+        let harness = Harness()
+        harness.send(.pointerEntered)
+
+        harness.presenter.stop()
+
+        #expect(harness.store.state.hoverDeadline == nil)
+        harness.time.advance(by: .milliseconds(180))
+        #expect(harness.store.state.presentation == .closed)
     }
 }
