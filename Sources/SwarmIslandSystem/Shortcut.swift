@@ -80,11 +80,13 @@ public final class CarbonHotKeys: HotKeyRegistering {
 
         var event = EventTypeSpec(
             eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        // Carbon keeps this pointer until `unregister()`, and the owner calls that before it lets go.
-        let context = Unmanaged.passUnretained(self).toOpaque()
+        // The handler owns this object until `unregister()`, so its pointer can never dangle.
+        let context = Unmanaged.passRetained(self)
         var status = InstallEventHandler(
-            GetEventDispatcherTarget(), hotKeyHandler, 1, &event, context, &handler)
-        if status == noErr {
+            GetEventDispatcherTarget(), hotKeyHandler, 1, &event, context.toOpaque(), &handler)
+        if status != noErr {
+            context.release()
+        } else {
             // macOS refuses keys of another app only when both apps ask for them exclusively.
             status = RegisterEventHotKey(
                 key.keyCode, key.modifiers, keyID,
@@ -96,10 +98,12 @@ public final class CarbonHotKeys: HotKeyRegistering {
 
     public func unregister() {
         if let hotKey { UnregisterEventHotKey(hotKey) }
-        if let handler { RemoveEventHandler(handler) }
         hotKey = nil
-        handler = nil
         pressed = {}
+        if let handler {
+            self.handler = nil
+            if RemoveEventHandler(handler) == noErr { Unmanaged.passUnretained(self).release() }
+        }
     }
 
     /// False when the keys belong to another registration of this process.

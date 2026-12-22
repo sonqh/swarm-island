@@ -109,6 +109,20 @@ struct ShortcutTests {
         #expect(second.register(key) {} == noErr)
     }
 
+    // The handler of Carbon holds the registrar. So a registrar that goes away has no handler left.
+    // Covers: SCN-RES-001-2
+    @Test func carbonLetsGoOfTheRegistrarOnRelease() {
+        weak var released: CarbonHotKeys?
+        do {
+            let keys = CarbonHotKeys()
+            released = keys
+            #expect(keys.register(HotKey(.optionSpace)) {} == noErr)
+            #expect(keys.register(HotKey(.controlOptionSpace)) {} == noErr)
+            keys.unregister()
+        }
+        #expect(released == nil)
+    }
+
     // A real Carbon event, sent to the target that macOS uses for a press.
     // Covers: REQ-UI-006
     @Test func carbonDeliversAPressToItsOwnerOnly() throws {
