@@ -110,6 +110,8 @@ extension WindowTests {
             #expect(!panel.hasShadow)
             #expect(!panel.isMovable)
             #expect(!panel.ignoresMouseEvents)
+            // The zoom of macOS would shake the island each time it gives the keyboard back.
+            #expect(panel.animationBehavior == .none)
             #expect(panel.level.rawValue == NSWindow.Level.mainMenu.rawValue + 1)
             #expect(
                 panel.collectionBehavior == [
