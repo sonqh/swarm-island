@@ -2,6 +2,7 @@ name: Design checks
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -23,6 +24,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Refuse a red commit at the end of a PR that is ready
+        if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+        run: |
+          if git log -1 --format=%s "${{ github.event.pull_request.head.sha }}" | grep '^red: '; then
+            echo "::error::The last commit has failing tests on purpose. Push the code first."
+            exit 1
+          fi
       - name: Check Markdown with ste-humanize
         uses: sonqh/ste-humanize-skill@16e30f7831ce2b14b702e59cc6bfebf02f83c035
         with:
