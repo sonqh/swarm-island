@@ -20,6 +20,8 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | A test sent an exit event of the pointer, but on a Mac AppKit also sends one when the panel hides under a resting pointer | 003/2.2 | test | `Tests/SwarmIslandAppTests/PanelTests.swift` sends both events while the pointer rests |
 | A window was centered before its content had a size, so it hung to the right | 003/3.2 | test | `Tests/SwarmIslandAppTests/SettingsTests.swift` compares the middle of the window with the screen |
 | macOS zoomed the panel each time it hid and came back, and no test or image showed the shaking | 003/2.2 | test | `Tests/SwarmIslandAppTests/PanelTests.swift` checks `animationBehavior` |
+| A test activated the app itself in place of a click, so nobody saw that Settings got no keyboard after the shortcut | 003/3.2 | test | `Tests/SwarmIslandAppTests/SettingsTests.swift` opens Settings without a click |
+| The menu of the menu bar entry stood too low and moved under the pointer, because the tests replace the real menu | 003/2.5 | judgment | Open each menu once on a Mac and look at it |
 | The shortcut tests failed because the built app was still running and held the keys | 003/2.6 | judgment | Quit the app of this checkout before `scripts/test.sh` |
 
 ## How to read a row
