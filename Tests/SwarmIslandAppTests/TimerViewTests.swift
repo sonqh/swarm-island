@@ -38,7 +38,12 @@ extension WindowTests {
             #expect(!value.canStepUp)
             #expect(value.canStepDown)
 
-            value = minutes("a")
+            value = minutes("200")
+        #expect(!value.canStepUp)
+        value.stepDown()
+        #expect(value.text == "180")
+
+        value = minutes("a")
             #expect(!value.canStepDown)
             value.stepUp()
             #expect(value.text == "5")
@@ -119,6 +124,80 @@ extension WindowTests {
             try harness.press("\u{1b}", code: 53)
 
             #expect(harness.store.state.presentation == .closed)
+        }
+
+        // Covers: SCN-TIMER-003-1
+        @Test func aRefusedNumberDisablesStartAndTheRangeIsVisible() async throws {
+            let harness = OpenIsland()
+            defer { harness.presenter.stop() }
+            await harness.show(.customTimer)
+            #expect(harness.isEnabled("Start 15 min") == true)
+
+            try harness.press("0", code: 29)
+            await wait { harness.isEnabled("Start") != nil }
+
+            #expect(harness.isEnabled("Start") == false)
+            #expect(harness.texts.contains("From 1 to 180 minutes"))
+        }
+
+        // Every button of the running timer, with the keyboard alone.
+        // Covers: REQ-TIMER-001, SCN-TIMER-001-3
+        @Test func theKeyboardPausesResumesEndsAndUndoes() async throws {
+            let harness = OpenIsland()
+            defer { harness.presenter.stop() }
+            harness.store.send(.timer(.start(.focus, minutes: 25)))
+            await harness.show(.timer)
+            func timer() -> FocusTimer? { harness.store.state.timer }
+            func isPaused() -> Bool { if case .paused = timer()?.phase { true } else { false } }
+
+            try harness.press(" ", code: 49)
+            await wait { harness.texts.contains("Resume") }
+            #expect(isPaused())
+            try harness.press(" ", code: 49)
+            await wait { harness.texts.contains("Pause") }
+            #expect(timer() != nil && !isPaused())
+
+            try harness.press("\t", code: 48)
+            await wait(until: { false }, turns: 5)
+            try harness.press(" ", code: 49)
+            await wait { harness.texts.contains("Focus timer ended") }
+            #expect(timer() == nil)
+            #expect(harness.texts.contains("Undo"))
+
+            harness.time.advance(by: .seconds(1500))
+            harness.store.send(.timer(.undoEnd))
+            await wait { harness.texts.contains("The timer’s end time has passed") }
+            #expect(harness.texts.contains("The timer’s end time has passed"))
+            #expect(!harness.texts.contains("Undo"))
+
+            // The Undo button is gone, so the first preset has the keyboard.
+            await wait(until: { false }, turns: 10)
+            try harness.press(" ", code: 49)
+            await wait { timer() != nil }
+            #expect(timer()?.kind == .focus)
+        }
+
+        // Covers: REQ-TIMER-001
+        @Test func aFinishedFocusTimerOffersABreakAndABreakOnlyDismiss() async throws {
+            let harness = OpenIsland()
+            defer { harness.presenter.stop() }
+            harness.store.send(.timer(.start(.focus, minutes: 25)))
+            await harness.show(.timer)
+            harness.time.advance(by: .seconds(1500))
+            await wait { harness.texts.contains("Start break") }
+            await wait(until: { false }, turns: 10)
+
+            try harness.press(" ", code: 49)
+            await wait { harness.store.state.timer?.kind == .breakTime }
+            #expect(harness.store.state.timer?.kind == .breakTime)
+
+            harness.time.advance(by: .seconds(300))
+            await wait { harness.texts.contains("Dismiss") }
+            await wait(until: { false }, turns: 10)
+            #expect(!harness.texts.contains("Start break"))
+            try harness.press(" ", code: 49)
+            await wait { harness.store.state.timer == nil }
+            #expect(harness.store.state.timer == nil)
         }
     }
 }

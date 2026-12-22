@@ -76,12 +76,26 @@ struct HudTests {
     @Test func theEarlierOfTwoDeadlinesComesFirst() {
         var state = state(with: "One")
 
-        send(.pointerEntered, to: &state, at: 1000)
-        #expect(IslandReducer.nextDeadline(state) == date(1180))
-        send(.pointerExited, to: &state, at: 1100)
-
+        send(.timer(.start(.focus, minutes: 1)), to: &state, at: 0)
         #expect(IslandReducer.nextDeadline(state) == date(2400))
-        #expect(state.hud != nil)
+        send(.deadline, to: &state, at: 2400)
+
+        #expect(IslandReducer.nextDeadline(state) == date(60_000))
+    }
+
+    // After a drop the pointer is already on the island.
+    // Covers: SCN-HOME-004-1
+    @Test func aPointerOnTheIslandDoesNotReplaceTheMessage() {
+        var state = state(with: "One")
+        send(.pointerEntered, to: &state, at: 100)
+        send(.deadline, to: &state, at: 280)
+        #expect(Layout.mode(for: state) == .hud)
+
+        var hovering = IslandState()
+        send(.pointerEntered, to: &hovering, at: 0)
+        hovering.confirm(.done, "One", "", now: date(100))
+        send(.deadline, to: &hovering, at: 180)
+        #expect(Layout.mode(for: hovering) == .hud)
     }
 
     // The user sets the clock back by an hour. The message must not stay for an hour.

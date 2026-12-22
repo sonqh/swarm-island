@@ -40,6 +40,15 @@ final class OpenIsland {
         await wait(until: { false }, turns: 30)
     }
 
+    /// Everything that a person can read on the island.
+    var texts: [String] {
+        panel.contentView.map(accessibleElements)?.map(\.text) ?? []
+    }
+
+    func isEnabled(_ text: String) -> Bool? {
+        panel.contentView.map(accessibleElements)?.first { $0.text == text }?.isEnabled
+    }
+
     func press(_ characters: String, code: UInt16 = 0) throws {
         panel.sendEvent(
             try #require(

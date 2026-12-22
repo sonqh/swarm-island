@@ -253,6 +253,24 @@ extension WindowTests {
             #expect(!harness.panel.isVisible)
         }
 
+        // Without a click nothing else shows the panel.
+        // Covers: REQ-HOME-004
+        @Test func aLaterMessageAlsoShowsThePanel() {
+            var state = IslandState()
+            state.hud = Hud(
+                symbol: .done, title: "Added to Shelf", detail: "",
+                until: FakeTime().now.addingTimeInterval(2.4))
+            let harness = Harness(state)
+            defer { harness.stop() }
+            harness.panel.orderOut(nil)
+
+            harness.store.send(.timer(.start(.focus, minutes: 25)))
+            harness.presenter.update()
+
+            #expect(harness.panel.isVisible)
+            #expect(!harness.panel.isKeyWindow)
+        }
+
         // Covers: REQ-UI-008
         @Test func anEntryWithoutAPlaceStillOpensThePanel() async throws {
             let harness = Harness()
