@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   swift:
+    # A branch of this repository already runs on push.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
     runs-on: xcode-27
     timeout-minutes: 20
     steps:

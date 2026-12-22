@@ -8,6 +8,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | A Markdown file with a hard finding reached CI | PR 4 | lint | `.claude/hooks/after-edit.sh` runs the linter after each edit |
 | A guide contained a command that does not run | PR 5 | judgment | Run each command once before you write it in a document |
 | A stacked PR showed a false conflict after its base was merged | PR 5 | judgment | Merge `main` into the stacked branch as soon as its base is merged |
+| A log filter lost the compiler error, because the compiler prints colors | PR 7 | test | `scripts/hosted-mac.test.mjs` |
 
 ## How to read a row
 

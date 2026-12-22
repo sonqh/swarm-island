@@ -15,6 +15,20 @@ With a lead, the implementer writes code and never closes the task. The lead rea
 
 Both ways use `spec-ctx context <task>`. It has at most about 6000 tokens and contains the requirements, the scenarios and the decisions. Approve the plan of the change first, because `next` stops there. Type `/clear` between two tasks.
 
+## Without a Mac
+
+A cloud session builds on a hosted Mac of GitHub. The workflow `swift.yml` runs for each push to a `feat/` or `fix/` branch. It has macOS 27 and Xcode 27, and needs one to two minutes for a small package.
+
+1. Commit and push. `scripts/test.sh` refuses a checkout that differs from the pushed commit.
+2. Run the `Verify` command as usual. Without Swift, `scripts/test.sh` waits for the run of this commit and gives its result. All tests must pass, and the filter must match at least one.
+3. If the wait ends after nine minutes, run the same command again. It does not build twice.
+4. Run `node scripts/hosted-mac.mjs format` before the last commit. It applies the changes of `swift-format`.
+5. The images are in the artifact `snapshots` of the run. If the network of the session blocks the download, ask the owner to look at them. Do not say that a view looks right without that.
+
+A failing test before the code needs its own commit, because the hosted Mac sees only commits. A project thread does not run the hooks of this repository, so run `node scripts/lint-rules.mjs` and the Markdown linter by hand.
+
+The hosted Mac has a virtual screen of 1024 by 768 points and no camera housing. It cannot prove the look at the notch, a real lock, VoiceOver or energy use. It also cannot prove that another app keeps the keyboard, or run a trial with a provider. The tasks 003/2.6 and 003/3.3 wait for a real Mac. Skip 2.6 until then, continue with 3.1 and 3.2, and stop. Never start a later change to fill the time.
+
 ## How much freedom
 
 More agents help only when one agent already works well. These levels and their numbers are a first proposal. The owner changes the level.

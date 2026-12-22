@@ -74,6 +74,11 @@ test('a failure shows the useful lines', t => {
   assert.doesNotMatch(result.text, /noise/)
 })
 
+test('a compile error keeps its line without color codes', t => {
+  const { run } = fixture(t, { test: 'skipped', log: ['/x/Trial.swift:4:31: \x1b[1;31merror: \x1b[1;39mcannot convert\x1b[0;0m'] })
+  assert.match(run('test').text, /Trial\.swift:4:31: error: cannot convert\n/)
+})
+
 test('files outside the pushed commit block the evidence', t => {
   const { work, git, run } = fixture(t)
   writeFileSync(join(work, 'B.swift'), 'let b = 1\n')

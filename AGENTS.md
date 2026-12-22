@@ -13,6 +13,7 @@ Run all commands from the repository root.
 | Run one test suite | `bash scripts/test.sh --filter ReducerTests` |
 | Run all tests | `bash scripts/test.sh` |
 | Build and check the app | `bash scripts/app.sh --check` (after task 003/2.3) |
+| Format Swift in a cloud session | `node scripts/hosted-mac.mjs format` |
 | Test the project rules | `node scripts/lint-rules.mjs` |
 | Test the plan and the links | `npx -y spec-ctx@0.8.0 gate --strict` |
 | Test the grammar of the specs | `npx -y @fission-ai/openspec@2.2.0 validate --all --strict` |
@@ -52,7 +53,7 @@ Private names, helper functions, the split of a view, extra tests, a fix inside 
 
 ## Things that surprise
 
-- A cloud session has no Swift toolchain and no Mac. Work on documents and scripts there, and say that the Swift code was not built.
+- A cloud session has no Swift. Commit and push to a `feat/` or `fix/` branch. Then `scripts/test.sh` waits for the hosted Mac and gives its result for that commit. `docs/agents.md` has the steps and the limits.
 - `spec-ctx next` picks the first folder in `openspec/changes/` by name. Change 090 is deferred. Do not start it.
 - Most code of a provider hook is untested until the trial 007/1.2. Treat event names as assumptions before that.
 - Every `.md` file goes through a prose linter in CI. A hard finding fails the build. See `docs/writing.md`.

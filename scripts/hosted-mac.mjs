@@ -58,7 +58,7 @@ for (;;) {
 if (!job) stop('The run has no job named swift.')
 
 const log = run('gh', 'api', `repos/${repository}/actions/jobs/${job.id}/logs`).split('\n')
-  .map(line => line.replace(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z /, '').replace(/\r$/, ''))
+  .map(line => line.replace(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z /, '').replace(/\x1b\[[\d;]*m|\r$/g, ''))
 const step = name => job.steps.find(item => item.name === name)
 
 if (mode === 'format') {
@@ -77,7 +77,7 @@ if (mode === 'format') {
 function requireStep(name) {
   const found = step(name)
   if (found?.conclusion === 'success') return
-  const useful = log.filter(line => /\berror:|✘|recorded an issue|Expectation failed|^##\[error\]/.test(line))
+  const useful = log.filter(line => /\.swift:\d+:\d+: error:|^error: (?!SwiftCompile)|✘|^##\[error\]/.test(line))
   console.error((useful.length ? useful : log.slice(-40)).slice(0, 80).join('\n'))
   stop(`step "${name}": ${found?.conclusion ?? 'missing'}`)
 }
