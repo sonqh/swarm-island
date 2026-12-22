@@ -146,6 +146,48 @@ extension WindowTests {
             #expect(window.content.loginItem == .on)
         }
 
+        // Covers: REQ-UI-006
+        @Test func settingsTakesTheKeyboardFromTheIslandAndGivesItBack() async throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let previous = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            let own = NSRunningApplication.current.processIdentifier
+            harness.app.store.send(.clicked)
+            #expect(harness.app.panel.isKeyWindow)
+
+            harness.app.presenter.onSettings()
+
+            let window = harness.app.settingsWindow.window
+            await wait(until: { window.isKeyWindow })
+            #expect(window.isKeyWindow)
+            #expect(harness.app.store.state.presentation == .closed)
+            #expect(harness.app.panel.isVisible)
+
+            window.performClose(nil)
+
+            #expect(!window.isVisible)
+            await wait(until: { NSWorkspace.shared.frontmostApplication?.processIdentifier != own })
+            #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == previous)
+        }
+
+        // The app has no menu that could offer the key.
+        // Covers: REQ-UI-010
+        @Test func commandWClosesTheWindow() throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let window = harness.app.settingsWindow
+            window.show()
+            let key = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                    windowNumber: window.window.windowNumber, context: nil, characters: "w",
+                    charactersIgnoringModifiers: "w", isARepeat: false, keyCode: UInt16(kVK_ANSI_W)))
+
+            #expect(window.window.performKeyEquivalent(with: key))
+
+            #expect(!window.window.isVisible)
+        }
+
         // Settings is a normal window. The panel stays the only one without the app.
         // Covers: REQ-UI-010
         @Test func theWindowIsANormalOneAndClosesWithTheApp() throws {

@@ -19,7 +19,6 @@ struct PanelContent: View {
 /// after the shape.
 @MainActor
 final class PanelPresenter {
-    /// Task 3.2 opens the settings window here.
     var onSettings: () -> Void = {}
 
     private let store: IslandStore

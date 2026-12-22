@@ -13,6 +13,17 @@
             scene("home-empty", .open(.home)),
             scene("home-empty-large", .open(.home), largerText: true),
             scene("home-menu-bar", .open(.home), isBelowMenuBar: true),
+            IslandScene(
+                name: "settings-general",
+                view: AnyView(SettingsView(settings: IslandSettings(), loginItem: .off))),
+            IslandScene(
+                name: "settings-shortcut-in-use",
+                view: AnyView(
+                    SettingsView(
+                        settings: IslandSettings(), loginItem: .needsApproval, refusedShortcut: .optionSpace))),
+            IslandScene(
+                name: "settings-privacy",
+                view: AnyView(SettingsView(settings: IslandSettings(), loginItem: .off, page: .privacy))),
         ]
 
         @MainActor

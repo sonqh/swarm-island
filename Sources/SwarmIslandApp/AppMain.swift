@@ -33,17 +33,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }()
     let panel = IslandPanel()
-    private lazy var presenter: PanelPresenter = PanelPresenter(
+    private(set) lazy var presenter: PanelPresenter = PanelPresenter(
         store: store, panel: panel, displays: displays,
         anchor: { [weak self] in self?.menuBarItem.anchor })
     private lazy var menuBarItem = MenuBarItem(
-        store: store, onSettings: { [weak self] in self?.settingsWindow.show() },
+        store: store, onSettings: { [weak self] in self?.openSettings() },
         quit: { NSApplication.shared.terminate(nil) })
     private lazy var shortcut = Shortcut(registrar: hotKeys) { [weak self] in
         self?.store.send(.shortcut)
     }
     private(set) lazy var settingsWindow = SettingsWindow(
-        store: store, loginItem: loginItem, refusedShortcut: { nil })
+        store: store, loginItem: loginItem, refusedShortcut: { [weak self] in
+            guard let shortcut = self?.shortcut, case .unavailable = shortcut.registration else { return nil }
+            return shortcut.choice
+        })
     private lazy var systemEvents = SystemEvents(local: notifications) { [weak self] event in
         guard let self else { return }
         store.send(event)
@@ -69,7 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func start() {
         _ = menuBarItem
-        _ = presenter
+        presenter.onSettings = { [weak self] in self?.openSettings() }
         _ = systemEvents
         shortcut.use(store.state.settings.shortcut)
     }
@@ -83,6 +86,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func perform(_ effect: IslandEffect) {
+        if case .saveSettings(let settings) = effect {
+            settingsStore.save(settings)
+            if settings.shortcut != shortcut.choice { shortcut.use(settings.shortcut) }
+        }
         presenter.perform(effect)
+    }
+
+    private func openSettings() {
+        // First give the keyboard back, so that the closing island cannot take it from the window.
+        store.send(.escape)
+        settingsWindow.show()
     }
 }

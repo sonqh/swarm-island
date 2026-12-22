@@ -7,9 +7,20 @@ import SwarmIslandCore
 public final class SettingsStore {
     static let key = "settings.v1"
 
-    public init(defaults: UserDefaults = .standard) {}
+    private let defaults: UserDefaults
 
-    public func load() -> IslandSettings { IslandSettings() }
+    public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
-    public func save(_ settings: IslandSettings) {}
+    /// Damaged data gives the defaults without an alert. The next `save` replaces it.
+    public func load() -> IslandSettings {
+        guard let data = defaults.data(forKey: Self.key),
+            let settings = try? JSONDecoder().decode(IslandSettings.self, from: data)
+        else { return IslandSettings() }
+        return settings
+    }
+
+    public func save(_ settings: IslandSettings) {
+        guard let data = try? JSONEncoder().encode(settings) else { return }
+        defaults.set(data, forKey: Self.key)
+    }
 }

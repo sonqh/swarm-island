@@ -23,6 +23,8 @@ public enum Layout {
     public static let borderWidth: CGFloat = 1
     public static let focusRingWidth: CGFloat = 2
 
+    public static let settingsWidth: CGFloat = 480
+
     public static let menuBarHeight: CGFloat = 24
     /// Above the content when no camera keeps it away from the top edge.
     public static let freeTopPadding: CGFloat = 16

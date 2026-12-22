@@ -12,7 +12,11 @@ public protocol LoginItemService: AnyObject {
 
 extension LoginItemService {
     /// Returns what macOS says afterwards, because it can wait for the user or refuse.
-    public func set(_ isOn: Bool) -> LoginItemState { .off }
+    public func set(_ isOn: Bool) -> LoginItemState {
+        // A missing approval is an error too, so the state says more than the error.
+        if isOn { try? register() } else { try? unregister() }
+        return state
+    }
 }
 
 /// The real service.
@@ -20,8 +24,15 @@ extension LoginItemService {
 public final class MainAppLoginItem: LoginItemService {
     public init() {}
 
-    public var state: LoginItemState { .off }
-    public func register() throws {}
-    public func unregister() throws {}
-    public func openSystemSettings() {}
+    public var state: LoginItemState {
+        switch SMAppService.mainApp.status {
+        case .enabled: .on
+        case .requiresApproval: .needsApproval
+        default: .off
+        }
+    }
+
+    public func register() throws { try SMAppService.mainApp.register() }
+    public func unregister() throws { try SMAppService.mainApp.unregister() }
+    public func openSystemSettings() { SMAppService.openSystemSettingsLoginItems() }
 }

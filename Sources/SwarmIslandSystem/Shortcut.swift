@@ -34,7 +34,7 @@ public protocol HotKeyRegistering: AnyObject {
 public final class Shortcut {
     /// Nil before the first choice and after `stop()`.
     public private(set) var registration: ShortcutRegistration?
-    /// The keys that the last `use` asked for.
+    /// The last choice, also when macOS refused it.
     public private(set) var choice: IslandSettings.ShortcutChoice?
     private let registrar: any HotKeyRegistering
     private let pressed: @MainActor () -> Void
@@ -46,6 +46,7 @@ public final class Shortcut {
 
     @discardableResult
     public func use(_ choice: IslandSettings.ShortcutChoice) -> ShortcutRegistration {
+        self.choice = choice
         registrar.unregister()
         let status = registrar.register(HotKey(choice), pressed: pressed)
         let result: ShortcutRegistration = status == noErr ? .registered : .unavailable(status)
