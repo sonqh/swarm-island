@@ -341,6 +341,9 @@ const TRACKS = [
   {t:'Episode 42: Calm Mornings', a:'Small Habits', p:'Podcasts', d:1860, art:['#5a3e1b','#ffd37a','ring'], seek:true, vol:true, pod:true},
   {t:'Lo-fi study stream', a:'Video in Safari', p:'Safari', d:0, art:['#202a44','#7aa7ff','grid'], seek:false, vol:false, live:true},
   {t:'Northbound', a:'Elm & Ash', p:'Apple Music', d:198, art:['#6b1d1d','#ffb4a2','arc'], seek:true, vol:true},
+  // A web player reports fewer controls. SwarmIsland shows only those it reports.
+  {t:'Rainy Evening Mix', a:'Quiet Room', p:'YouTube in Edge', d:3540, art:['#2b3350','#9fc3ff','arc'], seek:true, vol:false, web:true, noPrev:true},
+  {t:'Late Train Home', a:'Quiet Room', p:'YouTube in Edge', d:2710, art:['#3a2440','#ffc2a1','dots'], seek:true, vol:false, web:true, noPrev:true},
 ];
 const DESK_FILES = [
   {id:'f1', kind:'screenshot', ext:'png', name:'Screenshot 10.21.png', size:'1.2 MB'},
@@ -382,6 +385,7 @@ function lifeDefault(){ return {base:10*3600+25*60, realAt:Date.now(), shown:10*
 const nowS = (st, real) => st.life.base + Math.max(0, real - st.life.realAt)/1000;
 const hm = s => fmt(Math.floor(s/60)%1440);
 const mmss = s => { s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
+const trackName = (st, tr) => priv(st) && tr.web ? {t:'Video playing', a:tr.p} : tr; // a page title can say a lot on a shared screen
 function mediaPos(M, real){ const tr=TRACKS[M.idx]; if(tr.live) return 0; return Math.min(tr.d, M.pos + (M.playing ? (real-M.at)/1000 : 0)); }
 const evTitle = (st,e) => priv(st) ? 'Meeting' : e.t;
 function overlaps(L, e){ return L.events.filter(x=>x.id!==e.id && !x.dupOf && x.s < e.s+e.d && e.s < x.s+x.d); }
@@ -562,12 +566,13 @@ function journey(id, env){
       L.shelf=[{id:'f0',src:'f1'}]; L.power.charging=true;
       L.hud={n:1, system:true, icon:'bolt', title:'Charging', sub:'64%', until:Date.now()+3400}; break; }
     case 'jA': { at(10,25); play(62); const r=ai('report','running'); ai('auth','running'); const t=ai('tests','running'); t.status='completed'; t.endedAt=st.clock; r.requests.push(req(st,'input')); open(); break; }
+    case 'jY': at(10,25); noAI(); play(754); L.media.idx=TRACKS.findIndex(t=>t.web); open(); break;
     case 'jQ': at(15,10); noAI(); L.events=L.events.filter(e=>(e.s+e.d)*60<L.base); break;
   }
   st.log=[]; log(st,'Scenario: '+JOURNEYS.find(j=>j[0]===id)[1]);
   return pinNext(st, Date.now());
 }
-const JOURNEYS = [['jE','Everyday','Music, a meeting at 10:30, no AI. Island open.'],['jB','Busy day','Music, a timer, a meeting, an assistant request and a charger update.'],['jA','With assistants','Everyday plus two assistant tasks, one waiting for you.'],['jQ','Quiet afternoon','Nothing playing and no meetings left.'],['jN','Display without a notch','The same features from the menu bar.']];
+const JOURNEYS = [['jE','Everyday','Music, a meeting at 10:30, no AI. Island open.'],['jB','Busy day','Music, a timer, a meeting, an assistant request and a charger update.'],['jA','With assistants','Everyday plus two assistant tasks, one waiting for you.'],['jY','YouTube in a browser','A YouTube video plays in Edge. No AI.'],['jQ','Quiet afternoon','Nothing playing and no meetings left.'],['jN','Display without a notch','The same features from the menu bar.']];
 
 /* Short scenes for assistant activity. Each one sets the desk, then plays its events. Display, Private and Quiet stay as chosen. */
 const DEMOS = [
@@ -974,7 +979,7 @@ function Note({st, dispatch, g, tight}){
 function compactOf(st, a){
   const L = st.life, I = (n,c)=>html`<${Ic} n=${n} s=${15} c=${c}/>`, V = x=>html`<span class="si-cv">${x}</span>`;
   switch(a.kind){
-    case 'media': { const tr = TRACKS[L.media.idx], on = L.media.playing; return {l:html`<${Art} idx=${L.media.idx} s=${20} r=${5}/>`, r:I(on?'bars':'pause','#d1d1d6'), t:tr.t, sub:tr.a+(on?'':' · Paused')}; }
+    case 'media': { const tr = trackName(st, TRACKS[L.media.idx]), on = L.media.playing; return {l:html`<${Art} idx=${L.media.idx} s=${20} r=${5}/>`, r:I(on?'bars':'pause','#d1d1d6'), t:tr.t, sub:tr.a+(on?'':' · Paused')}; }
     case 'meeting': return {l:I('cal','#6cb4ff'), r:V(fmt(a.ev.s)), t:evTitle(st,a.ev), sub:fmt(a.ev.s)+' · '+(a.ev.app||a.ev.loc||'No meeting link')};
     case 'timer': { const T=a.T, p=T.paused!=null; return {l:I(p?'pause':'timer','#ffb340'), r:V(p?mmss(T.paused):hm(T.deadline)), t:T.kind+(p?' paused':' until '+hm(T.deadline)), sub:p?mmss(T.paused)+' left':Math.round(T.dur/60)+' min session'}; }
     case 'timerdone': return {l:I('check','#63d978'), r:V('Done'), t:a.T.kind+' finished', sub:a.T.kind==='Focus'?'Start a break or dismiss':'Dismiss when you are ready'};
@@ -1071,12 +1076,12 @@ function useSeen(box, ui, dispatch){ // a result counts as read only after it wa
     const id = setTimeout(look, 250); document.addEventListener('scroll', look, true); return ()=>{ clearTimeout(id); document.removeEventListener('scroll', look, true); }; });
 }
 function MusicLine({st, dispatch}){ // one quiet line. The system already offers full controls.
-  const M = st.life.media, tr = M && TRACKS[M.idx];
+  const M = st.life.media, tr = M && TRACKS[M.idx], nm = tr && trackName(st, tr);
   if(!M) return html`<div class="si-mus"><span class="ico"><${Ic} n="music" s=${15} c="#8e8e93"/></span><span class="tx"><span class="s">Not playing</span></span>
     <button class="sb ic" aria-label="Play Evening Walk" title="Play Evening Walk" onClick=${()=>life(dispatch,'mstart')}><${Ic} n="play" s=${12}/></button></div>`;
   return html`<div class="si-mus" role="group" aria-label="Now playing"><${Art} idx=${M.idx} s=${28} r=${7}/>
-    <span class="tx"><b>${tr.t}</b><span class="s"> · ${tr.a}${tr.p!=='Music'?' · '+tr.p:''}${M.playing?'':' · Paused at '+mmss(Math.floor(M.pos))}</span></span>
-    <${B} kind="ic" label="Previous track" onClick=${()=>life(dispatch,'mprev')}><${Ic} n="prev" s=${13}/><//>
+    <span class="tx"><b>${nm.t}</b><span class="s"> · ${nm.a}${tr.p!=='Music'&&nm.a!==tr.p?' · '+tr.p:''}${M.playing?'':' · Paused at '+mmss(Math.floor(M.pos))}</span></span>
+    ${tr.noPrev?null:html`<${B} kind="ic" label="Previous track" onClick=${()=>life(dispatch,'mprev')}><${Ic} n="prev" s=${13}/><//>`}
     <${B} kind="ic" id="si-play" label=${M.playing?'Pause':'Play'} onClick=${()=>life(dispatch,'mtoggle')}><${Ic} n=${M.playing?'pause':'play'} s=${14}/><//>
     <${B} kind="ic" label="Next track" onClick=${()=>life(dispatch,'mnext')}><${Ic} n="next" s=${13}/><//></div>`;
 }

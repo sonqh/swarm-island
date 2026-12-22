@@ -42,4 +42,11 @@ export default [
   await t.scen('Two minutes before a meeting'); await t.ev('Prepare quarterly report', 'Request input'); await page.keyboard.press('Escape'); await t.closeDrawer(); await t.openIsland();
   c.ok((await items(page))[0]==='Team catch-up', 'Join is at the top', await items(page));
 }},
+{id:'NX-07', title:'A web player shows its source and only the controls it reports', async fn(t, c, page){
+  await t.scen('YouTube in a browser'); const line = page.locator('.si-mus');
+  c.ok(/Rainy Evening Mix · Quiet Room · YouTube in Edge/.test((await line.innerText()).replace(/\s+/g,' ')), 'The title, channel and browser are visible', await line.innerText());
+  c.eq([await t.btn('Previous track').count(), await t.btn('Pause').count(), await t.btn('Next track').count()], [0,1,1], 'Previous is absent');
+  await t.toggle('Private mode'); c.ok(!/Rainy|Quiet Room/.test(await t.exposed()), 'Private mode hides the page title in the open island');
+  await page.keyboard.press('Escape'); await t.closeDrawer(); c.ok(!/Rainy|Quiet Room/.test(await t.exposed()), 'Private mode hides it in the closed island');
+}},
 ];

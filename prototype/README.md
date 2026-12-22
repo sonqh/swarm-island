@@ -17,6 +17,7 @@ The page opens on Everyday: music, a meeting at 10:30 and no AI assistant. The b
 | Everyday | Join a meeting, pause music, keep a file, start a timer |
 | Busy day | A request, a meeting, a timer and music at the same time |
 | With assistants | Find and open a waiting task |
+| YouTube in a browser | Pause and skip a web player that has no Previous control |
 | Quiet afternoon | The plain notch with no activity |
 | Display without a notch | The same panel from the menu bar |
 
@@ -46,7 +47,8 @@ The next meeting always has a place. The list stays the same while Home is open,
 V5 also changes these details:
 
 - A charger or headphone message no longer covers a timer or a request.
-- Music takes one line on Home.
+- Music takes one line on Home. It names the browser for a web player, for example YouTube in Edge.
+- Private mode hides the title and channel of a web video.
 - The assistants use plain drawn tiles.
 
 ## Assistant activity
