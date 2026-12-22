@@ -10,6 +10,22 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | A guide contained a command that does not run | PR 5 | judgment | Run each command once before you write it in a document |
 | A stacked PR showed a false conflict after its base was merged | PR 5 | judgment | Merge `main` into the stacked branch as soon as its base is merged |
 | A log filter lost the compiler error, because the compiler prints colors | PR 7 | test | `scripts/hosted-mac.test.mjs` |
+| Tests of a rule table missed the states that a row leaves out | 003/1.2 | judgment | For each row, send its event also in a state that the row excludes |
+| A test took `NSApp.isActive` as proof that another app stays active, but it is true while the panel is key | 003/2.2 | judgment | Ask `NSWorkspace` for the front app after a turn of the run loop |
+| A stopped object still answered one of its methods | 003/2.2 | judgment | After `stop()`, call each method of the object in a test |
+| The plan expected macOS to refuse a shortcut of another app, but it refuses only when both apps ask exclusively | 003/2.4 | judgment | Try a claim about macOS between two processes before a design depends on it |
+| Two serialized suites ran at the same time and took the keyboard from each other | 003/2.5 | judgment | Put each suite with a real window inside `WindowTests` |
+| A flag in the object hid a callback that stayed registered, so the test of its removal proved nothing | 003/2.4, 003/3.1 | test | `Tests/SwarmIslandSystemTests/ShortcutTests.swift` and `Tests/SwarmIslandSystemTests/SystemEventsTests.swift` see the callback itself |
+| The tests called the closures of a view, so a missing row in the view and a missing connection in the app both passed | 003/3.2 | test | `Tests/SwarmIslandAppTests/SettingsTests.swift` starts the whole app and measures the drawn window |
+| `swift test` runs no event loop of AppKit, so a normal window never gets the keyboard there | 003/3.2 | judgment | Prove the keyboard of a normal window on a Mac, as in 003/3.3 |
+| A test sent an exit event of the pointer, but on a Mac AppKit also sends one when the panel hides under a resting pointer | 003/2.2 | test | `Tests/SwarmIslandAppTests/PanelTests.swift` sends both events while the pointer rests |
+| A window was centered before its content had a size, so it hung to the right | 003/3.2 | test | `Tests/SwarmIslandAppTests/SettingsTests.swift` compares the middle of the window with the screen |
+| macOS zoomed the panel each time it hid and came back, and no test or image showed the shaking | 003/2.2 | test | `Tests/SwarmIslandAppTests/PanelTests.swift` checks `animationBehavior` |
+| A test activated the app itself in place of a click, so nobody saw that Settings got no keyboard after the shortcut | 003/3.2 | test | `Tests/SwarmIslandAppTests/SettingsTests.swift` opens Settings without a click |
+| The app used a deprecated call after only one supported call had failed. Another supported call worked each time. | 003/3.3 | judgment | Count the result of each supported call on a Mac before you take a deprecated one |
+| Two scenarios of a change needed features of the next change. The gate reported them only after the last task closed. | 003/3.3 | judgment | Before the first task, name the test of each scenario, or move the scenario to the change that can test it |
+| The menu of the menu bar entry stood too low and moved under the pointer, because the tests replace the real menu | 003/2.5 | judgment | Open each menu once on a Mac and look at it |
+| The shortcut tests failed because the built app was still running and held the keys | 003/2.6 | judgment | Quit the app of this checkout before `scripts/test.sh` |
 
 ## How to read a row
 

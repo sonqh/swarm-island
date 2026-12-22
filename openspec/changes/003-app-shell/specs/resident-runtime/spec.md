@@ -17,8 +17,3 @@ While idle the app SHALL issue zero recurring polls, helper launches, system pro
 
 - **WHEN** the panel opens and closes 1000 times and its owner stops
 - **THEN** each observer has one cancellation and no callbacks remain
-
-#### Scenario: SCN-RES-001-3 One deadline
-
-- **WHEN** three timed operations are pending and the earliest one is cancelled
-- **THEN** exactly one deadline exists and it belongs to the next operation

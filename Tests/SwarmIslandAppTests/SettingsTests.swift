@@ -1,0 +1,354 @@
+import AppKit
+import Carbon.HIToolbox
+import SwarmIslandCore
+import SwarmIslandSystem
+import Testing
+
+@testable import SwarmIslandApp
+
+@MainActor
+private final class FakeDisplays: DisplayReading {
+    var screen = CGRect(x: 0, y: 0, width: 1024, height: 768)
+    var camera = CGRect(x: 412, y: 736, width: 200, height: 32)
+
+    func geometry() -> DisplayGeometry? {
+        DisplayGeometry(screen: screen, camera: camera)
+    }
+}
+
+@MainActor
+private final class FakeHotKeys: HotKeyRegistering {
+    /// The keys that another app owns.
+    var taken: [HotKey] = []
+    var refusal = OSStatus(eventHotKeyExistsErr)
+    private(set) var current: HotKey?
+    private(set) var registrations = 0
+
+    func register(_ key: HotKey, pressed: @escaping @MainActor () -> Void) -> OSStatus {
+        registrations += 1
+        guard !taken.contains(key) else { return refusal }
+        current = key
+        return noErr
+    }
+
+    func unregister() { current = nil }
+}
+
+@MainActor
+private final class FakeLoginItem: LoginItemService {
+    var state = LoginItemState.off
+    private(set) var opened = 0
+
+    func register() throws { state = .needsApproval }
+    func unregister() throws { state = .off }
+    func openSystemSettings() { opened += 1 }
+}
+
+/// The whole app with a Mac that the test controls.
+@MainActor
+private final class Harness {
+    let name = "SettingsTests.\(UUID().uuidString)"
+    let defaults: UserDefaults
+    let displays = FakeDisplays()
+    let keys = FakeHotKeys()
+    let loginItem = FakeLoginItem()
+    let notifications = NotificationCenter()
+    private(set) var app: AppDelegate
+
+    init(taken: [HotKey] = [], refusal: OSStatus = OSStatus(eventHotKeyExistsErr)) throws {
+        _ = NSApplication.shared  // CI has no running app.
+        NSApp.setActivationPolicy(.accessory)
+        defaults = try #require(UserDefaults(suiteName: name))
+        keys.taken = taken
+        keys.refusal = refusal
+        app = AppDelegate(
+            settingsStore: SettingsStore(defaults: defaults), displays: displays, hotKeys: keys,
+            loginItem: loginItem, notifications: notifications)
+        app.start()
+    }
+
+    func restart() {
+        app.stop()
+        app = AppDelegate(
+            settingsStore: SettingsStore(defaults: defaults), displays: displays, hotKeys: keys,
+            loginItem: loginItem, notifications: notifications)
+        app.start()
+    }
+
+    func stop() {
+        app.stop()
+        defaults.removePersistentDomain(forName: name)
+    }
+}
+
+extension WindowTests {
+    @MainActor @Suite(.serialized)
+    struct SettingsTests {
+        // Covers: REQ-UI-010
+        @Test func aChangeTakesEffectAtOnceAndSurvivesARestart() throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            var settings = harness.app.settingsWindow.content.settings
+            settings.largerText = true
+            settings.shortcut = .controlOptionSpace
+
+            harness.app.settingsWindow.content.onChange(settings)
+
+            #expect(harness.app.settingsWindow.content.settings == settings)
+            #expect(harness.keys.current == HotKey(.controlOptionSpace))
+
+            harness.restart()
+
+            #expect(harness.app.store.state.settings == settings)
+            #expect(harness.keys.current == HotKey(.controlOptionSpace))
+        }
+
+        // Covers: REQ-UI-010
+        @Test func anotherSettingDoesNotRegisterTheShortcutAgain() throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            var settings = IslandSettings()
+            settings.quietMode = true
+
+            harness.app.settingsWindow.content.onChange(settings)
+
+            #expect(harness.app.store.state.settings.quietMode)
+            #expect(harness.keys.registrations == 1)
+        }
+
+        // Covers: SCN-UI-006-3
+        @Test func aShortcutInUseIsNamedAndTheOtherOneSolvesIt() throws {
+            let harness = try Harness(taken: [HotKey(.optionSpace)])
+            defer { harness.stop() }
+            let window = harness.app.settingsWindow
+            #expect(window.content.conflict?.title == "Another app uses ⌥ Space")
+
+            harness.app.menuBarItem.click(nil)
+            #expect(harness.app.store.state.presentation == .open(.home))
+
+            window.content.useOtherShortcut()
+
+            #expect(window.content.settings.shortcut == .controlOptionSpace)
+            #expect(window.content.conflict == nil)
+            #expect(harness.keys.current == HotKey(.controlOptionSpace))
+        }
+
+        // Covers: REQ-UI-010
+        @Test func anotherErrorBlamesNoApp() throws {
+            let harness = try Harness(taken: [HotKey(.optionSpace)], refusal: OSStatus(paramErr))
+            defer { harness.stop() }
+
+            #expect(harness.app.settingsWindow.content.conflict?.title == "macOS did not accept ⌥ Space")
+        }
+
+        // Covers: SCN-UI-006-3
+        @Test func theMenuOpensSettingsAndTriesARefusedShortcutAgain() throws {
+            let harness = try Harness(taken: [HotKey(.optionSpace)])
+            defer { harness.stop() }
+            harness.keys.taken = []
+
+            let menu = harness.app.menuBarItem.menu()
+            menu.performActionForItem(at: menu.indexOfItem(withTitle: "Settings…"))
+
+            #expect(harness.app.settingsWindow.window.isVisible)
+            #expect(harness.app.settingsWindow.content.conflict == nil)
+            #expect(harness.keys.current == HotKey(.optionSpace))
+        }
+
+        // Covers: SCN-UI-010-2
+        @Test func theWindowShowsTheLoginItemOfMacOSEachTimeItOpens() throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let window = harness.app.settingsWindow
+            window.show()
+            #expect(window.window.isVisible)
+            #expect(window.content.loginItem == .off)
+
+            window.content.onLoginItem(true)
+            #expect(window.content.loginItem == .needsApproval)
+            window.content.onOpenLoginItems()
+            #expect(harness.loginItem.opened == 1)
+
+            harness.loginItem.state = .on
+            window.show()
+            #expect(window.content.loginItem == .on)
+        }
+
+        // Covers: SCN-UI-010-2
+        @Test func theDrawnWindowFollowsAnApprovalInLoginItems() async throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let window = harness.app.settingsWindow
+            window.show()
+            let view = try #require(window.window.contentViewController?.view)
+            let usual = view.fittingSize.height
+
+            window.content.onLoginItem(true)
+            await wait(until: { view.fittingSize.height > usual })
+            #expect(view.fittingSize.height > usual)
+
+            harness.loginItem.state = .on
+            window.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
+            await wait(until: { view.fittingSize.height == usual })
+            #expect(view.fittingSize.height == usual)
+            #expect(window.content.loginItem == .on)
+        }
+
+        // Covers: REQ-UI-010
+        @Test func theLastOtherAppGetsTheKeyboardBack() throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let window = harness.app.settingsWindow
+            window.show()
+            let other = try #require(
+                NSWorkspace.shared.runningApplications.first { $0 != .current && $0 != window.previousApp })
+
+            for app in [other, .current] {
+                NSWorkspace.shared.notificationCenter.post(
+                    name: NSWorkspace.didActivateApplicationNotification, object: nil,
+                    userInfo: [NSWorkspace.applicationUserInfoKey: app])
+            }
+
+            #expect(window.previousApp == other)
+        }
+
+        // Covers: REQ-UI-010
+        @Test func afterStopNothingRegistersOrOpens() throws {
+            let harness = try Harness()
+            harness.app.stop()
+            defer { harness.stop() }
+            var settings = IslandSettings()
+            settings.shortcut = .controlOptionSpace
+
+            harness.app.settingsWindow.content.onChange(settings)
+            harness.app.presenter.onSettings()
+            harness.app.settingsWindow.show()
+
+            #expect(harness.keys.current == nil)
+            #expect(!harness.app.settingsWindow.window.isVisible)
+        }
+
+        // Covers: REQ-UI-006
+        @Test func settingsTakesTheKeyboardFromTheIslandAndGivesItBack() async throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let previous = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            let own = NSRunningApplication.current.processIdentifier
+            harness.app.store.send(.clicked)
+            #expect(harness.app.panel.isKeyWindow)
+
+            harness.app.presenter.onSettings()
+
+            let window = harness.app.settingsWindow.window
+            #expect(!harness.app.panel.isKeyWindow)
+            // Nobody clicked, as after the shortcut and Return.
+            await wait(until: { NSRunningApplication.current.isActive })
+            #expect(NSRunningApplication.current.isActive)
+            // Not `window.isKeyWindow`: the tests have no event loop of AppKit, so no normal window gets the
+            // keyboard here. Task 003/3.3 tries it on a Mac.
+            #expect(window.isVisible)
+            #expect(harness.app.store.state.presentation == .closed)
+            #expect(harness.app.panel.isVisible)
+
+            window.performClose(nil)
+
+            #expect(!window.isVisible)
+            await wait(until: { NSWorkspace.shared.frontmostApplication?.processIdentifier != own })
+            #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier == previous)
+        }
+
+        // With two screens, the keyboard can be on the other one.
+        // Covers: REQ-UI-010
+        @Test func settingsOpensOnTheScreenOfTheIsland() throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            harness.displays.screen = CGRect(x: 0, y: 0, width: 900, height: 700)
+            harness.displays.camera = CGRect(x: 350, y: 668, width: 200, height: 32)
+            harness.notifications.post(
+                name: NSApplication.didChangeScreenParametersNotification, object: nil)
+            harness.app.store.send(.clicked)
+
+            harness.app.presenter.onSettings()
+
+            let frame = harness.app.settingsWindow.window.frame
+            #expect(frame.midX == 450)
+            #expect(harness.displays.screen.contains(frame))
+        }
+
+        // The camera can be on another screen than the entry in the menu bar.
+        // Covers: REQ-UI-010, REQ-UI-008
+        @Test(arguments: [true, false])
+        func settingsOpensOnTheScreenOfTheMenuBarEntry(fromTheMenu: Bool) throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            harness.displays.screen = CGRect(x: 0, y: 0, width: 900, height: 700)
+            harness.displays.camera = CGRect(x: 350, y: 668, width: 200, height: 32)
+            harness.notifications.post(
+                name: NSApplication.didChangeScreenParametersNotification, object: nil)
+            var settings = IslandSettings()
+            settings.placement = .menuBar
+            harness.app.store.send(.settingsChanged(settings))
+            harness.app.presenter.update()
+            let screen = try #require(harness.app.menuBarItem.anchor?.screen)
+            #expect(screen != harness.displays.screen)
+
+            if fromTheMenu {
+                let menu = harness.app.menuBarItem.menu()
+                menu.performActionForItem(at: menu.indexOfItem(withTitle: "Settings…"))
+            } else {
+                harness.app.presenter.onSettings()
+            }
+
+            #expect(harness.app.settingsWindow.window.frame.midX == screen.midX)
+        }
+
+        // The app has no menu that could offer the key.
+        // Covers: REQ-UI-010
+        @Test func commandWClosesTheWindow() throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let window = harness.app.settingsWindow
+            window.show()
+            let key = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                    windowNumber: window.window.windowNumber, context: nil, characters: "w",
+                    charactersIgnoringModifiers: "w", isARepeat: false, keyCode: UInt16(kVK_ANSI_W)))
+
+            #expect(window.window.performKeyEquivalent(with: key))
+
+            #expect(!window.window.isVisible)
+        }
+
+        // Settings is a normal window. The panel stays the only one without the app.
+        // Covers: REQ-UI-010
+        @Test func theWindowIsANormalOneAndClosesWithTheApp() throws {
+            let harness = try Harness()
+            let window = harness.app.settingsWindow
+            window.show()
+
+            #expect(window.window.styleMask.contains([.titled, .closable]))
+            #expect(window.window.level == .normal)
+            #expect(!window.window.isReleasedWhenClosed)
+            #expect(window.window.canBecomeKey)
+
+            harness.stop()
+
+            #expect(!window.window.isVisible)
+        }
+
+        // Covers: REQ-UI-003
+        @Test func aScreenChangeOfMacOSClosesTheIslandAndMovesThePanel() throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            harness.app.store.send(.clicked)
+
+            harness.displays.camera = CGRect(x: 422, y: 736, width: 180, height: 32)
+            harness.notifications.post(
+                name: NSApplication.didChangeScreenParametersNotification, object: nil)
+
+            #expect(harness.app.store.state.presentation == .closed)
+            #expect(harness.app.panel.frame == CGRect(x: 422, y: 736, width: 180, height: 32))
+        }
+    }
+}

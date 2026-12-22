@@ -14,7 +14,7 @@ Names, constants and rules are the contract. The code blocks fix names and types
 
 ## Decisions
 
-- D1 **Package.** Create `Package.swift` with the content below. Swift 6 language mode is on for every target. Do not declare `SwarmIslandAgents` or `SwarmIslandHook` yet. Change 007 adds them. Put tests in `Tests/<Target>Tests/`. Use Swift Testing (`import Testing`, `@Test`, `#expect`). Every test suite has the name that its task uses in `--filter`. The workflow `.github/workflows/swift.yml` builds and tests on a hosted Mac as soon as `Package.swift` exists. Refs: REQ-RES-001
+- D1 **Package.** Create `Package.swift` with the content below. Swift 6 language mode is on for every target. Do not declare `SwarmIslandAgents` or `SwarmIslandHook` yet. Change 007 adds them. Put tests in `Tests/<Target>Tests/`. `SwarmIslandTestSupport` holds the fakes that two test targets share. Use Swift Testing (`import Testing`, `@Test`, `#expect`). Every test suite has the name that its task uses in `--filter`. The workflow `.github/workflows/swift.yml` builds and tests on a hosted Mac as soon as `Package.swift` exists. Refs: REQ-RES-001
   ```swift
   // swift-tools-version: 6.2
   import PackageDescription
@@ -25,14 +25,16 @@ Names, constants and rules are the contract. The code blocks fix names and types
           .target(name: "SwarmIslandCore"),
           .target(name: "SwarmIslandSystem", dependencies: ["SwarmIslandCore"]),
           .executableTarget(name: "SwarmIslandApp", dependencies: ["SwarmIslandCore", "SwarmIslandSystem"]),
-          .testTarget(name: "SwarmIslandCoreTests", dependencies: ["SwarmIslandCore"]),
+          .target(
+              name: "SwarmIslandTestSupport", dependencies: ["SwarmIslandCore"], path: "Tests/SwarmIslandTestSupport"),
+          .testTarget(name: "SwarmIslandCoreTests", dependencies: ["SwarmIslandCore", "SwarmIslandTestSupport"]),
           .testTarget(name: "SwarmIslandSystemTests", dependencies: ["SwarmIslandSystem"]),
-          .testTarget(name: "SwarmIslandAppTests", dependencies: ["SwarmIslandApp"]),
+          .testTarget(name: "SwarmIslandAppTests", dependencies: ["SwarmIslandApp", "SwarmIslandTestSupport"]),
       ],
       swiftLanguageModes: [.v6]
   )
   ```
-- D2 **Time and the single deadline.** `Sources/SwarmIslandCore/Time.swift` holds the protocols. `Sources/SwarmIslandSystem/SystemTime.swift` holds the real versions. `Tests/SwarmIslandCoreTests/FakeTime.swift` holds the fake, which fires due work when the test calls `advance(by:)`. No other file may read the clock or start a timer. The only exception is a time limit for one running operation of an adapter, which ends with that operation. `WakeScheduler` holds at most one deadline. `set(nil)` cancels it. The real version runs one `Task` that sleeps on `ContinuousClock`, because that clock continues while the Mac sleeps. Use a tolerance of 20 ms for a wait below 10 s and 500 ms for a longer wait. Refs: REQ-RES-001
+- D2 **Time and the single deadline.** `Sources/SwarmIslandCore/Time.swift` holds the protocols. `Sources/SwarmIslandSystem/SystemTime.swift` holds the real versions. `Tests/SwarmIslandTestSupport/FakeTime.swift` holds the fake, which fires due work when the test calls `advance(by:)`. No other file may read the clock or start a timer. The only exception is a time limit for one running operation of an adapter, which ends with that operation. `WakeScheduler` holds at most one deadline. `set(nil)` cancels it. The real version runs one `Task` that sleeps on `ContinuousClock`, because that clock continues while the Mac sleeps. Use a tolerance of 20 ms for a wait below 10 s and 500 ms for a longer wait. Refs: REQ-RES-001
   ```swift
   public protocol TimeSource: Sendable { var now: Date { get } }
   @MainActor public protocol WakeScheduler: AnyObject {
@@ -78,6 +80,7 @@ Names, constants and rules are the contract. The code blocks fix names and types
   | `unlocked` | any | `isLocked = false`, stay closed |
   | `displayChanged` | any | close |
   | `clockChanged` | any | settle only |
+  | `settingsChanged` | any, with different settings | store them, effect `saveSettings` |
 - D5 **Store.** `Sources/SwarmIslandApp/IslandStore.swift` has the only mutable copy of the state. `send` reads the time, reduces, assigns the state only if it changed, runs the effects through one injected closure and sets the one deadline from `nextDeadline`. A view reads `store.state` and calls `store.send`. It never changes the state in another way. `WorkCounter` in the same file counts deadlines set, effects run and state assignments, so that a test can prove silence. It is a plain struct with three integers and costs nothing in Release. Refs: REQ-RES-001
   ```swift
   @MainActor @Observable final class IslandStore {
@@ -94,6 +97,7 @@ Names, constants and rules are the contract. The code blocks fix names and types
   | `compact` | camera width + 2 × side, where side is 52, or 64 with Larger text | camera height | 10 |
   | `peek` | 360 | content | 22 |
   | `open` | 520 | content, at most the screen height minus 46 | 26 |
+  At the camera, `peek` and `open` also have a concave corner with a radius of 10 at each end of the top edge. So their window is 10 points wider on each side than the table says. Below the menu bar they have no concave corner.
   The panel frame is centered on the camera. Its top edge is the top edge of the screen. Below 300 points of screen width beside the camera, use the menu bar.
 - D7 **Screen geometry.** `Sources/SwarmIslandCore/DisplayGeometry.swift` has the value type and the pure function. `Sources/SwarmIslandSystem/Displays.swift` reads `NSScreen`. A screen has a camera housing only when `safeAreaInsets.top > 0` and both `auxiliaryTopLeftArea` and `auxiliaryTopRightArea` are present. The camera rectangle lies between these two areas and has the height of the top inset. In every other case `camera` is nil and the menu bar takes over. Pick the built-in screen when several screens have a camera. Test a camera width of 180 and 200, a scaled resolution, a second screen to the left with a negative origin, and one missing area. Refs: REQ-UI-003
   ```swift
@@ -116,7 +120,7 @@ Names, constants and rules are the contract. The code blocks fix names and types
   | `attention`, `done`, `failed` | `#FFB340`, `#63D978`, `#FF8A80` | always with a symbol or a word |
   | `meeting`, `focusRing` | `#6CB4FF`, `#4DA3FF` | calendar symbol, 2 point outline |
   | `primary` | `#0071E3` with `#FFFFFF` text | at most one button per screen |
-  | `title`, `row`, `button`, `tile`, `detail`, `caption` | 15, 14.5, 13.5, 13, 12.5, 11.5 points | `title` and `row` are semibold |
+  | `title`, `row`, `button`, `tile`, `detail`, `caption` | 15, 14.5, 13.5, 13, 12.5, 11.5 points | `title`, `row` and `tile` are semibold |
   | `openMotion`, `closeMotion` | 160 ms ease out, 120 ms ease in | no motion with Reduce Motion |
   Buttons are capsules, 32 points high, with 13 points of side padding. A row is at least 48 points high with a radius of 14. The content of an open screen has 18 points of side padding and 16 at the bottom.
 - D12 **Views.** `IslandView.swift` draws the black shape and picks the content for the mode. `HomeView.swift` shows one row with a check mark, "Nothing needs you" and "Your next meeting and requests appear here", then the tile grid. This change has one tile, Settings. `PeekView.swift` shows "SwarmIsland" and "Click to open Home". A screen other than Home has a Back button in the band beside the camera, with the name of the parent screen when it fits. Each view takes values and closures. It does not import SwarmIslandSystem. Refs: REQ-UI-001, REQ-UI-009

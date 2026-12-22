@@ -1,0 +1,32 @@
+{
+  "at": "2026-12-22T07:58:24.637Z",
+  "bundle_chars": 18798,
+  "diff": [
+    "Sources/SwarmIslandCore/IslandReducer.swift",
+    "Sources/SwarmIslandCore/IslandState.swift",
+    "Tests/SwarmIslandCoreTests/ReducerTests.swift",
+    "docs/lessons.md"
+  ],
+  "files": {
+    "Sources/SwarmIslandCore/IslandReducer.swift": "3159321d7063021f403eceb8cc8cdefe3108d858a899060b00109ba662fb8a6b",
+    "Sources/SwarmIslandCore/IslandState.swift": "9807b1f25ec50bd1dd7eb38ce1b4ced8a70fb0577c4afbefb59a41055a43c08a",
+    "Tests/SwarmIslandCoreTests/ReducerTests.swift": "4e0f92a5e8cb6b3a20bc273ce1c91657416bdd840cdb1b9326b563bdcb76793d",
+    "docs/lessons.md": "be4c5a10f2aab1c621f85b267429efa21f44f51da69faa7c71d918deecbe6b3a",
+    "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-UI-001",
+    "REQ-UI-006",
+    "REQ-UI-007"
+  ],
+  "started_at": "2026-12-22T07:50:29.799Z",
+  "task": "003/1.2",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "bash scripts/test.sh --filter ReducerTests",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "20d686b447bb742c8fabd21a8cbb1bedf75c268404aa8bfbbe552e263e463e18"
+  }
+}

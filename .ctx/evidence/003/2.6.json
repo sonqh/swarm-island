@@ -1,0 +1,38 @@
+{
+  "at": "2026-12-22T14:04:22.690Z",
+  "bundle_chars": 17261,
+  "diff": [
+    "Benchmarks/drive.swift",
+    "Sources/SwarmIslandApp/IslandPanel.swift",
+    "Sources/SwarmIslandApp/MenuBarItem.swift",
+    "Sources/SwarmIslandApp/PanelPresenter.swift",
+    "Sources/SwarmIslandApp/SettingsWindow.swift",
+    "Tests/SwarmIslandAppTests/PanelTests.swift",
+    "Tests/SwarmIslandAppTests/SettingsTests.swift",
+    "docs/lessons.md"
+  ],
+  "files": {
+    "Benchmarks/drive.swift": "c2f72216fcf3fa5cf2ed3c457944e6ff99238f3f71d824751cad2ce26df7ae68",
+    "Sources/SwarmIslandApp/IslandPanel.swift": "d0991b0be49c9846a982d9ee4283f5c0ea0e080f9bb6cd1d81a730c870a93130",
+    "Sources/SwarmIslandApp/MenuBarItem.swift": "703c516e9add957ff85c158eed5459a99833b0f3548cc5773b97b411f28a3fa7",
+    "Sources/SwarmIslandApp/PanelPresenter.swift": "3d3b28267b1f4ffe6dd2aebe1fc8eaca97b04745a5a7e7a75bd0271723704c80",
+    "Sources/SwarmIslandApp/SettingsWindow.swift": "35984e9145f1171ba1e094e9851654533603ae23901b63be67efba6533a11dd7",
+    "Tests/SwarmIslandAppTests/PanelTests.swift": "5cbe16fdcb93d79353cc6bd9aa3920119baa9af89763dcfdcb227f2e1f7750df",
+    "Tests/SwarmIslandAppTests/SettingsTests.swift": "7279d45e058594e7d5ecda417449bde02052e8a1d3c5cc1f0c35f748b0d96cec",
+    "docs/lessons.md": "b18e8cd143d2def34dd060f61aed49df162a8a09958f4b23f933e575538fa518"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-UI-006",
+    "REQ-UI-009"
+  ],
+  "started_at": "2026-12-22T13:52:44.363Z",
+  "task": "003/2.6",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "swift Benchmarks/drive.swift doctor",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "d6f05bee0d4d12a264012149adfb6031bf20d83f9adaa3c700cd75fa8a25635e"
+  }
+}

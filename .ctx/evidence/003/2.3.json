@@ -1,0 +1,27 @@
+{
+  "at": "2026-12-22T09:12:43.473Z",
+  "bundle_chars": 8822,
+  "diff": [
+    ".gitignore",
+    "Support/Info.plist",
+    "scripts/app.sh"
+  ],
+  "files": {
+    ".gitignore": "e8d934dc094839d56166c0ab0507ec69bb5e5d26060ebed8a3b58396cd85401e",
+    "Support/Info.plist": "e303fc909f82a5f447762ef47020f918fb033e73f685e980efc8bea838346328",
+    "scripts/app.sh": "7939f05f0fbb0dec6e20effff5adbb2ccb27829f44967b17f4318322d88abd70"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-UI-008"
+  ],
+  "started_at": "2026-12-22T09:05:43.326Z",
+  "task": "003/2.3",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "bash scripts/app.sh --check",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "85d5feb6d219383d0a8e8b529c15aa59517ba07a493f497759ad7c2c6e500557"
+  }
+}

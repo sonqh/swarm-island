@@ -1,0 +1,32 @@
+{
+  "at": "2026-12-22T09:23:11.544Z",
+  "bundle_chars": 13696,
+  "diff": [
+    "Sources/SwarmIslandApp/AppMain.swift",
+    "Sources/SwarmIslandSystem/Shortcut.swift",
+    "Tests/SwarmIslandSystemTests/ShortcutTests.swift",
+    "docs/architecture.md",
+    "docs/lessons.md"
+  ],
+  "files": {
+    "Sources/SwarmIslandApp/AppMain.swift": "d17daef8c5adfae8c2bf154ee3d4610ab155404b007a698dbf544ab7bcd88b2f",
+    "Sources/SwarmIslandSystem/Shortcut.swift": "3c7247441b83d31f2881d658532cd15ff17fbb1ce510fa3ad415d65bdaa49481",
+    "Tests/SwarmIslandSystemTests/ShortcutTests.swift": "3429585529c3db6cfed6f9ee37d150b04c5241a6adce3ec6d250a77af18638f0",
+    "docs/architecture.md": "937a8c35eb1ac275645a79be07faefc30e560dbc0df643d9b93acdc7e545c8bc",
+    "docs/lessons.md": "78ea916cf6bc6443fed2b31933ccfb0ab2114108cde10864ad53d45deefa917f",
+    "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-UI-006"
+  ],
+  "started_at": "2026-12-22T09:13:05.992Z",
+  "task": "003/2.4",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "bash scripts/test.sh --filter ShortcutTests",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "ab2365ff3d9809e1024cd6de7323ba74b2e2b0c4a3d968bc49d7ae51a6f3e95d"
+  }
+}

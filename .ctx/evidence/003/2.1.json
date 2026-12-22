@@ -1,0 +1,39 @@
+{
+  "at": "2026-12-22T08:30:56.042Z",
+  "bundle_chars": 18672,
+  "diff": [
+    "Sources/SwarmIslandApp/HomeView.swift",
+    "Sources/SwarmIslandApp/IslandView.swift",
+    "Sources/SwarmIslandApp/PeekView.swift",
+    "Sources/SwarmIslandApp/Scenes.swift",
+    "Sources/SwarmIslandApp/Theme.swift",
+    "Sources/SwarmIslandCore/Layout.swift",
+    "Tests/SwarmIslandAppTests/SnapshotTests.swift",
+    "Tests/SwarmIslandAppTests/ThemeTests.swift"
+  ],
+  "files": {
+    "Sources/SwarmIslandApp/HomeView.swift": "34463eeb6e59a9c56e7b77226513ef927d2679c46552fcd750f7f86db91a3f9f",
+    "Sources/SwarmIslandApp/IslandView.swift": "322df55b85838bb3fec50b24b0b6fc9d0b23166af8706519d92b6102aaa7bfa8",
+    "Sources/SwarmIslandApp/PeekView.swift": "21967e5a2d36ffe6730ee2e06058e808e5f49eeb5f29c475b07b907073d3879b",
+    "Sources/SwarmIslandApp/Scenes.swift": "1ba7cc443629d0ae09d4664fc8188ac7ef71d74fcc17257841a23e02e2af3b9b",
+    "Sources/SwarmIslandApp/Theme.swift": "bec04e70f9b77233fbf13e86c8235d353b07486c47dce9540332b9a6b4c9c06c",
+    "Sources/SwarmIslandCore/Layout.swift": "3e348daae00317d985a673a5fbd5c86ad91895511280bef1c52392c6c1b7e5f5",
+    "Tests/SwarmIslandAppTests/SnapshotTests.swift": "b546e2abebf8534421cc5c0b8fea4614f304130a95efb03a294857c221431a56",
+    "Tests/SwarmIslandAppTests/ThemeTests.swift": "ea93785702235cb28d87ab28194b028c2b8347766dd0e2c30a6eb0524ee60c72",
+    "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-UI-009",
+    "REQ-UI-001"
+  ],
+  "started_at": "2026-12-22T08:22:40.696Z",
+  "task": "003/2.1",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "bash scripts/test.sh --filter \"SnapshotTests|ThemeTests\"",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "251f57ec7397baa91a83af0edaaf7cc424ca77584683948351c481096e76d8a1"
+  }
+}

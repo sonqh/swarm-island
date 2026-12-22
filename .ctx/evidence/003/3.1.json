@@ -1,0 +1,32 @@
+{
+  "at": "2026-12-22T09:50:45.371Z",
+  "bundle_chars": 23728,
+  "diff": [
+    "Sources/SwarmIslandApp/AppMain.swift",
+    "Sources/SwarmIslandSystem/SystemEvents.swift",
+    "Tests/SwarmIslandSystemTests/SystemEventsTests.swift",
+    "docs/lessons.md"
+  ],
+  "files": {
+    "Sources/SwarmIslandApp/AppMain.swift": "98fb43d363bd1779ca86863d8c7355a75f0c1dc50f93c6f3d8b5df86b3f2710e",
+    "Sources/SwarmIslandSystem/SystemEvents.swift": "9b14aa69c67ea578b6f8fd3445ee9856f88e6c8eb566e02ebaf4d528f5e99758",
+    "Tests/SwarmIslandSystemTests/SystemEventsTests.swift": "2c5548e08b69b82be76f8d5ae13e24d73b33a19861744874b2e6449742c566a4",
+    "docs/lessons.md": "6227520ea708c9fc6f3e29ea2e90b59b590090c9be17621bfb969150dd0b1ca2",
+    "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-UI-003",
+    "REQ-UI-007",
+    "REQ-RES-001"
+  ],
+  "started_at": "2026-12-22T09:40:29.104Z",
+  "task": "003/3.1",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "bash scripts/test.sh --filter SystemEventsTests",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "05d3c9400842e06ba20b8dea32746d5d4a478405f69b6af07d347504b50ae1c1"
+  }
+}
