@@ -52,6 +52,7 @@ final class IslandPanel: NSPanel, NSWindowDelegate {
     func returnKeyboard() {
         allowsKeyboard = false
         CATransaction.begin()
+        orderOut(nil)
         orderFrontRegardless()
         CATransaction.commit()
     }
