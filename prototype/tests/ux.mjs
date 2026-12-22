@@ -1,5 +1,5 @@
 // Everyday use and conflicts: UX-01 to UX-06.
-const pos = async page=>{ const m = (await page.locator('.si-music .si-s').innerText()).match(/Paused at (\d+):(\d+)/); return m ? +m[1]*60 + +m[2] : null; };
+const pos = async page=>{ const m = (await page.locator('.si-mus .s').innerText()).match(/Paused at (\d+):(\d+)/); return m ? +m[1]*60 + +m[2] : null; };
 const click = page=>{ const s = {n:0}; return {s, async on(loc){ s.n++; await loc.click(); }}; };
 
 export default [
@@ -14,7 +14,7 @@ export default [
   c.eq(seen.remote, [], 'No remote request was attempted');
 }},
 {id:'UX-02', title:'Music and meeting controls take one click', async fn(t, c, page){
-  const art = ()=>page.locator('.si-music svg').first().evaluate(e=>e.outerHTML), name = ()=>page.locator('.si-music .si-t').innerText();
+  const art = ()=>page.locator('.si-mus svg').first().evaluate(e=>e.outerHTML), name = ()=>page.locator('.si-mus b').innerText();
   await t.btn('Pause').click(); const p0 = await pos(page); c.ok(p0>=62 && p0<=66, 'One click pauses and shows the position', p0);
   await page.waitForTimeout(1300); c.eq(await pos(page), p0, 'The paused position does not move');
   await t.btn('Play').click(); await page.waitForTimeout(1100); await t.btn('Pause').click(); const p1 = await pos(page);

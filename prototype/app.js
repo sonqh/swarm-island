@@ -37,6 +37,13 @@ const RESULT = {
   travel:['3 options compared, with prices.','The booking site did not respond.'],
   notes:['One page with 5 action items.','The recording could not be read.'],
 };
+// What a waiting task asks. A permission may carry the full command. Sample text only.
+const ASK = {
+  report:{input:['Which quarter should the chart use?'], permission:['Replace the 3 charts in the shared report?']},
+  review:{input:['Should I review the generated files too?'], permission:['Post 2 review comments?']},
+  auth:{input:['Which sign-in provider should I test?'], permission:['Run the migration on staging?','npm run db:migrate -- --env staging']},
+  tests:{input:['Skip the 3 slow tests?'], permission:['Start the test database?','docker compose up -d test-db']},
+};
 const CHILD_ALIASES = ['Check test results','Search the codebase','Draft a summary','Verify the build'];
 const PNAME = {claude:'Claude', codex:'Codex'};
 const fmt = m => Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
@@ -220,6 +227,11 @@ function statusText(r){
   if(r.kind==='u') return r.lost ? 'Last seen '+fmt(r.lastAt) : (r.note==='missing-start'?'Status unknown':'Waiting for an update');
   return {r:'Working', f:'Stopped with an error', i:'Interrupted', e:'Session ended', d:'Finished'}[r.kind]||'';
 }
+function askOf(st, r){ // the oldest open question. Null in Private mode and when the app gave no text.
+  if(priv(st) || r.kind!=='c') return null;
+  const q = r.requests.slice().sort((a,b)=>a.at-b.at)[0], x = r.parent ? null : ASK[r.key] && ASK[r.key][q.kind];
+  return x ? {q:x[0], cmd:x[1]||null} : null;
+}
 const resultText = (st, r) => priv(st) || !'df'.includes(r.kind) ? null : RESULT[r.key] ? RESULT[r.key][r.kind==='d'?0:1] : r.kind==='d' ? 'Open it to see the result.' : 'Open it to see what happened.';
 
 /* ---------- What assistants have to say: one wording for the message, the marker, Peek and the live region ---------- */
@@ -233,8 +245,11 @@ function assistants(st){ // the groups the marker shows, most important first. N
 }
 const provs = rows => [...new Set(rows.map(r=>r.provider))];
 const markOf = g => g.k==='need' ? 'c' : g.k==='work' ? null : g.rows.some(r=>r.kind==='f') ? 'f' : 'd';
-function describe(st, g){
+function describe(st, g, short){ // short leaves out the question where space is tight
   const n = g.rows.length, r = g.rows[0], P = PNAME[r.provider], bad = g.rows.filter(x=>x.kind==='f').length, nm = g.rows.map(x=>title(st,x));
+  const ask = n===1 && !short && askOf(st, r), res = n===1 && !short && g.k==='result' && resultText(st, r);
+  if(ask) return {title:ask.q, cmd:ask.cmd, sub:P+' needs you · '+r.ws+(r.requests.length>1?' · '+r.requests.length+' requests':'')};
+  if(res) return {title:P+(bad?' task failed':' finished'), sub:res};
   if(n===1) return {title:{need:P+' needs your input', work:P+' is working', result:bad?P+' task failed':P+' finished'}[g.k], sub:nm[0]};
   return {title:{need:n+' tasks need you', work:n+' tasks in progress', result:!bad?n+' tasks finished':bad===n?n+' tasks failed':(n-bad)+' finished, '+bad+' failed'}[g.k],
     sub:priv(st) ? provs(g.rows).map(p=>PNAME[p]).join(' and ') : nm[0]+' and '+(n-1)+' more'};
@@ -280,11 +295,12 @@ function noticeView(st, n){
     default: return {title:'How to find it', body:'This task has no verified destination. Nothing was opened.', steps};
   }
 }
+const sentence = x => /[.?!]$/.test(x) ? x : x+'.';
 function sayText(st){
   const s = st.ui.say; if(!s || st.env.locked) return '';
   if(s.k==='timer') return s.kind+' timer finished';
   if(s.k==='text') return s.text;
-  const g = noteGroup(st); if(g && g.rows.some(r=>r.id===s.id)){ const d = describe(st,g); return d.title+'. '+d.sub; }
+  const g = noteGroup(st); if(g && g.rows.some(r=>r.id===s.id)){ const d = describe(st,g); return sentence(d.title)+' '+d.sub; }
   const r = view(st).find(x=>x.id===s.id); return r ? PNAME[r.provider]+': '+statusText(r) : '';
 }
 function hudView(st, h){
@@ -325,6 +341,9 @@ const TRACKS = [
   {t:'Episode 42: Calm Mornings', a:'Small Habits', p:'Podcasts', d:1860, art:['#5a3e1b','#ffd37a','ring'], seek:true, vol:true, pod:true},
   {t:'Lo-fi study stream', a:'Video in Safari', p:'Safari', d:0, art:['#202a44','#7aa7ff','grid'], seek:false, vol:false, live:true},
   {t:'Northbound', a:'Elm & Ash', p:'Apple Music', d:198, art:['#6b1d1d','#ffb4a2','arc'], seek:true, vol:true},
+  // A web player reports fewer controls. SwarmIsland shows only those it reports.
+  {t:'Rainy Evening Mix', a:'Quiet Room', p:'YouTube in Edge', d:3540, art:['#2b3350','#9fc3ff','arc'], seek:true, vol:false, web:true, noPrev:true},
+  {t:'Late Train Home', a:'Quiet Room', p:'YouTube in Edge', d:2710, art:['#3a2440','#ffc2a1','dots'], seek:true, vol:false, web:true, noPrev:true},
 ];
 const DESK_FILES = [
   {id:'f1', kind:'screenshot', ext:'png', name:'Screenshot 10.21.png', size:'1.2 MB'},
@@ -366,6 +385,7 @@ function lifeDefault(){ return {base:10*3600+25*60, realAt:Date.now(), shown:10*
 const nowS = (st, real) => st.life.base + Math.max(0, real - st.life.realAt)/1000;
 const hm = s => fmt(Math.floor(s/60)%1440);
 const mmss = s => { s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
+const trackName = (st, tr) => priv(st) && tr.web ? {t:'Video playing', a:tr.p} : tr; // a page title can say a lot on a shared screen
 function mediaPos(M, real){ const tr=TRACKS[M.idx]; if(tr.live) return 0; return Math.min(tr.d, M.pos + (M.playing ? (real-M.at)/1000 : 0)); }
 const evTitle = (st,e) => priv(st) ? 'Meeting' : e.t;
 function overlaps(L, e){ return L.events.filter(x=>x.id!==e.id && !x.dupOf && x.s < e.s+e.d && e.s < x.s+x.d); }
@@ -393,6 +413,26 @@ function compactPick(st, now){
   const auto = (T && T.done && timer) || (um && {kind:'meeting', ev:um}) || timer || media || null;
   if(!chosen) return auto;
   return Object.assign({}, chosen, {also:auto && auto.kind!==chosen.kind && auto.kind!=='media' && auto.kind!=='timer' ? auto : null});
+}
+
+/* Next: the short list on Home. One fixed order, no scoring.
+   A meeting about to start, then requests, possible requests, failures, the next meeting and results. */
+const NEXT_MAX = 3;
+function nextItems(st, now){
+  const L = st.life, rows = L.modules.ai ? view(st) : [], late = (a,b)=>b.endedAt-a.endedAt||a.n-b.n, T = rs=>rs.map(r=>({k:'task', id:r.id, was:r.kind}));
+  const ev = calOn(L) ? homeMeeting(st, now) : null, um = urgentMeeting(L, now), meet = ev ? [{k:'meet', id:ev.id}] : [], soon = um && ev && um.id===ev.id;
+  const list = [].concat(soon?meet:[], T(rows.filter(r=>r.kind==='c').sort(byWait)), T(rows.filter(r=>r.kind==='p').sort(byWait)), T(rows.filter(r=>r.kind==='f'&&isFresh(r)).sort(late)), soon?[]:meet, T(rows.filter(r=>r.kind==='d'&&isFresh(r)).sort(late)));
+  const top = list.slice(0, NEXT_MAX);
+  if(meet.length && !top.some(x=>x.k==='meet')) top[NEXT_MAX-1] = meet[0]; // the next meeting always has a place
+  return top;
+}
+// The list is taken once, when Home opens. New work changes the Assistants count, so no button moves under the pointer.
+function pinNext(st, real){
+  const ui = st.ui;
+  if(!isOpen(st) || ui.view!=='home'){ ui.next = null; return st; }
+  if(!ui.next) ui.next = nextItems(st, nowS(st, real));
+  else if(!ui.next.some(x=>x.k==='meet')){ const m = nextItems(st, nowS(st, real)).find(x=>x.k==='meet'); if(m && ui.next.length<NEXT_MAX) ui.next.push(m); } // calendar access just arrived
+  return st;
 }
 
 /* Work that is due. A finished timer fires once because the done flag is stored. */
@@ -526,12 +566,13 @@ function journey(id, env){
       L.shelf=[{id:'f0',src:'f1'}]; L.power.charging=true;
       L.hud={n:1, system:true, icon:'bolt', title:'Charging', sub:'64%', until:Date.now()+3400}; break; }
     case 'jA': { at(10,25); play(62); const r=ai('report','running'); ai('auth','running'); const t=ai('tests','running'); t.status='completed'; t.endedAt=st.clock; r.requests.push(req(st,'input')); open(); break; }
+    case 'jY': at(10,25); noAI(); play(754); L.media.idx=TRACKS.findIndex(t=>t.web); open(); break;
     case 'jQ': at(15,10); noAI(); L.events=L.events.filter(e=>(e.s+e.d)*60<L.base); break;
   }
   st.log=[]; log(st,'Scenario: '+JOURNEYS.find(j=>j[0]===id)[1]);
-  return st;
+  return pinNext(st, Date.now());
 }
-const JOURNEYS = [['jE','Everyday','Music, a meeting at 10:30, no AI. Island open.'],['jB','Busy day','Music, a timer, a meeting, an assistant request and a charger update.'],['jA','With assistants','Everyday plus two assistant tasks, one waiting for you.'],['jQ','Quiet afternoon','Nothing playing and no meetings left.'],['jN','Display without a notch','The same features from the menu bar.']];
+const JOURNEYS = [['jE','Everyday','Music, a meeting at 10:30, no AI. Island open.'],['jB','Busy day','Music, a timer, a meeting, an assistant request and a charger update.'],['jA','With assistants','Everyday plus two assistant tasks, one waiting for you.'],['jY','YouTube in a browser','A YouTube video plays in Edge. No AI.'],['jQ','Quiet afternoon','Nothing playing and no meetings left.'],['jN','Display without a notch','The same features from the menu bar.']];
 
 /* Short scenes for assistant activity. Each one sets the desk, then plays its events. Display, Private and Quiet stay as chosen. */
 const DEMOS = [
@@ -539,6 +580,7 @@ const DEMOS = [
   ['dOne','One task finishes','Music keeps playing while Claude finishes.','Claude finishes in a moment. Keep your pointer away from the notch.'],
   ['dFail','A task fails','Codex stops with an error.','Codex fails in a moment. Keep your pointer away from the notch.'],
   ['dNeed','A task needs you','Claude asks a question.','Claude asks something in a moment. Keep your pointer away from the notch.'],
+  ['dCmd','A task asks to run a command','Codex shows the full command.','Codex asks for permission in a moment. SwarmIsland shows the command. The answer stays in the terminal.'],
   ['dMany','Three finish together','One message counts up to three.','Three tasks finish within two seconds.'],
   ['dMixed','One waits, another finishes','Claude still needs you when Codex finishes.','Codex finishes while Claude waits. Both stay visible beside the notch.'],
   ['dFocus','During a Focus timer','Results wait quietly. A request may still speak up.','First Codex finishes without a message. Then Claude asks a question.'],
@@ -557,6 +599,7 @@ function demo(id, env){
     case 'dOne': run('report'); run('auth'); plan([2500,'complete','report']); break;
     case 'dFail': run('tests'); run('report'); plan([2500,'fail','tests']); break;
     case 'dNeed': run('report'); plan([2500,'input','report']); break;
+    case 'dCmd': run('auth'); plan([2500,'permission','auth']); break;
     case 'dMany': run('report'); run('review'); run('auth'); plan([2500,'complete','report'],[3300,'complete','review'],[4200,'complete','auth']); break;
     case 'dMixed': run('report').requests.push(req(st,'permission')); run('auth'); plan([2500,'complete','auth']); break;
     case 'dFocus': run('auth'); run('report'); L.timer={id:'t0', kind:'Focus', dur:1500, deadline:L.base+1080, paused:null, done:false}; plan([2500,'complete','auth'],[6500,'input','report']); break;
@@ -575,7 +618,8 @@ function enterAI(st, explain, id){
   select(st, w.id);
   if(explain && w.kind==='c' && !w.route.exact) st.ui.notice = {code:w.route.why||'app', id:w.id, n:++st.seq, user:true};
 }
-function reducer(prev, a){
+const reducer = (prev, a)=>pinNext(reduce(prev, a), a.real);
+function reduce(prev, a){
   let st = JSON.parse(JSON.stringify(prev));
   const ui = st.ui, env = st.env, L = st.life;
   settle(st, a.real, a.near);
@@ -608,7 +652,7 @@ function reducer(prev, a){
     if(L.modules.ai && (said || a.via==='wait' || (a.via==='shortcut' && oldestWait(view(st))))) enterAI(st, true, said);
     return st; }
   case 'COLLAPSE': closePanel(st); return st;
-  case 'VIEW': if(!isOpen(st)) return st; release(st); if(a.v==='ai') enterAI(st); else ui.view=a.v; return st;
+  case 'VIEW': if(!isOpen(st)) return st; release(st); if(a.v==='ai') enterAI(st, !!a.id, a.id); else ui.view=a.v; return st;
   case 'SHEET': if(isOpen(st)) ui.sheet=a.v; return st;
   case 'BACK':
     if(!isOpen(st)) return st;
@@ -756,8 +800,9 @@ function Ic({n, s=14, c='currentColor', title}){
 }
 function Battery(){ return html`<svg width="26" height="13" viewBox="0 0 26 13" aria-hidden="true"><rect x=".5" y=".5" width="22" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2.5" y="2.5" width="15" height="8" rx="2" fill="currentColor"/><rect x="23.5" y="4.5" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".45"/></svg>`; }
 function AppleGlyph(){ return html`<svg width="14" height="17" viewBox="0 0 14 17" aria-hidden="true"><path fill="currentColor" d="M11.6 9c0-2 1.6-2.9 1.7-3-1-1.4-2.4-1.6-2.9-1.6-1.2-.1-2.4.7-3 .7-.6 0-1.6-.7-2.6-.7C3.4 4.5 2.1 5.3 1.4 6.6 0 9.1 1 12.8 2.4 14.8c.7 1 1.5 2 2.5 2s1.4-.6 2.6-.6 1.5.6 2.6.6 1.7-1 2.4-2c.8-1.1 1.1-2.2 1.1-2.3 0 0-2-.8-2-3.5zM9.6 3c.6-.7 1-1.6.9-2.6-.8 0-1.8.6-2.4 1.3-.5.6-1 1.6-.9 2.5.9.1 1.8-.5 2.4-1.2z"/></svg>`; }
+// Plain drawn tiles. The prototype carries no provider logo.
 function PGlyph({p, s=16}){
-  if(p==='claude') return html`<svg width=${s} height=${s} viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4.5" fill="#D97757"/><g stroke="#fff" stroke-width="1.6" stroke-linecap="round"><path d="M8 3.6v8.8M3.6 8h8.8M4.9 4.9l6.2 6.2M11.1 4.9l-6.2 6.2"/></g></svg>`;
+  if(p==='claude') return html`<svg width=${s} height=${s} viewBox="0 0 16 16" aria-hidden="true"><rect x=".5" y=".5" width="15" height="15" rx="4.5" fill="#5b5b8c" stroke="#7a7aad"/><path d="M10.6 5.9A3.3 3.3 0 1 0 10.6 10.1" stroke="#fff" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>`;
   return html`<svg width=${s} height=${s} viewBox="0 0 16 16" aria-hidden="true"><rect x=".5" y=".5" width="15" height="15" rx="4.5" fill="#f5f5f7" stroke="#d1d1d6"/><path d="m4.6 5.6 2.6 2.4-2.6 2.4M8.6 10.8h3" stroke="#111" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 const KIND_ICON = {c:['bang','#ffb340'], p:['maybe','#e5e5ea'], u:['unk','#b0b0b5'], r:['run','#b0b0b5'], f:['warn','#ff6961'], i:['stop','#ff9f8a'], e:['stop','#b0b0b5'], d:['check','#63d978']};
@@ -809,8 +854,8 @@ function ProviderWin({st, p, active, onFocus, dispatch}){
         <div class="bubble me">${priv(st)?'(hidden in private mode)':'Please '+shown.alias.toLowerCase()+'. Use the latest figures.'}</div>
         <div class="bubble">I have gathered the inputs and drafted the first part. Here is where things stand.</div>
         ${shown.kind==='c' ? shown.requests.map(rq=>html`<div class="ask" key=${rq.rid}>
-          <b>${rq.kind==='permission'? PNAME[p]+' asks for permission to edit 3 files' : PNAME[p]+' has a question for you'}</b>
-          <span style=${{color:'var(--wink2)'}}>${rq.kind==='permission'?'This decision stays in '+PNAME[p]+'. SwarmIsland only brought you here.':'Which quarter should the comparison use?'}</span>
+          <b>${rq.kind==='permission'? PNAME[p]+' asks for permission' : PNAME[p]+' has a question for you'}</b>
+          <span style=${{color:'var(--wink2)'}}>${ASK[shown.key]&&!priv(st)?ASK[shown.key][rq.kind].join(' '):rq.kind==='permission'?'This decision stays in '+PNAME[p]+'.':'How should I continue?'}</span>
           <div class="row"><button class="pbtn" onClick=${()=>dispatch({type:'EVENT',ev:'resolve',target:shown.id})}>${rq.kind==='permission'?'Deny':'Skip'}</button><button class="pbtn primary" onClick=${()=>dispatch({type:'EVENT',ev:'resolve',target:shown.id})}>${rq.kind==='permission'?'Allow':'Answer'}</button></div></div>`) : html`<div class="bubble">${shown.kind==='d'?'Done. '+(resultText(st,shown)||''):shown.kind==='f'?'I had to stop. '+(resultText(st,shown)||''):'Working on it…'}</div>`}`
       : html`<div class="empty-app"><b>${PNAME[p]}</b><br/>${st.target&&st.target.type==='app'?'SwarmIsland opened the app only. Choose your task in the sidebar.':'Choose a conversation in the sidebar.'}</div>`}
     </div><//>`;
@@ -917,25 +962,26 @@ function Mark({gs, vp}){
     if(!k) return P.length>1 ? html`<span key=${g.k} class="si-stack">${P.map(p=>html`<${PGlyph} key=${p} p=${p} s=${18}/>`)}</span>` : html`<span key=${g.k} class="si-mk"><${PGlyph} p=${P[0]} s=${16}/>${tight?null:n}</span>`;
     return html`<span key=${g.k} class=${'si-mk '+k}><${Ic} n=${KIND_ICON[k][0]} s=${16} c=${KIND_ICON[k][1]}/>${tight?null:n}</span>`; });
 }
-const markLabel = (st, gs) => gs.map(g=>{ const d = describe(st,g); return d.title+(g.rows.length===1?': '+d.sub:''); }).join('. ')+'. Opens Assistants.';
+const markLabel = (st, gs) => gs.map(g=>{ const d = describe(st,g,true); return d.title+(g.rows.length===1?': '+d.sub:''); }).join('. ')+'. Opens Assistants.';
 const markSig = gs => gs.map(g=>g.k+g.rows.map(r=>r.id+r.kind).join()).join('|');
 
 // The message. It never takes focus. Resting the pointer on it keeps it open.
 function Note({st, dispatch, g, tight}){
   const d = describe(st, g), one = g.rows.length===1 ? g.rows[0] : null, P = provs(g.rows), k = markOf(g), stop = f=>e=>{ e.stopPropagation(); f(); };
-  return html`<div class="si-nt"><button class="si-nb" onClick=${stop(()=>dispatch({type:'EXPAND', via:'note'}))} aria-label=${d.title+'. '+d.sub+'. Shows it in Assistants.'}>
+  return html`<div class="si-nt"><button class="si-nb" onClick=${stop(()=>dispatch({type:'EXPAND', via:'note'}))} aria-label=${sentence(d.title)+' '+sentence(d.sub)+(d.cmd?' Command: '+d.cmd+'.':'')+' Shows it in Assistants.'}>
       ${one ? html`<${Badged} p=${P[0]} k=${k} s=${32}/>` : html`<span class="si-ng">${P.map(p=>html`<${PGlyph} key=${p} p=${p} s=${P.length>1?24:32}/>`)}<i class=${'bd '+k} style=${{'--b':'18px'}}><${Ic} n=${KIND_ICON[k][0]} s=${18} c=${KIND_ICON[k][1]}/></i></span>`}
-      <span class="si-nx"><span class="si-pt">${d.title}</span><span class="si-ps">${d.sub}</span></span></button>
+      <span class="si-nx"><span class="si-pt">${d.title}</span><span class=${'si-ps'+(g.k==='need'?' attn':'')}>${d.sub}</span></span></button>
     <button class=${'sb '+(g.k==='need'?'white':'')} onClick=${stop(()=>dispatch({type:'NOTE_OPEN'}))}>${one&&!one.route.why?(tight?'Open':actionLabel(one).replace(' conversation','')):'Show'}</button>
-    ${tight?null:html`<button class="si-nc" aria-label="Dismiss message" title="Dismiss (Esc)" onClick=${stop(()=>dispatch({type:'NOTE_CLOSE'}))}><${Ic} n="x" s=${12}/></button>`}</div>`;
+    ${tight?null:html`<button class="si-nc" aria-label="Dismiss message" title="Dismiss (Esc)" onClick=${stop(()=>dispatch({type:'NOTE_CLOSE'}))}><${Ic} n="x" s=${12}/></button>`}
+    ${d.cmd?html`<code class="si-cmd">${d.cmd}</code>`:null}</div>`;
 }
 // What the closed island says: l and r are the two small areas beside the camera.
 function compactOf(st, a){
   const L = st.life, I = (n,c)=>html`<${Ic} n=${n} s=${15} c=${c}/>`, V = x=>html`<span class="si-cv">${x}</span>`;
   switch(a.kind){
-    case 'media': { const tr = TRACKS[L.media.idx], on = L.media.playing; return {l:html`<${Art} idx=${L.media.idx} s=${20} r=${5}/>`, r:I(on?'bars':'pause','#d1d1d6'), t:tr.t, sub:tr.a+(on?'':' · Paused')}; }
+    case 'media': { const tr = trackName(st, TRACKS[L.media.idx]), on = L.media.playing; return {l:html`<${Art} idx=${L.media.idx} s=${20} r=${5}/>`, r:I(on?'bars':'pause','#d1d1d6'), t:tr.t, sub:tr.a+(on?'':' · Paused')}; }
     case 'meeting': return {l:I('cal','#6cb4ff'), r:V(fmt(a.ev.s)), t:evTitle(st,a.ev), sub:fmt(a.ev.s)+' · '+(a.ev.app||a.ev.loc||'No meeting link')};
-    case 'timer': { const T=a.T, p=T.paused!=null; return {l:I(p?'pause':'timer','#ffb340'), r:V(p?mmss(T.paused):hm(T.deadline)), t:T.kind+(p?' paused':' until '+hm(T.deadline)), sub:p?mmss(T.paused)+' left':'Ends at '+hm(T.deadline)}; }
+    case 'timer': { const T=a.T, p=T.paused!=null; return {l:I(p?'pause':'timer','#ffb340'), r:V(p?mmss(T.paused):hm(T.deadline)), t:T.kind+(p?' paused':' until '+hm(T.deadline)), sub:p?mmss(T.paused)+' left':Math.round(T.dur/60)+' min session'}; }
     case 'timerdone': return {l:I('check','#63d978'), r:V('Done'), t:a.T.kind+' finished', sub:a.T.kind==='Focus'?'Start a break or dismiss':'Dismiss when you are ready'};
   }
 }
@@ -957,8 +1003,8 @@ function DropZone({st}){ const n = st.life.drag.items.length;
   return html`<div class="si-band"></div><div class=${'si-drop '+(st.life.drag.zone==='shelf'?'on':'')} data-zone="shelf"><${Ic} n="tray" s=${20}/><div><div class="si-pt">Keep ${n>1?n+' files ':''}in Shelf</div><div class="si-ps">Saves a reference. Nothing is sent.</div></div></div>`; }
 function HudLine({st}){ const h = hudView(st, st.life.hud);
   return html`<div class="si-peek hud" role="status"><span class="si-hi"><${Ic} n=${h.icon} s=${16} c=${h.icon==='warn'?'#ffb340':'#63d978'}/></span><div><div class="si-pt">${h.title}</div>${h.sub?html`<div class="si-ps">${h.sub}</div>`:null}</div></div>`; }
-// A charger or headphone message waits for a calm moment. A result of your own action always shows.
-function hudFits(st, pick){ const h = st.life.hud; return !!h && !(st.note && h.system) && !isOpen(st) && !st.life.drag && !modal(st) && (!h.system || (st.ui.surface!=='peek' && (!pick || pick.kind==='media' || pick.kind==='timer'))); }
+// A charger or headphone message never covers a timer, a meeting or a request. A result of your own action always shows.
+function hudFits(st, pick){ const h = st.life.hud, gs = h && h.system ? assistants(st) : null; if(gs && gs[0].k==='need') return false; return !!h && !(st.note && h.system) && !isOpen(st) && !st.life.drag && !modal(st) && (!h.system || (st.ui.surface!=='peek' && (!pick || pick.kind==='media'))); }
 
 function Island({st, dispatch, t, vp, panelRef, pick:live}){
   const ui = st.ui, cam = camW(vp), open = isOpen(st), drop = st.life.drag && st.life.drag.from==='desk';
@@ -989,9 +1035,13 @@ function Island({st, dispatch, t, vp, panelRef, pick:live}){
   // The row beside the camera is the same element in every closed state, so focus and position survive a message.
   const row = html`<div key="row" class=${cp?'si-crow':'si-band'}>${cp?html`<button class="si-wing" data-k="home" style=${{width:side}} aria-label=${'SwarmIsland. '+cp.t+', '+cp.sub+'.'+(also?' Also: '+also+'.':'')+' Opens Home.'} onClick=${expand()}>${cp.l}</button><span style=${{width:cam}}></span><span class="si-wing" style=${{width:side}} aria-hidden="true">${cp.r}</span>`:null}</div>`;
   const ds = gs && gs.map(g=>describe(st,g)), aiPeek = ui.peekAI && ds;
+  // Peek answers one question first: does anything need me? The timer and the next meeting follow in one line.
+  const lead = gs && gs[0].k!=='work' && !(pick && (pick.kind==='timerdone' || (pick.kind==='meeting' && urgentMeeting(st.life, nowS(st, t))))) ? describe(st, gs[0]) : null;
+  const upEv = calOn(st.life) ? homeMeeting(st, nowS(st, t)) : null, rest = [pick && pick.kind==='timer' ? cp.t : null, upEv ? evTitle(st, upEv)+(st.life.joined===upEv.id?' now':' at '+fmt(upEv.s)) : null].filter(Boolean).join(' · ');
   let body = null;
   if(mode==='compact') body = row;
-  else if(mode==='peek') body = [row, html`<div key="peek" class="si-peek">${aiPeek ? html`${ds.map((d,i)=>html`<div key=${i} class="si-pl"><div class="si-pt">${d.title}</div><div class="si-ps">${d.sub}</div></div>`)}<div class="si-ps">Click to see ${gs[0].k==='work'?'what is running':'the details'}</div>`
+  else if(mode==='peek') body = [row, html`<div key="peek" class="si-peek">${aiPeek ? html`${ds.map((d,i)=>html`<div key=${i} class="si-pl"><div class="si-pt">${d.title}</div><div class=${'si-ps'+(gs[i].k==='need'?' attn':'')}>${d.sub}</div></div>`)}<div class="si-ps">Click to see ${gs[0].k==='work'?'what is running':'the details'}</div>`
+    : lead ? html`<div class="si-pt">${lead.title}</div><div class=${'si-ps'+(gs[0].k==='need'?' attn':'')}>${lead.sub}</div>${rest?html`<div class="si-ps rest">${rest}</div>`:null}`
     : html`<div class="si-pt">${cp?cp.t:'SwarmIsland'}</div><div class="si-ps">${cp?cp.sub:'Music, meetings, files and timers'}</div>${also?html`<div class="si-ps">Also: ${also}</div>`:null}<div class="si-ps">Click to open Home</div>`}</div>`];
   else if(mode==='note') body = [row, html`<${Note} key="note" st=${st} dispatch=${dispatch} g=${say} tight=${vp.w<480}/>`];
   else if(mode==='hud') body = html`<div class="si-band"></div><${HudLine} st=${st}/>`;
@@ -1019,47 +1069,66 @@ function stillValid(st, p, t){
 }
 
 /* ---------- Home ---------- */
-function MusicBlock({st, dispatch}){
-  const M = st.life.media;
-  if(!M) return html`<div class="si-music"><span class="si-art0"><${Ic} n="music" s=${22} c="#8e8e93"/></span>
-    <div class="si-mtxt"><div class="si-t">Not playing</div><div class="si-s">Music and podcasts appear here</div>
-      <div class="si-ctl"><button class="sb" onClick=${()=>life(dispatch,'mstart')}><${Ic} n="play" s=${12}/>Play Evening Walk</button></div></div></div>`;
-  const tr = TRACKS[M.idx];
-  return html`<div class="si-music" role="group" aria-label="Now playing">
-    <${Art} idx=${M.idx} s=${60} r=${12}/>
-    <div class="si-mtxt"><div class="si-t">${tr.t}</div><div class="si-s">${tr.a}${tr.p!=='Music'?' · '+tr.p:''}${M.playing?'':' · Paused at '+mmss(Math.floor(M.pos))}</div>
-      <div class="si-ctl">
-        <${B} kind="ic" label="Previous track" onClick=${()=>life(dispatch,'mprev')}><${Ic} n="prev" s=${14}/><//>
-        <${B} kind="ic play" id="si-play" label=${M.playing?'Pause':'Play'} onClick=${()=>life(dispatch,'mtoggle')}><${Ic} n=${M.playing?'pause':'play'} s=${16}/><//>
-        <${B} kind="ic" label="Next track" onClick=${()=>life(dispatch,'mnext')}><${Ic} n="next" s=${14}/><//>
-      </div></div></div>`;
+function useSeen(box, ui, dispatch){ // a result counts as read only after it was really in view
+  useEffect(()=>{
+    const look = ()=>{ const p = box.current && box.current.closest('.si-panel'); if(!p) return; const v = p.getBoundingClientRect();
+      const ids = Array.from(p.querySelectorAll('[data-new]')).filter(e=>{ const b = e.getBoundingClientRect(); return b.top>=v.top-2 && b.top+24<=v.bottom; }).map(e=>e.dataset.new).filter(i=>!ui.seen.includes(i)); if(ids.length) dispatch({type:'SEEN', ids}); };
+    const id = setTimeout(look, 250); document.addEventListener('scroll', look, true); return ()=>{ clearTimeout(id); document.removeEventListener('scroll', look, true); }; });
 }
-function MeetingBlock({st, dispatch, t}){
-  const L = st.life, now = nowS(st, t), p = L.perms.calendar;
-  if(p==='denied') return html`<div class="si-meet"><div class="si-t">Calendar access is off</div><div class="si-s wrap">Turn it on in System Settings › Privacy. Everything else works without it.</div></div>`;
-  if(p!=='granted') return html`<div class="si-meet"><div class="si-t">Meetings</div><div class="si-s">${L.permWait?'Waiting for macOS…':'See your next meeting here'}</div>
-    <div class="si-ctl"><button class="sb" id="si-askcal" onClick=${()=>life(dispatch,'askperm',{perm:'calendar'})}>Show meetings</button></div></div>`;
-  const nx = homeMeeting(st, now);
-  if(!nx) return html`<div class="si-meet"><div class="si-t">No more meetings</div><div class="si-s">Your calendar is clear today</div></div>`;
-  const started = nx.s*60 <= now;
-  return html`<div class="si-meet" role="group" aria-label="Next meeting">
-    <div class="si-t">${evTitle(st,nx)}</div>
-    <div class="si-s">${L.joined===nx.id?'In meeting · '+nx.app:(started?'Started '+fmt(nx.s):fmt(nx.s))+' · '+(nx.app||nx.loc||'No meeting link')}</div>
-    <div class="si-ctl">${L.joined===nx.id ? html`<button class="sb" onClick=${()=>dispatch({type:'FOCUS',app:'Meeting',close:true})}>Show meeting</button>`
-      : nx.app ? html`<button class="sb primary" id="si-join" onClick=${()=>life(dispatch,'join',{id:nx.id})}>Join</button>`
-      : html`<button class="sb" onClick=${()=>{ go(dispatch,'today'); dispatch({type:'SHEET',v:'event:'+nx.id}); }}>View event</button>`}</div></div>`;
+function MusicLine({st, dispatch}){ // one quiet line. The system already offers full controls.
+  const M = st.life.media, tr = M && TRACKS[M.idx], nm = tr && trackName(st, tr);
+  if(!M) return html`<div class="si-mus"><span class="ico"><${Ic} n="music" s=${15} c="#8e8e93"/></span><span class="tx"><span class="s">Not playing</span></span>
+    <button class="sb ic" aria-label="Play Evening Walk" title="Play Evening Walk" onClick=${()=>life(dispatch,'mstart')}><${Ic} n="play" s=${12}/></button></div>`;
+  return html`<div class="si-mus" role="group" aria-label="Now playing"><${Art} idx=${M.idx} s=${28} r=${7}/>
+    <span class="tx"><b>${nm.t}</b><span class="s"> · ${nm.a}${tr.p!=='Music'&&nm.a!==tr.p?' · '+tr.p:''}${M.playing?'':' · Paused at '+mmss(Math.floor(M.pos))}</span></span>
+    ${tr.noPrev?null:html`<${B} kind="ic" label="Previous track" onClick=${()=>life(dispatch,'mprev')}><${Ic} n="prev" s=${13}/><//>`}
+    <${B} kind="ic" id="si-play" label=${M.playing?'Pause':'Play'} onClick=${()=>life(dispatch,'mtoggle')}><${Ic} n=${M.playing?'pause':'play'} s=${14}/><//>
+    <${B} kind="ic" label="Next track" onClick=${()=>life(dispatch,'mnext')}><${Ic} n="next" s=${13}/><//></div>`;
+}
+function CalendarAsk({st, dispatch}){
+  const L = st.life;
+  if(L.perms.calendar==='denied') return html`<div class="si-it"><span class="ico"><${Ic} n="cal" s=${16} c="#8e8e93"/></span><span class="tx"><span class="t">Calendar access is off</span><span class="s">Turn it on in System Settings › Privacy. Everything else works without it.</span></span></div>`;
+  return html`<div class="si-it"><span class="ico"><${Ic} n="cal" s=${16} c="#6cb4ff"/></span><span class="tx"><span class="t">Meetings</span><span class="s">${L.permWait?'Waiting for macOS…':'See your next meeting here'}</span></span>
+    <button class="sb" id="si-askcal" onClick=${()=>life(dispatch,'askperm',{perm:'calendar'})}>Show meetings</button></div>`;
+}
+function MeetItem({st, dispatch, id, now, top}){
+  const L = st.life, e = L.events.find(x=>x.id===id); if(!e) return null;
+  const over = (e.s+e.d)*60<=now, started = e.s*60<=now, inIt = L.joined===id;
+  return html`<div class=${'si-it'+(top?' top':'')+(over?' past':'')} role="group" aria-label="Next meeting"><span class="ico"><${Ic} n="cal" s=${16} c="#6cb4ff"/></span>
+    <span class="tx"><span class="t">${evTitle(st,e)}</span><span class="s">${over?'Ended':inIt?'In meeting · '+e.app:(started?'Started '+fmt(e.s):fmt(e.s))+' · '+(e.app||e.loc||'No meeting link')}</span></span>
+    ${over?null:inIt ? html`<button class="sb" onClick=${()=>dispatch({type:'FOCUS',app:'Meeting',close:true})}>Show meeting</button>`
+      : e.app ? html`<button class="sb primary" id="si-join" onClick=${()=>life(dispatch,'join',{id})}>Join</button>`
+      : html`<button class="sb" onClick=${()=>{ go(dispatch,'today'); dispatch({type:'SHEET',v:'event:'+id}); }}>View event</button>`}</div>`;
+}
+function TaskItem({st, dispatch, it, r, top}){
+  if(!r) return html`<div class="si-it past"><span class="ico"></span><span class="tx"><span class="s">This task has ended</span></span></div>`;
+  const waited = 'cp'.includes(it.was) && !'cp'.includes(r.kind), ask = askOf(st, r), res = resultText(st, r), ws = wsLabel(st, r), nm = title(st, r), P = PNAME[r.provider];
+  const state = waited ? 'No longer waiting' : ask ? P+' needs you' : res ? P+(r.kind==='f'?' task failed':' finished') : statusText(r);
+  const more = !waited && r.requests.length>1 && ask ? r.requests.length+' requests' : null;
+  const act = ()=>dispatch(r.route.why ? {type:'VIEW', v:'ai', id:r.id} : {type:'ACTIVATE', id:r.id}), label = actionLabel(r);
+  return html`<div class=${'si-it'+(top&&!waited?' top':'')+(waited?' past':'')} role="group" aria-label=${nm} data-task=${r.id} data-new=${isFresh(r)?r.id:null}>
+    <${Badged} p=${r.provider} k=${waited||r.kind==='r'||r.kind==='u'?null:r.kind} s=${24}/>
+    <span class="tx"><span class="t">${waited ? nm : ask ? ask.q : res || nm}</span><span class=${'s '+(waited?'':KIND_CLASS[r.kind])}><i>${state}</i>${[ws, more].filter(Boolean).map(x=>' · '+x).join('')}</span>
+      ${ask&&ask.cmd&&!waited?html`<code class="si-cmd">${ask.cmd}</code>`:null}</span>
+    ${waited?null:html`<button class=${'sb '+(r.kind==='c'?'white':'')} aria-label=${label+': '+nm} title=${label} onClick=${act}>${r.route.why?'Show':'Open'}</button>`}</div>`;
 }
 function HomeSurface({st, dispatch, t, narrow, width}){
-  const L = st.life, M = L.modules, T = M.timer ? L.timer : null, c = counts(view(st)), both = M.media && M.calendar;
+  const L = st.life, M = L.modules, T = M.timer ? L.timer : null, rows = view(st), c = counts(rows), now = nowS(st, t), box = useRef(null);
+  useSeen(box, st.ui, dispatch);
+  const items = (st.ui.next||[]).filter(x=>x.k==='task' ? M.ai : calOn(L)), askCal = M.calendar && L.perms.calendar!=='granted';
   const tiles = [];
   if(M.shelf) tiles.push(['shelf','tray','Shelf', L.shelf.length ? L.shelf.length+(L.shelf.length===1?' file':' files') : 'Empty']);
   tiles.push(['timer','timer','Timer', !T ? 'Off' : T.done ? 'Finished' : T.paused!=null ? 'Paused' : 'Until '+hm(T.deadline)]);
   if(M.ai) tiles.push(['ai','swarm','Assistants', aiShort(c), c.sessC?'attn':c.fresh?'new':'']);
   tiles.push(['more','more','More','Settings']);
   const cols = (width-20)/tiles.length < (st.env.largerText?132:98) ? 2 : tiles.length;
-  return html`<div class="si-home">
-    ${M.media||M.calendar?html`<div class=${'si-main '+(narrow?'stack':'')}>${M.media?html`<${MusicBlock} st=${st} dispatch=${dispatch}/>`:null}${both?html`<i class="si-div" aria-hidden="true"></i>`:null}${M.calendar?html`<${MeetingBlock} st=${st} dispatch=${dispatch} t=${t}/>`:null}</div>`
-      :html`<div class="si-main"><div class="si-s wrap">Nothing to show. Turn on music, meetings and more in Settings.</div></div>`}
+  return html`<div class="si-home" ref=${box}>
+    <div class="si-next" role="group" aria-label="Next">
+      ${items.map((x,i)=>x.k==='meet' ? html`<${MeetItem} key=${'m'+x.id} st=${st} dispatch=${dispatch} id=${x.id} now=${now} top=${i===0}/>` : html`<${TaskItem} key=${x.id} st=${st} dispatch=${dispatch} it=${x} r=${rows.find(r=>r.id===x.id)} top=${i===0}/>`)}
+      ${askCal?html`<${CalendarAsk} st=${st} dispatch=${dispatch}/>`:null}
+      ${!items.length&&!askCal?html`<div class="si-it"><span class="ico"><${Ic} n="check" s=${16} c="#63d978"/></span><span class="tx"><span class="t">Nothing needs you</span><span class="s">${calOn(L)?'No more meetings today':'Requests and results appear here'}</span></span></div>`:null}
+    </div>
+    ${M.media?html`<${MusicLine} st=${st} dispatch=${dispatch}/>`:null}
     <nav class="si-nav" aria-label="SwarmIsland sections" style=${{gridTemplateColumns:'repeat('+cols+',minmax(0,1fr))'}}>${tiles.map(([k,icon,label,sub,x])=>html`<button key=${k} id=${'nav-'+k} class=${'si-tile '+(x||'')} onClick=${()=>go(dispatch,k)}><${Ic} n=${icon} s=${16}/><span><b>${label}</b><small>${sub}</small></span></button>`)}</nav>
     ${T&&T.done?html`<${TimerDone} T=${T} dispatch=${dispatch}/>`:null}</div>`;
 }
@@ -1166,15 +1235,15 @@ function Details({r, st}){
 // One focus model: the row is one tab stop. Its buttons follow. Only the focused thing reacts to Return.
 // A row that no longer waits keeps its place, but its old action is gone. Return only updates the list.
 function Row({r, st, dispatch, sel, stop, moved}){
-  const open = st.ui.details===r.id, label = moved ? ('df'.includes(r.kind)?'See result':'Update list') : actionLabel(r), act = ()=>dispatch(moved?{type:'SORT', id:r.id}:{type:'ACTIVATE', id:r.id}), res = resultText(st,r), nm = title(st,r), [icon,col] = KIND_LOOK(r), p = r.parent && st.sessions.find(s=>s.id===r.parent);
+  const open = st.ui.details===r.id, label = moved ? ('df'.includes(r.kind)?'See result':'Update list') : actionLabel(r), act = ()=>dispatch(moved?{type:'SORT', id:r.id}:{type:'ACTIVATE', id:r.id}), ask = askOf(st,r), res = ask ? ask.q : resultText(st,r), nm = title(st,r), [icon,col] = KIND_LOOK(r), p = r.parent && st.sessions.find(s=>s.id===r.parent);
   return html`<div role="rowgroup"><div id=${'row-'+r.id} data-row=${r.id} role="row" aria-selected=${sel} tabIndex=${stop?0:-1} class=${'row'+(moved?' moved':'')} data-new=${isFresh(r)?r.id:null}
-      aria-label=${nm+(wsLabel(st,r)?', '+r.ws:'')+'. '+statusText(r)+'.'+(res?' '+res:'')+' Return: '+label+'.'}
+      aria-label=${nm+(wsLabel(st,r)?', '+r.ws:'')+'. '+statusText(r)+'.'+(res?' '+sentence(res):'')+(ask&&ask.cmd?' Command: '+ask.cmd+'.':'')+' Return: '+label+'.'}
       onFocus=${e=>{ if(e.target===e.currentTarget && !sel) dispatch({type:'SELECT', id:r.id}); }}
       onKeyDown=${e=>{ if(e.target===e.currentTarget && e.key==='Enter' && plain(e)){ e.preventDefault(); act(); } }}>
       <span role="gridcell" class="glyph"><${PGlyph} p=${r.provider} s=${20}/></span>
       <span role="gridcell" class="main"><span class="ttl">${nm}${r.sample?html` <span class="newtag">Sample</span>`:null}</span>
         <span class=${'st '+KIND_CLASS[r.kind]}><${Ic} n=${icon} s=${12} c=${col}/><span>${statusText(r)}</span></span>
-        ${res?html`<span class="res">${res}</span>`:null}
+        ${res?html`<span class="res">${res}</span>`:null}${ask&&ask.cmd?html`<code class="si-cmd">${ask.cmd}</code>`:null}
         <span class="src">${[p?'Subtask of '+title(st,p):null, wsLabel(st,r)].filter(Boolean).join(' · ')}</span></span>
       <span role="gridcell" class="btns"><button class="info" tabIndex=${stop?0:-1} aria-label=${'Details for '+nm} aria-expanded=${open} onClick=${()=>dispatch({type:'DETAILS', id:r.id})}><${Ic} n="info" s=${16}/></button>
         <button class="act" tabIndex=${stop?0:-1} onClick=${act}>${label}</button></span></div>
@@ -1189,10 +1258,7 @@ function AISurface({st, dispatch}){
     if(to) document.getElementById('row-'+to.id).focus(); };
   const sum = [[c.sessC, c.sessC===1?'needs you':'need you'],[c.fresh, c.fresh===1?'new result':'new results'],[c.sessP,'may need you'],[c.run,'working'],[c.stop,'stopped'],[c.seen,'not reporting']].filter(x=>x[0]).map(x=>x.join(' ')).join(' · ');
   const box = useRef(null);
-  useEffect(()=>{ // a result counts as read only after it was really in view
-    const look = ()=>{ const p = box.current && box.current.closest('.si-panel'); if(!p) return; const v = p.getBoundingClientRect();
-      const ids = Array.from(p.querySelectorAll('[data-new]')).filter(e=>{ const b = e.getBoundingClientRect(); return b.top>=v.top-2 && b.top+24<=v.bottom; }).map(e=>e.dataset.new).filter(i=>!ui.seen.includes(i)); if(ids.length) dispatch({type:'SEEN', ids}); };
-    const id = setTimeout(look, 250); document.addEventListener('scroll', look, true); return ()=>{ clearTimeout(id); document.removeEventListener('scroll', look, true); }; });
+  useSeen(box, ui, dispatch);
   const meta = k=>k==='new'?['new','New since you chose','At the end so your list stays in place']:SECTIONS.find(s=>s[0]===k);
   return html`<div ref=${box}><h2 class="si-h">Assistants<span class="si-hs">${sum||(o.rows.length?'Nothing is running':on?'Connected. Waiting for activity.':'No assistant is connected')}</span></h2>
     ${o.rows.length ? html`<div class="si-ai" onKeyDown=${keys}>${o.groups.map(g=>{ const [k,h0,sub0] = meta(g.k), past = k==='need' && !g.rows.some(r=>r.kind==='c'), h = past?'No longer waiting':h0, sub = past?'Still here so your list stays in place':sub0, rec = k==='recent', show = !rec || ui.recent;
@@ -1202,8 +1268,7 @@ function AISurface({st, dispatch}){
         ${show?html`<div role="grid" aria-labelledby=${'sec-'+k}>${g.rows.map(r=>r.gone?html`<div key=${r.id} class="row gone">This task has ended</div>`:html`<${Row} key=${r.id} r=${r} st=${st} dispatch=${dispatch} sel=${ui.sel===r.id} stop=${stop===r.id} moved=${k==='need' && r.kind!=='c'}/>`)}</div>`:null}</section>`; })}</div>`
       : html`<div class="si-empty"><div class="si-s wrap">${on?'Tasks appear here when an assistant reports them.':'Everything else works without an assistant.'}</div><button class="sb" onClick=${()=>dispatch({type:'ONBOARD', step:'aipick', patch:{interests:['ai']}})}>${on?'Connect another app':'Connect an app'}</button></div>`}
     ${n?html`<div class=${'notice '+(n.warn?'warn':'')} role="status" tabIndex="-1" key=${ui.notice.n}><b>${n.title}</b>${n.body}${n.steps?html`<ol>${n.steps.map((s,i)=>html`<li key=${i}>${s}</li>`)}</ol>`:null}<div><button class="sb" onClick=${()=>dispatch({type:'DISMISS_NOTICE'})}>OK</button></div></div>`:null}
-    ${o.drift?html`<div class="frozenbar"><span>Order paused while you choose</span><button class="sb" onClick=${()=>dispatch({type:'SORT'})}>Sort now</button></div>`:null}
-    <p class="si-foot">SwarmIsland shows status and opens the right place. It never answers or approves for you.</p></div>`;
+    ${o.drift?html`<div class="frozenbar"><span>Order paused while you choose</span><button class="sb" onClick=${()=>dispatch({type:'SORT'})}>Sort now</button></div>`:null}</div>`;
 }
 
 /* ---------- More and its views ---------- */
@@ -1405,11 +1470,11 @@ function MenuBar({st, dispatch, vp, pick}){
   const halfR = half-(notch && gs && !open ? markW(gs, vp, env.largerText)+12 : 0);
   let used = 14+ITEM+textW(app, 700)+ITEM; const named = used<=half, left = [];
   if(named) for(const m of menus){ const wv = textW(m)+ITEM; if(used+wv>half) break; used += wv; left.push(m); }
-  const P = L.power, camOn = L.mirror || L.joined, waits = !notch && gs, sum = waits && gs[0].k!=='work' && vp.w>=900 ? describe(st, gs[0]).title : '';
+  const P = L.power, camOn = L.mirror || L.joined, waits = !notch && gs, sum = waits && gs[0].k!=='work' && vp.w>=900 ? describe(st, gs[0], true).title : '';
   const cp = !notch && pick && !env.locked ? compactOf(st, pick) : null;
   // Home and the waiting task are separate targets. The second one stays available whatever the island shows.
   const home = !env.locked && (env.menuEntry||!notch) ? html`<button key="si" class="statusitem" data-k="status" aria-haspopup="dialog" aria-expanded=${open} aria-label=${'SwarmIsland'+(cp?'. '+cp.t:'')+'. Opens Home.'} title="SwarmIsland" onClick=${()=>dispatch({type:open?'COLLAPSE':'EXPAND'})}>${cp?html`${cp.l}${cp.r}`:html`<${Ic} n="swarm" s=${15}/>`}</button>` : null;
-  const wait = waits ? html`<button key="wait" class="statusitem wait" data-k="waitbar" aria-label=${markLabel(st,gs)} title=${gs.map(g=>describe(st,g).title).join(', ')} onClick=${()=>dispatch(open?{type:'VIEW',v:'ai'}:{type:'EXPAND', via:'wait'})}><${Mark} gs=${gs} vp=${vp}/>${sum?html`<span>${sum}</span>`:null}</button>` : null;
+  const wait = waits ? html`<button key="wait" class="statusitem wait" data-k="waitbar" aria-label=${markLabel(st,gs)} title=${gs.map(g=>describe(st,g,true).title).join(', ')} onClick=${()=>dispatch(open?{type:'VIEW',v:'ai'}:{type:'EXPAND', via:'wait'})}><${Mark} gs=${gs} vp=${vp}/>${sum?html`<span>${sum}</span>`:null}</button>` : null;
   const clock = html`<span key="clock" class="clock">${hm(L.shown)}</span>`;
   const all = [
     [waits?markW(gs, vp, false)+ITEM+(sum?textW(sum, 600)+6:0):0, wait], [cp?20+5+ITEM+(pick.kind==='media'?15:textW(hm(0)+'0', 600)):34, home], [textW(hm(L.shown))+ITEM, clock],

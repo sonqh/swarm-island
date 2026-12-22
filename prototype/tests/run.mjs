@@ -1,11 +1,11 @@
-// node prototype/tests/run.mjs [--app DIR] [--suite p1|ux|files|ai|access|perf|all] [--only ID] [--out DIR] [--jobs N]
+// node prototype/tests/run.mjs [--app DIR] [--suite p1|ux|files|ai|access|perf|next|all] [--only ID] [--out DIR] [--jobs N]
 import os from 'node:os';
 import {run, here, fs, path} from './harness.mjs';
 const arg = (k, d)=>{ const i = process.argv.indexOf('--'+k); return i<0 ? d : process.argv[i+1]; };
 const app = path.resolve(arg('app', path.join(here, '..')));
 const out = path.resolve(arg('out', path.join(os.tmpdir(), 'swarmisland-v4'))); fs.mkdirSync(out, {recursive:true});
 const suite = arg('suite', 'all'), only = arg('only', null), jobs = +arg('jobs', 6);
-const names = suite==='all' ? ['p1','ux','files','ai','access','perf'] : suite.split(',');
+const names = suite==='all' ? ['p1','ux','files','ai','access','perf','next'] : suite.split(',');
 let cases = []; for(const n of names) cases = cases.concat((await import('./'+n+'.mjs')).default);
 if(only) cases = cases.filter(c=>only.split(',').some(o=>c.id.startsWith(o)));
 if(process.argv.includes('--baseline')) cases = cases.filter(c=>!c.v4);
