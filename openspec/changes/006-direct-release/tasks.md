@@ -12,4 +12,4 @@ Start after change 005 is archived. If the owner has no developer account yet, d
 
 - [ ] 2.1 Write the everyday suite from D4. It exits with an error when a measurement is missing. [REQ-RES-003] Verify: `bash Benchmarks/run.sh --suite everyday --self-test`
 - [ ] 2.2 Run the suite on the Mac and record the results. [REQ-RES-003] Verify: `node scripts/check-record.mjs docs/verification/006-performance.md idle-cpu idle-memory open-click-p95 open-shortcut-p95 lifecycle-1000`
-- [ ] 2.3 The owner uses the app for five workdays and records them. Update `README.md` with the download and the first steps. [REQ-RES-003] [REQ-REL-001] Verify: `node scripts/check-record.mjs docs/verification/006-daily-use.md day-1 day-2 day-3 day-4 day-5`
+- [ ] 2.3 The owner uses the app for five workdays and records them as in D5. Update `README.md` with the download and the first steps. [REQ-RES-003] [REQ-REL-001] Verify: `node scripts/check-record.mjs docs/verification/006-daily-use.md day-1 day-2 day-3 day-4 day-5`
