@@ -40,7 +40,8 @@ struct SnapshotTests {
     // side at the camera.
     // Covers: REQ-UI-001
     @Test(arguments: [
-        ("idle", CGFloat(200)), ("peek", CGFloat(380)), ("hud", CGFloat(380)), ("drop", CGFloat(400)), ("drop-2", CGFloat(400)),
+        ("idle", CGFloat(200)), ("peek", CGFloat(380)), ("hud", CGFloat(380)), ("drop", CGFloat(400)),
+        ("drop-2", CGFloat(400)),
         ("compact-timer", CGFloat(304)), ("compact-meeting", CGFloat(304)), ("compact-large", CGFloat(328)),
         ("peek-timer", CGFloat(380)), ("peek-also", CGFloat(380)), ("home-finished", CGFloat(540)),
         ("home-empty", CGFloat(540)),

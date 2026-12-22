@@ -135,7 +135,7 @@ struct IslandView: View {
     @ViewBuilder
     private func content(of screen: Screen) -> some View {
         switch screen {
-        case .home: 
+        case .home:
             HomeView(
                 shelfCount: state.shelf.items.count, timer: state.timer, send: send, onSettings: onSettings)
         case .shelf:

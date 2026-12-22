@@ -49,8 +49,10 @@ struct FileReferencesTests {
     @Test func aFileAndAFolderHaveTheirTexts() throws {
         let folder = try Folder()
 
-        let items = try add([folder.file("Plan.pdf", "12345"), folder.folder("Photos"), folder.file("README")])
-            .items
+        let items = try add([
+            folder.file("Plan.pdf", "12345"), folder.folder("Photos"), folder.file("README"),
+        ])
+        .items
 
         #expect(items.map(\.name) == ["Plan.pdf", "Photos", "README"])
         #expect(items.map(\.kindLabel) == ["PDF", "Folder", "Document"])
