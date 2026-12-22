@@ -4,6 +4,11 @@
 # Usage: bash scripts/test.sh [swift test arguments]
 set -uo pipefail
 
+# Without Swift, use the result of the hosted Mac for this commit. docs/agents.md explains it.
+if ! command -v swift >/dev/null; then
+    exec node "$(dirname "$0")/hosted-mac.mjs" test "$@"
+fi
+
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 

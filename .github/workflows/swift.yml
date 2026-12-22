@@ -1,0 +1,54 @@
+name: Swift on a hosted Mac
+
+# A cloud session has no Swift. It pushes a commit and reads the result with scripts/hosted-mac.mjs.
+# That script depends on the names of the job and the steps and on the words LISTED and PATCH in the log.
+on:
+  push:
+    branches: [main, "feat/**", "fix/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swift-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  swift:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Look for the package
+        id: package
+        run: if [ -f Package.swift ]; then echo "found=yes" >> "$GITHUB_OUTPUT"; else echo "No Package.swift yet. Nothing was built."; fi
+      - name: Print the format patch
+        if: steps.package.outputs.found == 'yes'
+        run: |
+          xcrun swift-format format --in-place --recursive Sources Tests Benchmarks
+          git diff | base64 | sed 's/^/PATCH /'
+          git checkout --quiet -- .
+      - name: Build
+        if: steps.package.outputs.found == 'yes'
+        run: swift build --build-tests
+      - name: List the tests
+        if: steps.package.outputs.found == 'yes'
+        run: swift test list --skip-build | sed 's/^/LISTED /'
+      - name: Test
+        if: steps.package.outputs.found == 'yes'
+        run: bash scripts/test.sh --skip-build
+      - name: Check the app
+        if: steps.package.outputs.found == 'yes' && hashFiles('scripts/app.sh') != ''
+        run: bash scripts/app.sh --check
+      - name: Keep the images
+        if: always() && steps.package.outputs.found == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshots
+          path: .build/snapshots
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
