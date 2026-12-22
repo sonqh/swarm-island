@@ -16,7 +16,7 @@ private func meeting(
 struct MeetingsTests {
     private func state(_ meetings: Meeting..., at seconds: Double = 0) -> IslandState {
         var state = IslandState()
-        send(.meetings(.updated(meetings)), to: &state, at: seconds)
+        send(.meetings(.read(.granted, meetings)), to: &state, at: seconds)
         return state
     }
 
@@ -96,7 +96,7 @@ struct MeetingsTests {
         var state = state(meeting("a", from: 1800, to: 3600))
         #expect(IslandReducer.nextDeadline(state) == ten(1680))
 
-        send(.meetings(.updated([meeting("a", from: 3600, to: 5400)])), to: &state, at: 60)
+        send(.meetings(.read(.granted, [meeting("a", from: 3600, to: 5400)])), to: &state, at: 60)
 
         #expect(IslandReducer.nextDeadline(state) == ten(3480))
         send(.deadline, to: &state, at: 1680)
@@ -143,7 +143,7 @@ struct MeetingsTests {
         send(.clicked, to: &state, at: 0)
         #expect(state.next.isEmpty)
 
-        send(.meetings(.updated([meeting("a", from: 600, to: 1200)])), to: &state, at: 1)
+        send(.meetings(.read(.granted, [meeting("a", from: 600, to: 1200)])), to: &state, at: 1)
 
         #expect(state.next == [NextItem(id: "meeting:a", rank: .nextMeeting, order: ten(600).timeIntervalSinceReferenceDate)])
     }

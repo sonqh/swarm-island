@@ -1,10 +1,11 @@
 import AppKit
 import Carbon.HIToolbox
 import SwarmIslandCore
-import SwarmIslandSystem
+import Synchronization
 import Testing
 
 @testable import SwarmIslandApp
+@testable import SwarmIslandSystem
 
 @MainActor
 private final class FakeDisplays: DisplayReading {
@@ -44,6 +45,25 @@ private final class FakeLoginItem: LoginItemService {
     func openSystemSettings() { opened += 1 }
 }
 
+/// The user gives the access when the app asks for it.
+private final class FakeCalendar: CalendarSource, Sendable {
+    let requests = Mutex(0)
+    let reads = Mutex(0)
+
+    func access() -> CalendarAccess { requests.withLock { $0 } > 0 ? .granted : .undecided }
+
+    func requestAccess(completion: @escaping @Sendable () -> Void) {
+        requests.withLock { $0 += 1 }
+        completion()
+    }
+
+    func entries(in range: DateInterval) -> [CalendarEntry] {
+        reads.withLock { $0 += 1 }
+        let start = Date.now
+        return [CalendarEntry(id: "a", title: "Review", start: start, end: start.addingTimeInterval(1800))]
+    }
+}
+
 /// The whole app with a Mac that the test controls.
 @MainActor
 private final class Harness {
@@ -52,6 +72,7 @@ private final class Harness {
     let displays = FakeDisplays()
     let keys = FakeHotKeys()
     let loginItem = FakeLoginItem()
+    let calendar = FakeCalendar()
     let notifications = NotificationCenter()
     private(set) var app: AppDelegate
 
@@ -63,7 +84,8 @@ private final class Harness {
         keys.refusal = refusal
         app = AppDelegate(
             settingsStore: SettingsStore(defaults: defaults), displays: displays, hotKeys: keys,
-            loginItem: loginItem, notifications: notifications)
+            loginItem: loginItem, calendar: CalendarReader(source: calendar, calendar: .current),
+            notifications: notifications)
         app.start()
     }
 
@@ -71,7 +93,8 @@ private final class Harness {
         app.stop()
         app = AppDelegate(
             settingsStore: SettingsStore(defaults: defaults), displays: displays, hotKeys: keys,
-            loginItem: loginItem, notifications: notifications)
+            loginItem: loginItem, calendar: CalendarReader(source: calendar, calendar: .current),
+            notifications: notifications)
         app.start()
     }
 
@@ -381,6 +404,35 @@ extension WindowTests {
 
             #expect(harness.app.store.state.presentation == .closed)
             #expect(harness.app.panel.frame == CGRect(x: 422, y: 736, width: 180, height: 32))
+        }
+    }
+}
+
+extension WindowTests {
+    @MainActor @Suite(.serialized)
+    struct CalendarReaderTests {
+        // Covers: SCN-MEET-001-2, REQ-MEET-001
+        @Test func theAppAsksOnlyAfterTheClickAndThenReads() async throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let store = harness.app.store
+            harness.app.menuBarItem.click(nil)
+            await wait(until: { !store.state.calendarReads.isRunning })
+            #expect(harness.calendar.requests.withLock { $0 } == 0)
+            #expect(harness.calendar.reads.withLock { $0 } == 0)
+
+            store.send(.meetings(.ask))
+            // The second read waits until one second after the first one.
+            let limit = ContinuousClock.now + .seconds(10)
+            while store.state.meetings.isEmpty, ContinuousClock.now < limit {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+
+            #expect(store.state.meetings.map(\.title) == ["Review"])
+            #expect(harness.calendar.requests.withLock { $0 } == 1)
+            #expect(harness.calendar.reads.withLock { $0 } == 1)
+            #expect(!store.state.awaitingSystemPrompt)
+            #expect(store.state.presentation == .open(.home))
         }
     }
 }

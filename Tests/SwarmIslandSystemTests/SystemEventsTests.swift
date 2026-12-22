@@ -1,4 +1,5 @@
 import AppKit
+import EventKit
 import SwarmIslandCore
 import Testing
 
@@ -31,7 +32,7 @@ private final class Harness {
     }
 }
 
-/// The table of D14.
+/// The table of D14 in change 003, and the triggers of D14 in change 004.
 private let table: [(Source, Notification.Name, IslandEvent)] = [
     (.distributed, Notification.Name("com.apple.screenIsLocked"), .locked),
     (.distributed, Notification.Name("com.apple.screenIsUnlocked"), .unlocked),
@@ -40,6 +41,8 @@ private let table: [(Source, Notification.Name, IslandEvent)] = [
     (.workspace, NSWorkspace.didWakeNotification, .clockChanged),
     (.local, NSApplication.didChangeScreenParametersNotification, .displayChanged),
     (.local, .NSSystemClockDidChange, .clockChanged),
+    (.local, .NSCalendarDayChanged, .meetings(.changed)),
+    (.local, .EKEventStoreChanged, .meetings(.changed)),
 ]
 
 @MainActor
