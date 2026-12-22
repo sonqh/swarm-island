@@ -7,17 +7,23 @@ tests = ["Tests/**/*.swift"]
 ignore = ["Tests/Fixtures/**", ".build/**"]
 
 [ids]
-caps = ["RES", "SES", "UI", "INT", "DIST"]
+caps = ["RES", "UI", "HOME", "TIMER", "SHELF", "MEET", "MEDIA", "REL", "SES", "INT", "DIST"]
 
 [ids.paths]
 RES = "resident-runtime"
-SES = "sessions"
 UI = "panel"
+HOME = "home"
+TIMER = "focus-timer"
+SHELF = "shelf"
+MEET = "meetings"
+MEDIA = "now-playing"
+REL = "release"
+SES = "sessions"
 INT = "integrations"
 DIST = "distribution"
 
 [bundle]
-budget = 8000
+budget = 24000
 depth = 1
 
 [verify]

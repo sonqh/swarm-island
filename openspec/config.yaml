@@ -2,18 +2,23 @@ schema: spec-driven
 context: |
   SwarmIsland is a resident Swift app for Apple silicon and macOS 27.
   Use native events, bounded memory and a quiet idle state.
-  Plan M0 desktop, plain CLI and tmux trials for Claude Code and Codex.
-  Keep one accessible GUI. Require no terminal for supported desktop routes.
-  Treat missing IDs and unordered events as normal inputs.
-  Limit change 001 to observation and explicit navigation.
+  The first release grows in this order: shell, everyday features, music, signed download, assistants.
+  One store on the main actor owns the state. A pure reducer changes it. One deadline drives timed work.
+  The first release observes assistants and opens their tab. It never answers for the user.
+  Claude Sonnet implements each task from `spec-ctx context <task>` alone. Write for that reader.
   Read AGENTS.md. Use ste-humanize for Markdown as described in docs/writing.md.
 rules:
   proposal:
     - Name the user outcome, metric and exclusions.
   specs:
     - Give every requirement and scenario a stable ID.
-    - Include an observable failure or boundary case.
+    - Include an observable failure or boundary case with its exact number.
+    - Keep a requirement at or below 500 characters.
   design:
     - Identify owners, bounds, cancellation, recovery and decision IDs.
+    - Write each decision as one bullet without a blank line. Name files, types, constants and texts.
+    - Say which finding must stop the work and return to the owner.
   tasks:
     - Cite requirement IDs and give a runnable Verify command for each task.
+    - Name the design decisions of each task, for example D4, so that its context contains them.
+    - Name the edge cases to test. Keep a task small enough for one session.

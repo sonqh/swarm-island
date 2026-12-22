@@ -26,7 +26,7 @@ jobs:
       - name: Check Markdown with ste-humanize
         uses: sonqh/ste-humanize-skill@16e30f7831ce2b14b702e59cc6bfebf02f83c035
         with:
-          files: "**/*.md .github/**/*.md"
+          files: "**/*.md .github/**/*.md .claude/**/*.md"
       - uses: actions/setup-node@v4
         with:
           node-version: 22

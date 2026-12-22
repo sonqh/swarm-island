@@ -53,14 +53,14 @@ check('required', 'ste-humanize at the CI pin', pin.line === ste, pin.ok ? pin.l
 // Needed by one stage only. A gap here does not block the stages before it.
 for (const tool of ['claude', 'codex']) {
   const found = run(tool, '--version')
-  check('M0', `${tool} CLI`, found.ok, found.line, `Install the ${tool} CLI`)
+  check('007', `${tool} CLI`, found.ok, found.line, `Install the ${tool} CLI`)
 }
 const tmux = run('tmux', '-V')
-check('M0', 'tmux', tmux.ok, tmux.line, 'Run: brew install tmux')
+check('007', 'tmux', tmux.ok, tmux.line, 'Run: brew install tmux')
 const identities = Number(run('security', 'find-identity', '-v', '-p', 'codesigning').text.match(/(\d+) valid/)?.[1] ?? 0)
-check('M2', 'signing identity', identities > 0, `${identities} valid`, 'Add an Apple Development certificate in Xcode')
+check('006', 'signing identity', identities > 0, `${identities} valid`, 'Add an Apple Development certificate in Xcode')
 const trace = run('xcrun', 'xctrace', 'version')
-check('M3', 'xctrace', trace.ok, trace.line, 'Select the full Xcode with xcode-select')
+check('006', 'xctrace', trace.ok, trace.line, 'Select the full Xcode with xcode-select')
 
 for (const row of rows) {
   console.log(`${row.ok ? 'ok  ' : 'FAIL'} ${row.stage.padEnd(8)} ${row.name.padEnd(27)} ${row.detail}`)

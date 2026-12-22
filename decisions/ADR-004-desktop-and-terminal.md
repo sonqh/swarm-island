@@ -1,13 +1,19 @@
 # ADR-004 One activity list across desktop and terminal
 
-Status: proposed. Date: 2026-12-19.
+Status: proposed. Date: 2026-12-19. Revised: 2026-12-22.
 
-Someone checking a report should not have to set up a terminal. Someone running ten agents needs exact keyboard navigation. Both need to know where a click leads.
+One person runs an assistant in a desktop app. Another person runs five in terminal tabs. Both need to know where a click leads.
 
-Use one projection of the existing registry. Offer the strongest verified action the user permits. Put diagnostics behind Details. A separate expert mode would duplicate state, tests and onboarding. Requiring tmux would exclude desktop users. A second resident service would add idle work without proving a route.
+## Decision
 
-Test the [daily workloads](../docs/performance.md) at 65 MiB for one to three active sessions and 100 ms p95 for opening the list. These new targets cover normal work between idle and heavy use. Retain every existing ceiling.
+Use one list for both. Each row offers the best route that the app can prove: an exact terminal tab or tmux pane, the app alone, or instructions. The button names what the click does. A failed route never turns into a weaker one by itself.
 
-Cap enabled sources at 64 to match the row budget. Allow one pending snapshot per source. Avoid unbounded background subscriptions. Test each user group separately.
+The route comes from the process that sent the event, as macOS reports it. The hook text never selects a target. The owner accepted this rule on 2026-12-22.
 
-Revisit after M0 if no desktop app offers useful evidence without manual configuration. Review the targets with device traces before changing a limit. Keep unsupported actions off.
+A separate expert mode would repeat state, tests and setup. A required tmux would exclude most people.
+
+## Consequences
+
+Terminal, iTerm2 and tmux can get an exact route. Other terminals and editors get the app alone until someone adds a tested way. Selection of a tab needs the Automation permission, and macOS asks at the first click.
+
+Accept this record after the trial, if the exact tab opens in Terminal.

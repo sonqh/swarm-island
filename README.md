@@ -1,41 +1,43 @@
 # SwarmIsland
 
-SwarmIsland is a proposed native macOS AI Activity Companion. Its Dynamic Island at the MacBook notch will signal when Claude Code or Codex may need you.
+SwarmIsland is a planned Mac app that lives beside the camera of a MacBook. It shows what comes next and offers the one action that finishes it. Join the meeting, pause the video, drop the file, or open the assistant that waits for you.
 
-Keep working in your current app. When you choose a task, SwarmIsland will open the conversation if it can identify it safely. Otherwise you can open the app or follow instructions. The menu bar will work on screens without a notch.
+**There is no app to install yet.** The [prototype](prototype/README.md) runs in a browser and shows the approved design. The plans for the first release wait for the approval of the owner.
 
-**Design stage.** There is no app to install yet. The [first milestone](docs/feasibility.md) will test desktop apps and both command line tools on a Mac, with separate trials for tmux. Users can work without tmux. All versions await testing.
+![Before and after views of a message, Home and Peek in the prototype](prototype/media/v5-before-after.jpg)
 
 ## What the first release will do
 
-- Try a sample or connect a supported desktop app without Terminal. Review what changes and disconnect from Settings.
-- Group requests by session. Distinguish a possible wait from a request with proof from the provider.
-- Keep your selection stable while other agents finish. Press Return to open a verified destination. If the link is uncertain, read the instructions instead.
-- Keep session metadata in memory. Leave permission decisions in the original tool.
-- Stay idle between events. The app will use no background polling, continuous animation or model calls.
+- List at most three next items, with the meeting that starts now at the top.
+- Join the next meeting of the macOS calendar with one click.
+- Time a focus session of 25 minutes, a break, or a custom time.
+- Hold up to four files at the notch and drag them out later.
+- Pause what plays, also YouTube in Edge or Chrome.
+- Tell you when Claude Code or Codex needs you, and open the right tab. The decision stays in the original tool.
 
-## Explore the design
+The app needs macOS 27 and Apple silicon. It has no account and calls no AI model. It does no work between events.
 
-| Start here | What to look for |
+## Read the plan
+
+| Page | What it answers |
 | --- | --- |
-| [Product](docs/product.md) and [roadmap](docs/roadmap.md) | The first workflow and the conditions for adding controls |
-| [Architecture](docs/architecture.md) and [integrations](docs/integrations.md) | How to connect a provider without granting it authority |
-| [Resource budgets](docs/performance.md) | How to measure the app and its effect on daily work |
-| [Change 001](openspec/changes/001-resident-sessions/proposal.md) | Requirements, scenarios and planned work for M0 through M3 |
+| [Product](docs/product.md) | Who uses it and what is not included |
+| [Roadmap](docs/roadmap.md) | The order of the work and when a step is done |
+| [Architecture](docs/architecture.md) | The parts that every change shares |
+| [Changes](openspec/changes/) | The requirements, the design and the tasks of each step |
+| [Resource budgets](docs/performance.md) | The limits for CPU, memory and time |
 | [Contributing](CONTRIBUTING.md) | How to write, review and test a change |
 
-## Check the design
+## Work on it
 
-Use Node 22 or later for these development tools. Run the commands from the repository root.
+Set up a Mac with the [development guide](docs/development.md). These commands also run without a Mac. They need Node 22 or later.
 
 ```sh
 npx -y spec-ctx@0.8.0 next --json
-npx -y spec-ctx@0.8.0 context 001/1.1
+npx -y spec-ctx@0.8.0 context 003/1.1
 npx -y spec-ctx@0.8.0 gate --strict
 npx -y @fission-ai/openspec@2.2.0 validate --all --strict
 ```
-
-The [workflow](.github/workflows/specs.yml) checks Markdown, feedback drafts and the plan. Open tasks defer coverage. See [verification](docs/verification.md) for the evidence a release needs.
 
 ## License
 
