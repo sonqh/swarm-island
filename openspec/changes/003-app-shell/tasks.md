@@ -20,6 +20,6 @@ Run the tasks in order on a Mac with Xcode 27. A task creates only the files it 
 
 ## 3. Daily behavior
 
-- [ ] 3.1 Write the system events from D14. Send each notification to a private center in the test and expect the event. After `stop()` no subscription is left. [REQ-UI-003] [REQ-UI-007] [REQ-RES-001] Verify: `bash scripts/test.sh --filter SystemEventsTests`
+- [x] 3.1 Write the system events from D14. Send each notification to a private center in the test and expect the event. After `stop()` no subscription is left. [REQ-UI-003] [REQ-UI-007] [REQ-RES-001] Verify: `bash scripts/test.sh --filter SystemEventsTests`
 - [ ] 3.2 Write the settings, their storage and the window from D16. Test a round trip, damaged data, a missing key and the login item states with a fake service. [REQ-UI-010] [REQ-UI-007] Verify: `bash scripts/test.sh --filter SettingsTests`
 - [ ] 3.3 Try the app on the Mac and record one row per key in `docs/verification/003-app-shell.md`, with the exact steps and the result. Drive the keys that the skill `verify-app` can reach. The owner does the others, for example the lock and VoiceOver. A failed row returns to the task that owns it. [REQ-UI-001] [REQ-UI-003] [REQ-UI-006] [REQ-UI-007] [REQ-UI-009] [REQ-RES-001] Verify: `node scripts/check-record.mjs docs/verification/003-app-shell.md click-open shortcut-open escape-returns-typing click-outside close-without-flicker lock-unlock external-display full-screen voiceover reduce-motion quit-leaves-nothing idle-30-min`
