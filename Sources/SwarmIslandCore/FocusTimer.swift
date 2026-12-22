@@ -26,9 +26,11 @@ public struct FocusTimer: Equatable, Sendable {
         switch kind {
         case .focus: "Focus"
         case .breakTime: "Break"
-        case .custom: "Custom"
+        case .custom: "Timer"
         }
     }
+
+    var finishedText: String { kind == .custom ? "Timer finished" : "\(name) timer finished" }
 }
 
 public enum TimerEvent: Equatable, Sendable {
@@ -45,5 +47,44 @@ public struct EndedTimer: Equatable, Sendable {
 }
 
 extension IslandState {
-    mutating func handle(_ event: TimerEvent, now: Date) {}
+    mutating func handle(_ event: TimerEvent, now: Date) {
+        switch (event, timer?.phase) {
+        case (.start(let kind, let minutes), _):
+            guard FocusTimer.minutes.contains(minutes) else { return }
+            let duration = TimeInterval(minutes * 60)
+            timer = FocusTimer(
+                kind: kind, duration: duration, phase: .running(until: now.addingTimeInterval(duration)))
+            endedTimer = nil
+        case (.pause, .running(let until)):
+            timer?.phase = .paused(remaining: until.timeIntervalSince(now))
+        case (.resume, .paused(let remaining)):
+            timer?.phase = .running(until: now.addingTimeInterval(remaining))
+        case (.end, .running), (.end, .paused):
+            endedTimer = timer.map { EndedTimer($0) }
+            timer = nil
+        case (.undoEnd, nil):
+            guard let ended = endedTimer?.timer else { return }
+            if case .running(let until) = ended.phase, until <= now {
+                endedTimer?.isTooLate = true
+            } else {
+                timer = ended
+                endedTimer = nil
+            }
+        case (.dismiss, .finished):
+            timer = nil
+        default:
+            break  // The button belongs to an older state.
+        }
+    }
+
+    /// Finishes a timer whose end has passed, once.
+    mutating func settleTimer(now: Date) -> [IslandEffect] {
+        guard let timer, case .running(let until) = timer.phase, until <= now else { return [] }
+        self.timer?.phase = .finished(at: until)
+        return [.announce(timer.finishedText)]
+    }
+
+    var timerDeadline: Date? {
+        if case .running(let until) = timer?.phase { until } else { nil }
+    }
 }

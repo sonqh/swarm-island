@@ -3,6 +3,7 @@
 // Implements: REQ-UI-007
 // Implements: REQ-HOME-002
 // Implements: REQ-HOME-004
+// Implements: REQ-TIMER-002
 import Foundation
 
 public enum IslandReducer {
@@ -10,7 +11,9 @@ public enum IslandReducer {
 
     public static func reduce(_ state: inout IslandState, _ event: IslandEvent, now: Date) -> [IslandEffect] {
         let wasHome = state.presentation == .open(.home)
-        let effects = handle(&state, event, now: now)
+        settle(&state, now: now)
+        var effects = state.settleTimer(now: now)
+        effects += handle(&state, event, now: now)
         if state.presentation != .open(.home) {
             state.next = []
         } else if wasHome {
@@ -26,8 +29,6 @@ public enum IslandReducer {
 
     private static func handle(_ state: inout IslandState, _ event: IslandEvent, now: Date) -> [IslandEffect]
     {
-        settle(&state, now: now)
-
         switch event {
         case .pointerEntered:
             state.pointerInside = true
@@ -87,7 +88,7 @@ public enum IslandReducer {
     }
 
     public static func nextDeadline(_ state: IslandState) -> Date? {
-        [state.hoverDeadline, state.hud?.until].compactMap(\.self).min()
+        [state.hoverDeadline, state.hud?.until, state.timerDeadline].compactMap(\.self).min()
     }
 
     private static func settle(_ state: inout IslandState, now: Date) {
