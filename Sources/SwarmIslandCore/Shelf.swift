@@ -116,6 +116,7 @@ extension IslandState {
         switch event {
         case .dropped(let items, let duplicates, let rejected):
             shelf.note = nil
+            draggedFiles = nil
             drop(items, duplicates: duplicates, rejected: rejected, now: now)
         case .refreshed(let items):
             shelf.refresh(items)

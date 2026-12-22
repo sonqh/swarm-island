@@ -37,6 +37,7 @@ enum Theme {
     static let onPrimary = ColorToken(0xFFFFFF)
 
     static let disabledOpacity = 0.45
+    static let dropOpacity = 0.22
 
     private static let largerTextScale: CGFloat = 1.2
 

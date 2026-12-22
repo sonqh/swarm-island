@@ -21,6 +21,7 @@ struct PanelContent: View {
 final class PanelPresenter {
     var onSettings: () -> Void = {}
 
+    let dropTarget: DropTarget
     private let store: IslandStore
     private let panel: IslandPanel
     private let displays: any DisplayReading
@@ -53,6 +54,7 @@ final class PanelPresenter {
         pointer: @escaping () -> CGPoint = { NSEvent.mouseLocation }, reducesMotion: Bool? = nil
     ) {
         self.store = store
+        dropTarget = DropTarget(store: store)
         self.panel = panel
         self.displays = displays
         self.anchor = anchor
@@ -60,6 +62,7 @@ final class PanelPresenter {
         self.reducesMotion = reducesMotion
         view = IslandHostingView(
             rootView: PanelContent(island: IslandView(state: IslandState(), camera: .zero, screen: .zero)))
+        view.dropTarget = dropTarget
         panel.host(view)
         panel.send = { [weak self] in self?.receive($0) }
         displaysChanged()
@@ -68,6 +71,7 @@ final class PanelPresenter {
 
     func stop() {
         isStopped = true
+        dropTarget.stop()
         panel.send = { _ in }
         panel.hide()
         endHover()

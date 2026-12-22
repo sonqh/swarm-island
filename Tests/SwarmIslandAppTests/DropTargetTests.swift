@@ -160,13 +160,15 @@ extension WindowTests {
         @Test func aStoppedTargetNoLongerAnswers() async {
             let island = closedIsland()
             let target = island.presenter.dropTarget
-            #expect(target.drop(files(file)))
+            let beforeStop = target.drop(files(file))
             island.presenter.stop()
 
-            #expect(target.enter(files(file), allowed: .every, isOwnDrag: false) == [])
-            #expect(!target.drop(files(file)))
+            let operation = target.enter(files(file), allowed: .every, isOwnDrag: false)
+            let afterStop = target.drop(files(file))
             await wait(until: { false }, turns: 20)
 
+            #expect(beforeStop && !afterStop)
+            #expect(operation == [])
             #expect(island.store.state.shelf.items.isEmpty)
         }
     }

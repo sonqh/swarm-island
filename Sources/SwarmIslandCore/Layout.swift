@@ -32,6 +32,12 @@ public enum Layout {
     public static let noteMinHeight: CGFloat = 44
     public static let noteLeadingPadding: CGFloat = 12
     public static let notePadding: CGFloat = 6
+    public static let dropRadius: CGFloat = 16
+    public static let dropBorderWidth: CGFloat = 1.5
+    public static let dropMargin: CGFloat = 14
+    public static let dropTopMargin: CGFloat = 2
+    public static let dropSidePadding: CGFloat = 16
+    public static let dropVerticalPadding: CGFloat = 14
     public static let badgeSize: CGFloat = 28
     public static let badgeSpacing: CGFloat = 10
     public static let borderWidth: CGFloat = 1

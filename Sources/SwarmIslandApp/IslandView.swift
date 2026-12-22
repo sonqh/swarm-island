@@ -78,7 +78,16 @@ struct IslandView: View {
                 }
             }
             .buttonStyle(.plain)
-        case .idle, .drop:
+        case .drop:
+            VStack(spacing: 0) {
+                if isBelowMenuBar {
+                    Color.clear.frame(height: Layout.dropMargin - Layout.dropTopMargin)
+                } else {
+                    band
+                }
+                DropView(files: (drawn ?? state).draggedFiles ?? 1)
+            }
+        case .idle:
             Button {
                 send(.clicked)
             } label: {

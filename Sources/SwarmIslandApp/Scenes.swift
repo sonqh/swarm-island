@@ -17,6 +17,8 @@
             scene("peek-timer", .peek, timer: .running(until: tenFifty), meetings: [catchUp], now: ten),
             scene("peek-also", .peek, timer: .finished(at: tenFifty), meetings: [catchUp]),
             scene("home-finished", .open(.home), timer: .finished(at: tenFifty)),
+            scene("drop", draggedFiles: 1),
+            scene("drop-2", draggedFiles: 2),
             scene("home-empty", .open(.home)),
             scene("home-empty-large", .open(.home), largerText: true),
             scene("timer-presets", .open(.timer)),
@@ -54,7 +56,7 @@
         private static func scene(
             _ name: String, _ presentation: Presentation = .closed,
             hud: (title: String, detail: String)? = nil,
-            timer: FocusTimer.Phase? = nil, meetings: [Meeting] = [], now: Date = tenThirty,
+            draggedFiles: Int? = nil, timer: FocusTimer.Phase? = nil, meetings: [Meeting] = [], now: Date = tenThirty,
             hasEndedTimer: Bool = false, largerText: Bool = false,
             isBelowMenuBar: Bool = false
         ) -> IslandScene {
@@ -66,6 +68,7 @@
             }
             state.timer = timer.map { FocusTimer(kind: .focus, duration: 1500, phase: $0) }
             state.meetings = meetings
+            state.draggedFiles = draggedFiles
             state.glance = Glance(state, now: now)
             if hasEndedTimer {
                 state.endedTimer = EndedTimer(

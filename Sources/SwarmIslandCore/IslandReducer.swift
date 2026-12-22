@@ -5,6 +5,7 @@
 // Implements: REQ-HOME-003
 // Implements: REQ-HOME-004
 // Implements: REQ-TIMER-002
+// Implements: REQ-SHELF-002
 import Foundation
 
 public enum IslandReducer {
@@ -35,7 +36,7 @@ public enum IslandReducer {
         switch event {
         case .pointerEntered:
             state.pointerInside = true
-            if state.presentation == .closed, !state.isLocked, !state.ignoresHoverUntilExit, state.hud == nil
+            if state.presentation == .closed, !state.isLocked, !state.ignoresHoverUntilExit, state.hud == nil, !state.isDropTarget
             {
                 state.hoverDeadline = now.addingTimeInterval(hoverDelay)
             }
@@ -77,6 +78,7 @@ public enum IslandReducer {
             let effects = close(&state)
             state.isLocked = true
             state.hud = nil
+            state.draggedFiles = nil
             return effects
         case .unlocked:
             state.isLocked = false
@@ -91,6 +93,13 @@ public enum IslandReducer {
             state.handle(event, now: now)
         case .shelf(let event):
             state.handle(event, now: now)
+        case .dragEntered(let files):
+            if !state.isLocked {
+                state.draggedFiles = files
+                state.hoverDeadline = nil
+            }
+        case .dragExited:
+            state.draggedFiles = nil
         case .deadline, .clockChanged:
             break  // They only settle.
         }
