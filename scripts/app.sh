@@ -39,9 +39,11 @@ elif [ "$mode" = --check ]; then
     # Start the binary itself, so that this script stops only its own process.
     "$app/Contents/MacOS/SwarmIsland" &
     pid=$!
-    trap 'kill -KILL "$pid" 2>/dev/null || true' EXIT
+    # Ask the job table and not `kill -0`, because macOS can give the number to another process.
+    runs() { [ -n "$(jobs -pr)" ]; }
+    trap 'if runs; then kill -KILL "$pid"; fi' EXIT
     sleep 3
-    if ! kill -0 "$pid" 2>/dev/null; then
+    if ! runs; then
         status=0
         wait "$pid" || status=$?
         echo "error: the app ended within 3 seconds with status $status" >&2
@@ -49,13 +51,19 @@ elif [ "$mode" = --check ]; then
     fi
     kill -TERM "$pid"
     for _ in 1 2 3 4 5 6 7 8 9 10; do
-        kill -0 "$pid" 2>/dev/null || break
+        runs || break
         sleep 0.1
     done
-    if kill -0 "$pid" 2>/dev/null; then
+    if runs; then
         echo "error: the app did not quit within 1 second" >&2
         exit 1
     fi
-    trap - EXIT
+    status=0
+    wait "$pid" || status=$?
+    # 143 is the end by SIGTERM.
+    if [ "$status" -ne 0 ] && [ "$status" -ne 143 ]; then
+        echo "error: the app quit with status $status" >&2
+        exit 1
+    fi
     echo "the app ran for 3 seconds and quit"
 fi
