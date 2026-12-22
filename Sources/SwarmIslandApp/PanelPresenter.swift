@@ -92,6 +92,8 @@ final class PanelPresenter {
             shelfFiles.cancelPrompt()
         case .announce(let text):
             AccessibilityNotification.Announcement(text).post()
+        case .open(let url):
+            NSWorkspace.shared.open(url)
         case .saveSettings:
             break
         }

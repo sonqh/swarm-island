@@ -6,6 +6,7 @@
 // Implements: REQ-HOME-004
 // Implements: REQ-TIMER-002
 // Implements: REQ-SHELF-002
+// Implements: REQ-MEET-004
 import Foundation
 
 public enum IslandReducer {
@@ -16,20 +17,27 @@ public enum IslandReducer {
         settle(&state, now: now)
         var effects = state.settleTimer(now: now)
         effects += handle(&state, event, now: now)
-        if state.presentation != .open(.home) {
-            state.next = []
-        } else if wasHome {
-            state.next = NextList.extended(state.next, with: candidates(state))
-        } else {
-            state.next = NextList.pick(candidates(state))
-        }
-        if state.presentation != .open(.shelf) { state.shelf.endVisit() }
+        settleJoined(&state, now: now)
+        if state.presentation != .open(.home) || !wasHome { state.next = [] }
         state.glance = Glance(state, now: now)
+        if state.presentation == .open(.home) {
+            let items = candidates(state)
+            state.next = wasHome ? NextList.extended(state.next, with: items) : NextList.pick(items)
+        }
+        state.meetingDeadline = Meetings.nextChange(state.meetings, now: now)
+        if state.presentation != .open(.shelf) { state.shelf.endVisit() }
         return effects
     }
 
     /// What each feature offers to Next. The first feature with an item is Meetings.
-    private static func candidates(_ state: IslandState) -> [NextItem] { [] }
+    private static func candidates(_ state: IslandState) -> [NextItem] {
+        guard let meeting = state.glance.next else { return [] }
+        return [
+            NextItem(
+                id: Meetings.itemID(meeting), rank: state.glance.isUrgent(meeting) ? .meetingSoon : .nextMeeting,
+                order: meeting.start.timeIntervalSinceReferenceDate)
+        ]
+    }
 
     private static func handle(_ state: inout IslandState, _ event: IslandEvent, now: Date) -> [IslandEffect]
     {
@@ -93,6 +101,15 @@ public enum IslandReducer {
             }
         case .timer(let event):
             state.handle(event, now: now)
+        case .meetings(.updated(let meetings)):
+            state.meetings = meetings
+        case .meetings(.join(let id)):
+            // A meeting that ended or lost its link while its row was visible opens nothing.
+            guard let meeting = Meetings.ahead(state.meetings, now: now).first(where: { $0.id == id }),
+                let link = meeting.join
+            else { break }
+            state.joinedMeeting = id
+            return close(&state) + [.open(link.url)]
         case .shelf(let event):
             state.handle(event, now: now)
         case .promptOpened:
@@ -116,7 +133,7 @@ public enum IslandReducer {
     }
 
     public static func nextDeadline(_ state: IslandState) -> Date? {
-        [state.hoverDeadline, state.hud?.until, state.timerDeadline].compactMap(\.self).min()
+        [state.hoverDeadline, state.hud?.until, state.timerDeadline, state.meetingDeadline].compactMap(\.self).min()
     }
 
     private static func settle(_ state: inout IslandState, now: Date) {
@@ -127,6 +144,15 @@ public enum IslandReducer {
         // More time than a message gets means that the user set the clock back.
         if let hud = state.hud, hud.until <= now || hud.until > now.addingTimeInterval(Hud.duration) {
             state.hud = nil
+        }
+    }
+
+    /// Joined ends with the meeting, also when the meeting is no longer in the calendar.
+    private static func settleJoined(_ state: inout IslandState, now: Date) {
+        if let joined = state.joinedMeeting,
+            !Meetings.ahead(state.meetings, now: now).contains(where: { $0.id == joined })
+        {
+            state.joinedMeeting = nil
         }
     }
 

@@ -1,3 +1,4 @@
+// Implements: REQ-MEET-002
 // Implements: REQ-MEET-004
 import Foundation
 
@@ -32,19 +33,49 @@ public struct JoinLink: Equatable, Sendable {
     }
 }
 
-enum Meetings {
+public enum MeetingEvent: Equatable, Sendable {
+    case updated([Meeting])
+    case join(Meeting.ID)
+}
+
+public enum Meetings {
     private static let urgentBefore: TimeInterval = 120
     private static let urgentAfter: TimeInterval = 300
+
+    /// The ID of the row of Next.
+    public static func itemID(_ meeting: Meeting) -> NextItem.ID { "meeting:\(meeting.id)" }
 
     static func ahead(_ meetings: [Meeting], now: Date) -> [Meeting] {
         meetings.filter { $0.end > now }.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
     }
 
     /// The first meeting around its start that the user did not join.
-    static func urgent(_ meetings: [Meeting], joined: String?, now: Date) -> Meeting? {
-        ahead(meetings, now: now).first {
-            $0.id != joined && $0.start.timeIntervalSince(now) <= urgentBefore
-                && now.timeIntervalSince($0.start) < urgentAfter
+    static func urgent(_ ahead: [Meeting], joined: Meeting.ID?, now: Date) -> Meeting? {
+        ahead.first {
+            $0.id != joined && now >= $0.start.addingTimeInterval(-urgentBefore) && isFresh($0, now: now)
         }
+    }
+
+    /// `pinned` is the meeting on the open Home. It stays until it ends.
+    static func next(
+        _ ahead: [Meeting], pinned: Meeting.ID?, urgent: Meeting?, joined: Meeting.ID?, now: Date
+    ) -> Meeting? {
+        ahead.first { $0.id == pinned } ?? urgent ?? ahead.first { $0.id == joined }
+            ?? ahead.first { isFresh($0, now: now) } ?? ahead.first
+    }
+
+    /// The next moment when `urgent` or `next` can have another answer.
+    static func nextChange(_ meetings: [Meeting], now: Date) -> Date? {
+        meetings.flatMap {
+            [
+                $0.start.addingTimeInterval(-urgentBefore), $0.start,
+                $0.start.addingTimeInterval(urgentAfter), $0.end,
+            ]
+        }.filter { $0 > now }.min()
+    }
+
+    /// Starts later, or started a moment ago.
+    private static func isFresh(_ meeting: Meeting, now: Date) -> Bool {
+        now < meeting.start.addingTimeInterval(urgentAfter)
     }
 }

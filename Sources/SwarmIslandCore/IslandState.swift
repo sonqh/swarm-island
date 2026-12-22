@@ -62,6 +62,8 @@ public struct IslandState: Equatable, Sendable {
     public var shelf = Shelf()
     public var meetings: [Meeting] = []
     public var joinedMeeting: Meeting.ID?
+    /// The next moment that changes the choice of a meeting. The reducer derives it.
+    public var meetingDeadline: Date?
     /// The reducer derives it from the timer, the meetings and the settings.
     public var glance = Glance()
     /// The rows of Next. Home chooses them when it opens, and they stay until Home closes.
@@ -79,6 +81,7 @@ public struct IslandState: Equatable, Sendable {
         state.ignoresHoverUntilExit = false
         state.isLocked = false
         state.awaitingSystemPrompt = false
+        state.meetingDeadline = nil
         return state
     }
 }
@@ -92,6 +95,7 @@ public enum IslandEvent: Equatable, Sendable {
     case settingsChanged(IslandSettings)
     case timer(TimerEvent)
     case shelf(ShelfEvent)
+    case meetings(MeetingEvent)
     /// A panel or a picker of macOS takes the keyboard for a moment.
     case promptOpened
     case promptClosed(returnsKeyboard: Bool)
@@ -103,6 +107,7 @@ public enum IslandEffect: Equatable, Sendable {
     case takeKeyboard, returnKeyboard
     /// Closes the panel or the picker of macOS that the island opened.
     case cancelPrompt
+    case open(URL)
     case saveSettings(IslandSettings)
     case announce(String)
 }

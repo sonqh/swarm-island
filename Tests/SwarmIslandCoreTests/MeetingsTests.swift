@@ -5,8 +5,12 @@ import Testing
 /// Seconds after 10:00.
 private func ten(_ seconds: Double) -> Date { Date(timeIntervalSinceReferenceDate: 36_000 + seconds) }
 
-private func meeting(_ id: String, from start: Double, to end: Double) -> Meeting {
-    Meeting(id: id, title: "Meeting \(id)", start: ten(start), end: ten(end))
+private let link = JoinLink(service: "Zoom", url: URL(filePath: "/zoom"))
+
+private func meeting(
+    _ id: String, from start: Double, to end: Double, join: JoinLink? = link
+) -> Meeting {
+    Meeting(id: id, title: "Meeting \(id)", start: ten(start), end: ten(end), join: join)
 }
 
 struct MeetingsTests {
@@ -153,11 +157,8 @@ struct MeetingsTests {
     }
 
     // Covers: REQ-MEET-003
-    @Test func joinOpensTheLinkAndClosesTheIsland() throws {
-        let url = try #require(URL(string: "https://zoom.us/j/1"))
-        var a = meeting("a", from: 60, to: 1200)
-        a.join = JoinLink(service: "Zoom", url: url)
-        var state = state(a, meeting("b", from: 90, to: 1200))
+    @Test func joinOpensTheLinkAndClosesTheIsland() {
+        var state = state(meeting("a", from: 60, to: 1200), meeting("b", from: 90, to: 1200, join: nil))
         send(.clicked, to: &state, at: 0)
 
         #expect(send(.meetings(.join("b")), to: &state, at: 1).isEmpty)  // It has no link.
@@ -165,7 +166,7 @@ struct MeetingsTests {
         #expect(send(.meetings(.join("gone")), to: &state, at: 1).isEmpty)
         let effects = send(.meetings(.join("a")), to: &state, at: 1)
 
-        #expect(effects == [.returnKeyboard, .open(url)])
+        #expect(effects == [.returnKeyboard, .open(link.url)])
         #expect(state.presentation == .closed)
         #expect(state.joinedMeeting == "a")
     }
