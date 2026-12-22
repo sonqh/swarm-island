@@ -352,4 +352,41 @@ struct ReducerTests {
 
         #expect(island.state.presentation == .open(.timer))
     }
+
+    // Covers: SCN-SHELF-002-1
+    @Test func aDragThatLeavesReturnsToThePreviousState() {
+        for var island in [Island(), Island.peeking, Island.open] {
+            let before = island.state
+
+            #expect(island.send(.dragEntered(files: 2), at: 200).isEmpty)
+            #expect(island.state.isDropTarget)
+            #expect(Layout.mode(for: island.state) == .drop)
+            #expect(island.send(.dragExited, at: 300).isEmpty)
+
+            #expect(island.state == before)
+        }
+    }
+
+    // Covers: REQ-SHELF-002
+    @Test func aDragNeverOpensPeek() {
+        var island = Island.hovering
+        island.send(.dragEntered(files: 1), at: 100)
+        #expect(island.deadline == nil)
+        island.send(.pointerEntered, at: 110)
+        #expect(island.deadline == nil)
+        island.send(.dragExited, at: 400)
+
+        #expect(island.state.presentation == .closed)
+    }
+
+    // Covers: REQ-SHELF-002
+    @Test func aLockedScreenHasNoDropTarget() {
+        var island = Island()
+        island.send(.dragEntered(files: 1))
+        island.send(.locked)
+        #expect(!island.state.isDropTarget)
+        island.send(.dragEntered(files: 1))
+
+        #expect(!island.state.isDropTarget)
+    }
 }

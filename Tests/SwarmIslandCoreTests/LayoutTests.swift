@@ -91,7 +91,7 @@ struct LayoutTests {
         state.presentation = .open(.home)
         #expect(Layout.mode(for: state) == .open)
 
-        state.isDropTarget = true
+        state.draggedFiles = 1
         #expect(Layout.mode(for: state) == .drop)
     }
 
