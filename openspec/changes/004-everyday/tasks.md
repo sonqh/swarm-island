@@ -10,7 +10,7 @@ Start after change 003 is archived. Each feature has a logic task, then a system
 ## 2. Focus Timer
 
 - [x] 2.1 Write the timer and its reducer from D7. Test pause, undo, a late undo, sleep past the end and one single finish. The work counter must show one deadline for a running timer. [REQ-TIMER-001] [REQ-TIMER-002] Verify: `bash scripts/test.sh --filter FocusTimerTests`
-- [ ] 2.2 Write the Timer screen from D8. Test the custom range, the keyboard path of the form and the text of each state in a 12 hour and a 24 hour locale. [REQ-TIMER-001] [REQ-TIMER-003] Verify: `bash scripts/test.sh --filter TimerViewTests`
+- [x] 2.2 Write the Timer screen from D8. Test the custom range, the keyboard path of the form and the text of each state in a 12 hour and a 24 hour locale. [REQ-TIMER-001] [REQ-TIMER-003] Verify: `bash scripts/test.sh --filter TimerViewTests`
 - [ ] 2.3 Write the activity and its closed and Peek views from D4, with the choice in Settings. Test the 10:28 to 10:35 example with a made up meeting. Extend Home with the tiles and the finished row from D3. [REQ-HOME-003] [REQ-TIMER-001] Verify: `bash scripts/test.sh --filter ActivityTests`
 
 ## 3. Shelf
