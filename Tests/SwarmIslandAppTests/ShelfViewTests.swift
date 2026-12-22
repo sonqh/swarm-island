@@ -1,6 +1,7 @@
 import AppKit
 import SwarmIslandCore
 import Testing
+import UniformTypeIdentifiers
 
 @testable import SwarmIslandApp
 

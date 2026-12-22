@@ -64,7 +64,7 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
         frontApp = NSWorkspace.shared.frontmostApplication
         Task { [weak self] in
             guard let self else { return }
-            let urls = await chooseURLs?() ?? chooseInPanel()
+            let urls = if let chooseURLs { await chooseURLs() } else { await chooseInPanel() }
             guard !isStopped else { return }
             returnActivation()
             if !urls.isEmpty { dropTarget.add(urls) }
