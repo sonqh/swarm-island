@@ -39,11 +39,11 @@ extension WindowTests {
             #expect(value.canStepDown)
 
             value = minutes("200")
-        #expect(!value.canStepUp)
-        value.stepDown()
-        #expect(value.text == "180")
+            #expect(!value.canStepUp)
+            value.stepDown()
+            #expect(value.text == "180")
 
-        value = minutes("a")
+            value = minutes("a")
             #expect(!value.canStepDown)
             value.stepUp()
             #expect(value.text == "5")

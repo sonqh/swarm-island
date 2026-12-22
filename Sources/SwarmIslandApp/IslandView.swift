@@ -70,7 +70,9 @@ struct IslandView: View {
     private func content(for mode: IslandMode) -> some View {
         switch mode {
         case .compact:
-            Button { send(.clicked) } label: {
+            Button {
+                send(.clicked)
+            } label: {
                 if let activity = (drawn ?? state).glance.activity {
                     CompactView(activity: activity, camera: camera).contentShape(Rectangle())
                 }

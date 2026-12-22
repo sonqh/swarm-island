@@ -10,8 +10,9 @@ public struct Meeting: Equatable, Sendable, Identifiable {
     public var place: String?
     public var join: JoinLink?
 
-    public init(id: String, title: String, start: Date, end: Date, place: String? = nil, join: JoinLink? = nil)
-    {
+    public init(
+        id: String, title: String, start: Date, end: Date, place: String? = nil, join: JoinLink? = nil
+    ) {
         self.id = id
         self.title = title
         self.start = start
