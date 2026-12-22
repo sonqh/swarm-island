@@ -34,7 +34,7 @@ Keep provider details outside the reducer and views. Inject clocks, transports, 
 | Request | Source, generation, session, branch and turn when required, plus a unique provider request ID. Preserve its first observed wait time. |
 | Destination | Trusted registration of an opaque handle, target type and generation. Separate this handle from the data the hook sends. |
 
-The ingress allowlist includes the version, provider, configured instance alias, stable workspace token, session token and kind. Permit only the optional correlation fields from the wire proposal. Never accept executable paths, shell input, arbitrary URLs or provider text as destinations. Keep prompt text, tool input, transcripts, raw paths, secrets and command output out of IPC, diagnostics and state.
+The ingress allowlist includes the version, provider, configured instance alias, stable workspace token, session token and kind. Permit only the optional correlation fields from the wire proposal. Never accept executable paths, shell input, arbitrary URLs or provider text as destinations. With consent, also permit the bounded `excerpt` and `command` fields from [ADR-005](../decisions/ADR-005-assistant-excerpt.md). Keep both out of diagnostics and storage. Keep user prompts, other tool input, transcripts, raw paths and command output out of IPC, diagnostics and state.
 
 ## One activity list
 
@@ -103,6 +103,7 @@ These are design limits to test in M0 and M1. Each global limit applies across p
 | Ingress | 128 total pending frames, including 8 reserved for closures and recovery | Release on reduction or refusal. Return busy when the applicable slots fill. Do not retry in a loop. |
 | Registry | 64 session rows, one destination per row | Evict the oldest terminal row without outstanding work. Otherwise reject a new session. |
 | Registry | 128 live requests and 128 live branch records globally | Release only matching work, explicit clear or shutdown. On overflow signal overload and require reconciliation. |
+| Registry | One excerpt of 1536 bytes per session and one command of 4096 bytes per live request | Release with the request, the session, a disconnect, clear or quit. Cut a long excerpt. Drop a long command and report it. |
 | Registry | 512 recent event IDs and 512 closed request markers separately | Rotate recent IDs. Expire closure markers only at a safe boundary or after invalidating the affected generation. |
 | Adapter | At most one subscription per enabled source, up to 64 sources and one outstanding snapshot per source | Cancel on replacement, disable or quit. Reject excess before connection. |
 | System | One observer per enabled event source and one visible panel | Cancel on disable or teardown. Drop expanded content on dismissal, lock or disconnect. |

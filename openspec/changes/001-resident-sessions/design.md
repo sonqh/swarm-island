@@ -41,7 +41,7 @@ A version 1 hook frame requires `version`, `provider`, `instance`, `session` and
 }
 ```
 
-Optional fields are `turn`, `agent`, `parentAgent`, `promptID`, `epoch`, `sequence`, `eventID` and `request`. Never transmit prompt text. If present, a sequence must be a positive integer in a documented scope. A hook cannot declare itself authoritative.
+Optional fields are `turn`, `agent`, `parentAgent`, `promptID`, `epoch`, `sequence`, `eventID` and `request`. With consent, a hook can also send `excerpt`, `excerptCut`, `command` and `commandTooLong` under [ADR-005](../../../decisions/ADR-005-assistant-excerpt.md). Never send the user's prompt. If present, a sequence must be a positive integer in a documented scope. A hook cannot declare itself authoritative.
 
 The receiver assigns origin, generation and receipt time. Source capabilities determine whether any field has ordering or correlation semantics. Ignore untrusted claims of authority. An exact request needs a trusted request ID within a known generation. Only a trusted mapping can close one.
 
