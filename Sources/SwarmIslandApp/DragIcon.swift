@@ -5,7 +5,7 @@ import SwiftUI
 /// The icon of a file. A drag takes the files out, and a click counts as a click on the row.
 struct DragIcon: NSViewRepresentable {
     let image: NSImage?
-    let urls: () -> [URL]
+    let urls: () async -> [URL]
     let onClick: () -> Void
 
     func makeNSView(context: Context) -> DragIconView { DragIconView() }
@@ -22,9 +22,12 @@ final class DragIconView: NSImageView, NSDraggingSource {
     static let operations: NSDragOperation = [.copy, .link]
     private static let dragDistance: CGFloat = 3
 
-    var urls: () -> [URL] = { [] }
+    var urls: () async -> [URL] = { [] }
     var onClick: () -> Void = {}
     private var pressed: NSEvent?
+    /// The files of the pressed icon, as soon as the disk answers.
+    private(set) var ready: [URL] = []
+    private var reading: Task<Void, Never>?
 
     init() {
         super.init(frame: .zero)
@@ -42,25 +45,38 @@ final class DragIconView: NSImageView, NSDraggingSource {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    override func mouseDown(with event: NSEvent) { pressed = event }
+    /// Reads the files now, so that the drag does not wait for the disk on the main thread.
+    override func mouseDown(with event: NSEvent) {
+        pressed = event
+        reading = Task { [weak self, urls] in
+            let urls = await urls()
+            if !Task.isCancelled { self?.ready = urls }
+        }
+    }
 
     override func mouseDragged(with event: NSEvent) {
         guard let pressed else { return }
         let start = pressed.locationInWindow
         let distance = hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y)
-        guard distance >= Self.dragDistance else { return }
-        self.pressed = nil
-        let items = urls().map { url in
+        guard distance >= Self.dragDistance, !ready.isEmpty else { return }
+        let items = ready.map { url in
             let item = NSDraggingItem(pasteboardWriter: url as NSURL)
             item.setDraggingFrame(bounds, contents: image)
             return item
         }
-        if !items.isEmpty { beginDraggingSession(with: items, event: pressed, source: self) }
+        release()
+        beginDraggingSession(with: items, event: pressed, source: self)
     }
 
     override func mouseUp(with event: NSEvent) {
         if pressed != nil { onClick() }
+        release()
+    }
+
+    private func release() {
         pressed = nil
+        reading?.cancel()
+        ready = []
     }
 
     func draggingSession(

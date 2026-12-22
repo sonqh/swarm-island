@@ -74,6 +74,7 @@ final class PanelPresenter {
     func stop() {
         isStopped = true
         dropTarget.stop()
+        shelfFiles.stop()
         panel.send = { _ in }
         panel.hide()
         endHover()
@@ -87,6 +88,8 @@ final class PanelPresenter {
             if place != nil { panel.takeKeyboard() }
         case .returnKeyboard:
             if place != nil { panel.returnKeyboard() }
+        case .cancelPrompt:
+            shelfFiles.cancelPrompt()
         case .announce(let text):
             AccessibilityNotification.Announcement(text).post()
         case .saveSettings:

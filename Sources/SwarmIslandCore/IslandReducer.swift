@@ -86,6 +86,7 @@ public enum IslandReducer {
             return close(&state)
         case .settingsChanged(let settings):
             if settings != state.settings {
+                if settings.privateMode { state.hud = nil }  // It can have a file name.
                 state.settings = settings
                 return [.saveSettings(settings)]
             }
@@ -96,6 +97,8 @@ public enum IslandReducer {
         case .promptOpened:
             state.awaitingSystemPrompt = isOpen(state)
         case .promptClosed(let returnsKeyboard):
+            // A prompt that was cancelled has no say in a later visit.
+            guard state.awaitingSystemPrompt else { break }
             state.awaitingSystemPrompt = false
             if isOpen(state) { return returnsKeyboard ? [.takeKeyboard] : close(&state) }
         case .dragEntered(let files):
@@ -139,7 +142,8 @@ public enum IslandReducer {
     }
 
     private static func close(_ state: inout IslandState) -> [IslandEffect] {
-        let effects: [IslandEffect] = isOpen(state) ? [.returnKeyboard] : []
+        var effects: [IslandEffect] = state.awaitingSystemPrompt ? [.cancelPrompt] : []
+        if isOpen(state) { effects.append(.returnKeyboard) }
         state.presentation = .closed
         state.awaitingSystemPrompt = false
         state.hoverDeadline = nil

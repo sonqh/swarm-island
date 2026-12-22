@@ -419,10 +419,16 @@ struct ReducerTests {
     @Test func aLockDuringASystemPanelLeavesNothingWaiting() {
         var island = Island.open
         island.send(.promptOpened)
-        island.send(.locked)
+        #expect(island.send(.locked) == [.cancelPrompt, .returnKeyboard])
         #expect(!island.state.awaitingSystemPrompt)
 
         #expect(island.send(.promptClosed(returnsKeyboard: true)).isEmpty)
+        island.send(.unlocked)
+        island.send(.clicked)
+        // The late answer of the old panel does not close the new visit.
+        #expect(island.send(.promptClosed(returnsKeyboard: false)).isEmpty)
+        #expect(island.state.presentation == .open(.home))
+        island.send(.escape)
         #expect(island.state.presentation == .closed)
     }
 }

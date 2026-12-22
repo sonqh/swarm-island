@@ -48,11 +48,32 @@ public struct Shelf: Equatable, Sendable {
     public static let limit = 4
 
     /// Why the last files were not added, or what a button did. Only the open Shelf shows it.
-    public struct Note: Equatable, Sendable {
-        public var symbol: Hud.Symbol
-        public var title: String
-        public var detail: String
+    public enum Note: Equatable, Sendable {
+        case drop(Hud.Symbol, String, String)
+        /// The files and not a finished text, because Private mode can change while it is visible.
+        case copied([ShelfItem])
+
+        public var symbol: Hud.Symbol {
+            switch self {
+            case .drop(let symbol, _, _): symbol
+            case .copied: .done
+            }
+        }
+
+        public func text(isPrivate: Bool) -> String {
+            switch self {
+            case .drop(_, let title, let detail): "\(title). \(detail)"
+            case .copied(let files): "Copied \(Shelf.name(of: files, isPrivate: isPrivate))"
+            }
+        }
     }
+
+    /// One name in quotation marks, or the number of files.
+    public static func name(of files: [ShelfItem], isPrivate: Bool) -> String {
+        files.count == 1 ? "“\(files[0].shownName(isPrivate: isPrivate))”" : count(files.count)
+    }
+
+    static func count(_ files: Int) -> String { files == 1 ? "1 file" : "\(files) files" }
 
     private struct Removal: Equatable, Sendable {
         var position: Int
@@ -130,11 +151,7 @@ extension IslandState {
         case .undoRemove:
             shelf.undoRemove()
         case .copied:
-            let files = shelf.selected
-            let name = files.first?.shownName(isPrivate: settings.privateMode) ?? ""
-            shelf.note = Shelf.Note(
-                symbol: .done, title: "Copied \(files.count == 1 ? "“\(name)”" : Self.files(files.count))",
-                detail: "")
+            shelf.note = .copied(shelf.selected)
         }
     }
 
@@ -143,7 +160,7 @@ extension IslandState {
         if items.isEmpty {
             guard duplicates + rejected > 0 else { return }
             if duplicates > 0 {
-                report(.done, "Already on Shelf", Self.files(duplicates), now: now)
+                report(.done, "Already on Shelf", Shelf.count(duplicates), now: now)
             } else {
                 report(.warning, "Not a file on this Mac", "Nothing was added.", now: now)
             }
@@ -154,7 +171,7 @@ extension IslandState {
             shelf.add(items)
             var parts = [
                 items.count == 1
-                    ? items[0].shownName(isPrivate: settings.privateMode) : Self.files(items.count)
+                    ? items[0].shownName(isPrivate: settings.privateMode) : Shelf.count(items.count)
             ]
             if duplicates > 0 { parts.append("\(duplicates) already there") }
             if rejected > 0 { parts.append("\(rejected) not a file") }
@@ -166,10 +183,8 @@ extension IslandState {
         if case .open = presentation {
             // No message covers an open island, so its Shelf screen says why.
             presentation = .open(.shelf)
-            shelf.note = Shelf.Note(symbol: symbol, title: title, detail: detail)
+            shelf.note = .drop(symbol, title, detail)
         }
         confirm(symbol, title, detail, now: now)
     }
-
-    private static func files(_ count: Int) -> String { count == 1 ? "1 file" : "\(count) files" }
 }

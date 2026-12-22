@@ -99,6 +99,8 @@ public enum IslandEvent: Equatable, Sendable {
 
 public enum IslandEffect: Equatable, Sendable {
     case takeKeyboard, returnKeyboard
+    /// Closes the panel or the picker of macOS that the island opened.
+    case cancelPrompt
     case saveSettings(IslandSettings)
     case announce(String)
 }

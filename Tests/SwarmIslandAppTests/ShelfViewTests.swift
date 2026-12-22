@@ -79,7 +79,88 @@ extension WindowTests {
             let copied = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL] ?? []
             #expect(paths(copied) == paths(Array(urls[0...1])))
             #expect(island.store.state.shelf.items.count == 3)
-            #expect(island.store.state.shelf.note?.title == "Copied 2 files")
+            #expect(island.store.state.shelf.note?.text(isPrivate: false) == "Copied 2 files")
+        }
+
+        /// The next look at the files waits for `answer()`, as on a slow disk.
+        private func slowDisk() -> () -> Void {
+            let (stream, answer) = AsyncStream<Void>.makeStream()
+            let look = island.presenter.shelfFiles.look
+            island.presenter.shelfFiles.look = { items in
+                for await _ in stream {}
+                return await look(items)
+            }
+            return { answer.finish() }
+        }
+
+        // Covers: REQ-SHELF-004, SCN-UI-007-1
+        // Stopped: ShelfFiles
+        @Test(arguments: ["close", "reopen", "selection", "stop"])
+        func aLateAnswerOfTheDiskCopiesNothing(change: String) async throws {
+            _ = try await shelf("Plan.pdf", "Notes.txt")
+            await select(0)
+            pasteboard.clearContents()
+            pasteboard.setString("mine", forType: .string)
+            let answer = slowDisk()
+            island.presenter.shelfFiles.copySelection()
+            await wait(until: { false }, turns: 5)
+
+            switch change {
+            case "selection":
+                island.store.send(.shelf(.toggled(island.store.state.shelf.items[1].id)))
+            case "stop":
+                island.presenter.shelfFiles.stop()
+                island.presenter.shelfFiles.copySelection()
+            default:
+                island.store.send(.escape)
+                await wait { island.panel.frame.width == 200 }
+                if change == "reopen" {
+                    island.store.send(.clicked)
+                    await island.show(.shelf)
+                }
+            }
+            answer()
+            await wait(until: { false }, turns: 20)
+
+            #expect(pasteboard.string(forType: .string) == "mine")
+        }
+
+        // Covers: SCN-UI-007-2
+        @Test func aLateIconIsNotPersonalInPrivateMode() async throws {
+            _ = try await shelf("Plan.pdf")
+            let item = island.store.state.shelf.items[0]
+            let answer = slowDisk()
+            let files = island.presenter.shelfFiles
+            let icon = Task { await files.icon(of: item) }
+            await wait(until: { false }, turns: 5)
+            var settings = IslandSettings()
+            settings.privateMode = true
+
+            island.store.send(.settingsChanged(settings))
+            answer()
+
+            #expect(await icon.value == NSWorkspace.shared.icon(for: .data))
+        }
+
+        // Covers: REQ-SHELF-004
+        @Test func onlyOnePanelOpens() async throws {
+            var panels = 0
+            let (stream, answer) = AsyncStream<Void>.makeStream()
+            island.presenter.shelfFiles.chooseURLs = {
+                panels += 1
+                for await _ in stream {}
+                return []
+            }
+            await island.show(.shelf)
+
+            island.presenter.shelfFiles.choose()
+            island.presenter.shelfFiles.choose()
+            await wait { panels > 0 }
+            await wait(until: { false }, turns: 5)
+            answer.finish()
+            await wait { !island.store.state.awaitingSystemPrompt }
+
+            #expect(panels == 1)
         }
 
         // Covers: REQ-SHELF-004
@@ -147,12 +228,13 @@ extension WindowTests {
             let ids = island.store.state.shelf.items.map(\.id)
             let files = island.presenter.shelfFiles
 
-            #expect(paths(files.urlsToDrag(from: ids[0])) == paths([urls[0], urls[2]]))
-            #expect(paths(files.urlsToDrag(from: ids[1])) == paths([urls[1]]))
+            #expect(await paths(files.urlsToDrag(from: ids[0])) == paths([urls[0], urls[2]]))
+            #expect(await paths(files.urlsToDrag(from: ids[1])) == paths([urls[1]]))
             #expect(DragIconView.operations == [.copy, .link])
 
             try FileManager.default.removeItem(at: urls[2])
-            #expect(files.urlsToDrag(from: ids[0]).isEmpty)
+            #expect(await files.urlsToDrag(from: ids[0]).isEmpty)
+            #expect(island.store.state.shelf.items[2].status == .missing)
         }
 
         // Covers: REQ-SHELF-001

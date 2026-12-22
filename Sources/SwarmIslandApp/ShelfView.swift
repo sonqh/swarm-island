@@ -38,13 +38,13 @@ struct ShelfView: View {
                     }
                 }
             }
-            if let note = shelf.note { ShelfNoteRow(note: note) }
+            if let note = shelf.note { ShelfNoteRow(note: note, isPrivate: isPrivate) }
             if !shelf.removed.isEmpty { removed }
         }
         .foregroundStyle(Theme.text.color)
         .padding(.horizontal, Layout.openSidePadding)
         .padding(.bottom, Layout.openBottomPadding)
-        .onAppear(perform: actions.refresh)
+        .onAppear(perform: actions.open)
     }
 
     private var header: some View {
@@ -99,10 +99,8 @@ struct ShelfView: View {
     }
 
     private var removed: some View {
-        let files = shelf.removed
-        let name = files.count == 1 ? "“\(files[0].shownName(isPrivate: isPrivate))”" : "\(files.count) files"
-        return IslandNote {
-            Text("Removed \(name). The original is unchanged.")
+        IslandNote {
+            Text("Removed \(Shelf.name(of: shelf.removed, isPrivate: isPrivate)). The original is unchanged.")
         } actions: {
             IslandButton("Undo", takesFocus: true) { send(.shelf(.undoRemove)) }
         }
@@ -111,11 +109,12 @@ struct ShelfView: View {
 
 private struct ShelfNoteRow: View {
     let note: Shelf.Note
+    let isPrivate: Bool
 
     var body: some View {
         IslandNote {
             Label {
-                Text(note.detail.isEmpty ? note.title : "\(note.title). \(note.detail)")
+                Text(note.text(isPrivate: isPrivate))
             } icon: {
                 let isDone = note.symbol == .done
                 Image(systemName: isDone ? "checkmark" : "exclamationmark.triangle.fill")
@@ -165,7 +164,7 @@ private struct ShelfRow: View {
                 }
                 .overlay(alignment: .leading) {
                     // Above the button, because only a real view can start a drag.
-                    DragIcon(image: icon, urls: { actions.urlsToDrag(item.id) }, onClick: toggle)
+                    DragIcon(image: icon, urls: { await actions.urlsToDrag(item.id) }, onClick: toggle)
                         .frame(width: Layout.fileIconSize, height: Layout.fileIconSize)
                         .opacity(isAvailable ? 1 : Theme.disabledOpacity)
                         .padding(.leading, Layout.fileIconLeading)
@@ -181,7 +180,8 @@ private struct ShelfRow: View {
             }
         }
         .task(id: IconSource(id: item.id, name: item.name, isPrivate: isPrivate, isAvailable: isAvailable)) {
-            icon = await actions.icon(item) ?? icon
+            let new = await actions.icon(item)
+            if !Task.isCancelled, let new { icon = new }
         }
     }
 

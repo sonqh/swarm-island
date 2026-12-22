@@ -77,14 +77,14 @@ struct ShelfTests {
 
         drop(files(1), to: &state)
         #expect(state.hud == nil)
-        #expect(state.shelf.note?.title == "Shelf is full")
+        #expect(state.shelf.note?.text(isPrivate: false).hasPrefix("Shelf is full. ") == true)
         send(.shelf(.remove([state.shelf.items[0].id])), to: &state)
         #expect(state.shelf.note == nil)
         drop(files(1), to: &state)
         #expect(state.shelf.note == nil)  // The new row says it.
 
         drop([], rejected: 1, to: &state)
-        #expect(state.shelf.note?.title == "Not a file on this Mac")
+        #expect(state.shelf.note?.text(isPrivate: false).hasPrefix("Not a file on this Mac. ") == true)
         send(.back, to: &state)
         #expect(state.shelf.note == nil)
     }
@@ -97,7 +97,7 @@ struct ShelfTests {
         drop(files(1), to: &state)
 
         #expect(state.presentation == .open(.shelf))
-        #expect(state.shelf.note?.title == "Shelf is full")
+        #expect(state.shelf.note?.text(isPrivate: false).hasPrefix("Shelf is full. ") == true)
     }
 
     // Covers: SCN-SHELF-004-2
@@ -202,5 +202,22 @@ struct ShelfTests {
         drop([file("Secret.pdf")], to: &state)
 
         #expect(state.hud?.detail == "PDF file")
+    }
+
+    // Covers: SCN-UI-007-2
+    @Test func privateModeAlsoHidesANameThatIsAlreadyVisible() {
+        var state = state(with: [file("Secret.pdf")], isOpen: true)
+        send(.shelf(.toggled(state.shelf.items[0].id)), to: &state)
+        send(.shelf(.copied), to: &state)
+        #expect(state.shelf.note?.text(isPrivate: false) == "Copied “Secret.pdf”")
+        #expect(state.shelf.note?.text(isPrivate: true) == "Copied “PDF file”")
+
+        send(.escape, to: &state)
+        drop([file("Other.pdf")], to: &state)
+        #expect(state.hud?.detail == "Other.pdf")
+        var settings = IslandSettings()
+        settings.privateMode = true
+        send(.settingsChanged(settings), to: &state)
+        #expect(state.hud == nil)
     }
 }

@@ -8,15 +8,29 @@ import SwarmIslandSystem
 /// when one of them is not available.
 @MainActor
 final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
+    typealias Look = @Sendable ([ShelfItem]) async -> (items: [ShelfItem], urls: [URL])
+
     /// A test replaces the parts that would touch the real Mac.
     var pasteboard = NSPasteboard.general
     var reveal: ([URL]) -> Void = { NSWorkspace.shared.activateFileViewerSelecting($0) }
-    var chooseURLs: () async -> [URL] = ShelfFiles.openPanel
+    var chooseURLs: (() async -> [URL])?
+    /// Reads the disk away from the main thread. The answer can come late or never.
+    var look: Look = { items in
+        await Task.detached {
+            let references = FileReferences()
+            return (references.refresh(items), items.compactMap(references.url))
+        }.value
+    }
 
     private let store: IslandStore
     private let dropTarget: DropTarget
-    private let references = FileReferences()
+    private var openPanel: NSOpenPanel?
     private var picker: NSSharingServicePicker?
+    /// The app that has the keyboard after the island.
+    private var frontApp: NSRunningApplication?
+    /// Counts the openings of the Shelf screen. A late answer belongs to its own visit only.
+    private var visit = 0
+    private var isStopped = false
 
     init(store: IslandStore, dropTarget: DropTarget) {
         self.store = store
@@ -25,110 +39,141 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
 
     var actions: ShelfActions {
         ShelfActions(
-            refresh: { [weak self] in self?.refresh() }, choose: { [weak self] in self?.choose() },
+            open: { [weak self] in self?.shelfOpened() }, choose: { [weak self] in self?.choose() },
             copy: { [weak self] in self?.copySelection() }, share: { [weak self] in self?.share(from: $0) },
             showInFinder: { [weak self] in self?.showInFinder() },
-            urlsToDrag: { [weak self] in self?.urlsToDrag(from: $0) ?? [] },
+            urlsToDrag: { [weak self] in await self?.urlsToDrag(from: $0) ?? [] },
             icon: { [weak self] in await self?.icon(of: $0) })
     }
 
-    func refresh() {
+    func stop() {
+        isStopped = true
+        cancelPrompt()
+    }
+
+    func shelfOpened() {
+        visit += 1
         let items = store.state.shelf.items
         guard !items.isEmpty else { return }
-        Task { [references, weak self] in
-            let fresh = await Task.detached { references.refresh(items) }.value
-            self?.store.send(.shelf(.refreshed(fresh)))
-        }
+        Task { _ = await read(items) }
     }
 
     func choose() {
+        guard !isStopped, !store.state.awaitingSystemPrompt else { return }
         store.send(.promptOpened)
+        frontApp = NSWorkspace.shared.frontmostApplication
         Task { [weak self] in
-            guard let urls = await self?.chooseURLs(), let self else { return }
+            guard let self else { return }
+            let urls = await chooseURLs?() ?? chooseInPanel()
+            guard !isStopped else { return }
+            returnActivation()
             if !urls.isEmpty { dropTarget.add(urls) }
             store.send(.promptClosed(returnsKeyboard: true))
         }
     }
 
     func copySelection() {
-        useSelection { [weak self] urls in
-            guard let self else { return }
+        useSelection { [self] urls in
             pasteboard.clearContents()
             if pasteboard.writeObjects(urls.map { $0 as NSURL }) { store.send(.shelf(.copied)) }
         }
     }
 
     func showInFinder() {
-        useSelection { [weak self] in self?.reveal($0) }
+        useSelection { [self] in reveal($0) }
     }
 
     func share(from view: NSView) {
-        useSelection { [weak self, weak view] urls in
-            guard let self, let view, view.window != nil else { return }
+        useSelection { [self, weak view] urls in
+            guard let view, view.window != nil, !store.state.awaitingSystemPrompt else { return }
             let picker = NSSharingServicePicker(items: urls)
             picker.delegate = self
             self.picker = picker
+            frontApp = NSWorkspace.shared.frontmostApplication
             store.send(.promptOpened)
             picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
         }
     }
 
-    /// No service means that the user closed the picker. A service such as AirDrop has its own window.
+    /// No service means that the user closed the picker, perhaps with a change to another app. That app keeps
+    /// the keyboard. A service such as AirDrop has its own window.
     func sharingServicePicker(
         _ sharingServicePicker: NSSharingServicePicker, didChoose service: NSSharingService?
     ) {
         picker = nil
-        store.send(.promptClosed(returnsKeyboard: service == nil))
+        let isSameApp = NSWorkspace.shared.frontmostApplication == frontApp
+        store.send(.promptClosed(returnsKeyboard: service == nil && isSameApp))
     }
 
-    /// AppKit needs the files at once when a drag begins, so this one reads them on the main thread.
-    func urlsToDrag(from id: ShelfItem.ID) -> [URL] {
+    func cancelPrompt() {
+        openPanel?.cancel(nil)
+        picker?.close()
+        picker = nil
+    }
+
+    /// If its row is selected, all selected files join the drag.
+    func urlsToDrag(from id: ShelfItem.ID) async -> [URL] {
         let shelf = store.state.shelf
-        let items = shelf.selection.contains(id) ? shelf.selected : shelf.items.filter { $0.id == id }
-        let urls = items.compactMap(references.url)
-        return urls.count == items.count ? urls : []
+        return await read(shelf.selection.contains(id) ? shelf.selected : shelf.items.filter { $0.id == id })
     }
 
     /// In Private mode only the general icon of the kind, because a file can have its own picture.
     func icon(of item: ShelfItem) async -> NSImage? {
+        let url = store.state.settings.privateMode ? nil : await look([item]).urls.first
         if store.state.settings.privateMode { return NSWorkspace.shared.icon(for: .data) }
-        guard let url = await Task.detached(operation: { [references] in references.url(of: item) }).value
-        else { return nil }
-        return NSWorkspace.shared.icon(forFile: url.path)
+        return url.map { NSWorkspace.shared.icon(forFile: $0.path) }
     }
 
     private func useSelection(_ use: @escaping @MainActor ([URL]) -> Void) {
-        let items = store.state.shelf.selected
-        guard !items.isEmpty else { return }
-        Task { [references, weak self] in
-            let (fresh, urls) = await Task.detached {
-                (references.refresh(items), items.compactMap(references.url))
-            }.value
-            self?.store.send(.shelf(.refreshed(fresh)))
-            if urls.count == items.count { use(urls) }
+        let (visit, selected) = (visit, store.state.shelf.selected)
+        guard !isStopped, !selected.isEmpty else { return }
+        Task { [weak self] in
+            guard let urls = await self?.read(selected), let self, !isStopped, !urls.isEmpty else { return }
+            // The user can have closed the island or changed the selection during a slow answer.
+            guard visit == self.visit, store.state.presentation == .open(.shelf),
+                store.state.shelf.selected.map(\.id) == selected.map(\.id)
+            else { return }
+            use(urls)
         }
     }
 
-    /// It takes the keyboard without making this app active, so the previous app gets it back later.
-    private static func openPanel() async -> [URL] {
+    /// Updates the rows. Empty when one of the files is not available.
+    private func read(_ items: [ShelfItem]) async -> [URL] {
+        let (fresh, urls) = await look(items)
+        guard !isStopped else { return [] }
+        store.send(.shelf(.refreshed(fresh)))
+        return urls.count == items.count ? urls : []
+    }
+
+    private func chooseInPanel() async -> [URL] {
         let panel = NSOpenPanel()
+        // It takes the keyboard without making this app active, as the island does.
         panel.styleMask.insert(.nonactivatingPanel)
         panel.level = .modalPanel
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = true
         panel.prompt = "Add to Shelf"
+        openPanel = panel
+        defer { openPanel = nil }
         return await panel.begin() == .OK ? panel.urls : []
+    }
+
+    /// The panel can still have made this app active. The previous app must hear the keys after the island.
+    private func returnActivation() {
+        guard NSRunningApplication.current.isActive, let frontApp, frontApp != .current else { return }
+        NSApp.yieldActivation(to: frontApp)
+        frontApp.activate(from: .current)
     }
 }
 
 /// What the Shelf screen can ask for.
 struct ShelfActions {
-    var refresh: () -> Void = {}
+    var open: () -> Void = {}
     var choose: () -> Void = {}
     var copy: () -> Void = {}
     /// The picker opens at this view.
     var share: (NSView) -> Void = { _ in }
     var showInFinder: () -> Void = {}
-    var urlsToDrag: (ShelfItem.ID) -> [URL] = { _ in [] }
+    var urlsToDrag: (ShelfItem.ID) async -> [URL] = { _ in [] }
     var icon: (ShelfItem) async -> NSImage? = { _ in nil }
 }
