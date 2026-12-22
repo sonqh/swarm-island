@@ -8,13 +8,20 @@ struct IslandView: View {
     let camera: CGSize
     let screen: CGSize
     var largerText = false
+    /// A new number is a new drawing to move to. `onSettled` answers it when the shape has its new size.
+    var revision = 0
+    /// Replaces the setting of macOS in a test.
+    var reducesMotion: Bool?
     var onClick: () -> Void = {}
     var onSettings: () -> Void = {}
+    var onSettled: @MainActor () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// What the shape shows now. It follows `presentation` with the motion.
+    @State private var drawn: Presentation?
 
     var body: some View {
-        let mode = Layout.mode(for: presentation)
+        let mode = Layout.mode(for: drawn ?? presentation)
         let width = Layout.size(
             for: mode, camera: camera, screen: screen, contentHeight: 0, largerText: largerText
         ).width
@@ -26,7 +33,28 @@ struct IslandView: View {
             .frame(width: width)
             .background(Theme.background.color)
             .clipShape(shape)
-            .animation(Theme.motion(opening: mode != .idle, reduceMotion: reduceMotion), value: mode)
+            .onAppear { drawn = presentation }
+            .onChange(of: Drawing(presentation: presentation, revision: revision)) { _, next in
+                move(to: next.presentation)
+            }
+    }
+
+    private struct Drawing: Equatable {
+        let presentation: Presentation
+        let revision: Int
+    }
+
+    /// The completion also comes without motion, at once.
+    private func move(to next: Presentation) {
+        let animation = Theme.motion(
+            opening: Layout.mode(for: next) != .idle, reduceMotion: reducesMotion ?? reduceMotion)
+        let settled = onSettled
+        withAnimation(animation) {
+            drawn = next
+        } completion: {
+            // Later, because a window must not change its size while SwiftUI updates the view.
+            Task { @MainActor in settled() }
+        }
     }
 
     @ViewBuilder

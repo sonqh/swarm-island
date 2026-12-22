@@ -6,6 +6,8 @@ struct HomeView: View {
     var largerText = false
     var onSettings: () -> Void = {}
 
+    @FocusState private var settingsHasFocus: Bool
+
     var body: some View {
         VStack(spacing: Layout.sectionSpacing) {
             nothingNeedsYou
@@ -19,7 +21,16 @@ struct HomeView: View {
                 .font(Theme.font(.tile, largerText: largerText))
                 .foregroundStyle(Theme.text.color)
             }
-            .buttonStyle(TileButtonStyle())
+            .buttonStyle(TileButtonStyle(isFocused: settingsHasFocus))
+            // A button takes the keyboard only with Keyboard navigation on. REQ-UI-006 has no such condition.
+            .focusable(interactions: .edit)
+            .focused($settingsHasFocus)
+            .focusEffectDisabled()
+            .onKeyPress(keys: [.space, .return], phases: .down) { _ in
+                onSettings()
+                return .handled
+            }
+            .onAppear { settingsHasFocus = true }
         }
         .padding(.horizontal, Layout.openSidePadding)
         .padding(.bottom, Layout.openBottomPadding)
@@ -50,14 +61,16 @@ struct HomeView: View {
 
 /// A tile of the grid. It shows the pointer, the keyboard focus and, with Increase Contrast, a border.
 private struct TileButtonStyle: ButtonStyle {
+    let isFocused: Bool
+
     func makeBody(configuration: Configuration) -> some View {
-        Tile(configuration: configuration)
+        Tile(configuration: configuration, isFocused: isFocused)
     }
 
     private struct Tile: View {
         let configuration: Configuration
+        let isFocused: Bool
 
-        @Environment(\.isFocused) private var isFocused
         @Environment(\.colorSchemeContrast) private var contrast
         @State private var isHovered = false
 

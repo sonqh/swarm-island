@@ -1,5 +1,33 @@
-// An executable target needs an entry point to link. Task 003/2.2 writes the real one.
+// Implements: REQ-UI-001
+import AppKit
+import SwarmIslandCore
+import SwarmIslandSystem
+
 @main
 enum AppMain {
-    static func main() {}
+    @MainActor
+    static func main() {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        // `NSApplication` holds its delegate weakly.
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}
+
+/// Connects the store, the panel and the screens.
+@MainActor
+private final class AppDelegate: NSObject, NSApplicationDelegate {
+    private lazy var store: IslandStore = IslandStore(
+        state: IslandState(), time: SystemTime(), scheduler: SystemScheduler()
+    ) { [weak self] in
+        self?.presenter.perform($0)
+    }
+    private lazy var presenter: PanelPresenter = PanelPresenter(
+        store: store, panel: IslandPanel(), displays: Displays())
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        _ = presenter
+    }
 }
