@@ -7,7 +7,7 @@ import SwarmIslandSystem
 /// Uses the files on Shelf. It looks at the selected files again just before each use, and nothing happens
 /// when one of them is not available.
 @MainActor
-final class ShelfFiles: NSObject, NSSharingServicePickerDelegate {
+final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
     /// A test replaces the parts that would touch the real Mac.
     var pasteboard = NSPasteboard.general
     var reveal: ([URL]) -> Void = { NSWorkspace.shared.activateFileViewerSelecting($0) }
