@@ -35,7 +35,10 @@ struct NextListTests {
 
     // Covers: SCN-HOME-001-2
     @Test func aMeetingAboutToStartComesBeforeARequest() {
-        #expect(ids([item("task:1", .request, 1), item("meeting:m", .meetingSoon, 119)]) == ["meeting:m", "task:1"])
+        #expect(
+            ids([item("task:1", .request, 1), item("meeting:m", .meetingSoon, 119)]) == [
+                "meeting:m", "task:1",
+            ])
     }
 
     // Covers: REQ-HOME-001
@@ -56,7 +59,8 @@ struct NextListTests {
     // The order of a result is its negative end time.
     // Covers: REQ-HOME-001
     @Test func theNewestResultComesFirst() {
-        #expect(ids([item("task:old", .result, -10), item("task:new", .result, -20)]) == ["task:new", "task:old"])
+        #expect(
+            ids([item("task:old", .result, -10), item("task:new", .result, -20)]) == ["task:new", "task:old"])
     }
 
     // Covers: SCN-HOME-001-3

@@ -23,7 +23,8 @@ public enum IslandReducer {
     /// What each feature offers to Next. The first feature with an item is Meetings.
     private static func candidates(_ state: IslandState) -> [NextItem] { [] }
 
-    private static func handle(_ state: inout IslandState, _ event: IslandEvent, now: Date) -> [IslandEffect] {
+    private static func handle(_ state: inout IslandState, _ event: IslandEvent, now: Date) -> [IslandEffect]
+    {
         settle(&state, now: now)
 
         switch event {
