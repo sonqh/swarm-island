@@ -50,6 +50,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+        // macOS can refuse to activate the app. Then the window must still be in front.
+        window.orderFrontRegardless()
     }
 
     func stop() {

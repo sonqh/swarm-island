@@ -158,6 +158,11 @@ extension WindowTests {
             harness.app.presenter.onSettings()
 
             let window = harness.app.settingsWindow.window
+            #expect(!harness.app.panel.isKeyWindow)
+            // macOS lets an app become active only after a click of the user. This stands in for it.
+            NSApp.activate(ignoringOtherApps: true)
+            await wait(until: { NSRunningApplication.current.isActive })
+            #expect(NSRunningApplication.current.isActive)
             await wait(until: { window.isKeyWindow })
             #expect(window.isKeyWindow)
             #expect(harness.app.store.state.presentation == .closed)
