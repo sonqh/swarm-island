@@ -53,10 +53,12 @@ final class MenuBarItem: NSObject {
         NSStatusBar.system.removeStatusItem(statusItem)
     }
 
-    /// A press by VoiceOver has no mouse event and counts as a click.
+    /// A press by VoiceOver has no mouse event of its own and counts as a click.
     func click(_ event: NSEvent?) {
         guard !isStopped else { return }
-        let isSecondary = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
+        let isSecondary =
+            event?.type == .rightMouseUp
+            || event?.type == .leftMouseUp && event?.modifierFlags.contains(.control) == true
         guard isSecondary else { return store.send(.clicked) }
         if let showMenu {
             showMenu(menu())

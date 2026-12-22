@@ -33,6 +33,8 @@ final class PanelPresenter {
     private var placement = IslandSettings.Placement.automatic
     /// Counts the drawings. The end of a motion counts only when no later drawing exists.
     private var revision = 0
+    /// The last drawing whose motion ended.
+    private var settledRevision = 0
     private var isStopped = false
 
     var island: IslandView { view.rootView.island }
@@ -102,7 +104,11 @@ final class PanelPresenter {
         guard
             store.state.presentation != island.presentation
                 || store.state.settings.largerText != island.largerText
-        else { return }
+        else {
+            // The island opened and closed before this turn, so no motion will end and hide the panel.
+            if settledRevision == revision { hideClosedIsland() }
+            return
+        }
         if let place {
             // Large enough for the old and the new shape, until the motion ends.
             let next = size(of: islandView(at: place), at: place)
@@ -153,13 +159,14 @@ final class PanelPresenter {
         if placement == .automatic, let camera = Layout.usableCamera(geometry) {
             return .camera(camera, screen: geometry.screen)
         }
+        let menuBarHeight = geometry.camera?.height ?? Layout.menuBarHeight
         // macOS can hide the entry when the menu bar is full. Then use the middle of the menu bar.
         return .menuBar(
             anchor()
                 ?? MenuBarItem.Anchor(
                     entry: CGRect(
-                        x: geometry.screen.midX, y: geometry.screen.maxY - Layout.menuBarHeight, width: 0,
-                        height: Layout.menuBarHeight),
+                        x: geometry.screen.midX, y: geometry.screen.maxY - menuBarHeight, width: 0,
+                        height: menuBarHeight),
                     screen: geometry.screen))
     }
 
@@ -167,6 +174,12 @@ final class PanelPresenter {
     private func hidesClosedIsland(at place: Place) -> Bool {
         guard case .menuBar = place else { return false }
         return store.state.presentation == .closed
+    }
+
+    private func hideClosedIsland() {
+        guard let place, hidesClosedIsland(at: place), panel.isVisible else { return }
+        panel.hide()
+        endHover()
     }
 
     private func draw() {
@@ -184,13 +197,10 @@ final class PanelPresenter {
     /// The shape has its new size, so the window can take it too.
     private func settled(_ drawing: Int) {
         guard !isStopped, drawing == revision, let place else { return }
+        settledRevision = drawing
         // The state can be newer than the drawing, so take the size of what the shape shows.
         if case .menuBar = place, island.presentation == .closed {
-            if hidesClosedIsland(at: place) {
-                panel.hide()
-                endHover()
-            }
-            return
+            return hideClosedIsland()
         }
         let frame = place.frame(for: size(of: island, at: place))
         guard frame != panel.frame else { return }
