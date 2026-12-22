@@ -131,7 +131,7 @@ extension WindowTests {
             let harness = OpenIsland()
             defer { harness.presenter.stop() }
             await harness.show(.customTimer)
-            #expect(harness.isEnabled("Start 15 min") == true, "\(accessibilityOutline(of: harness.panel.contentView!))")
+            #expect(harness.isEnabled("Start 15 min") == true)
 
             try harness.press("0", code: 29)
             await wait { harness.isEnabled("Start") != nil }
@@ -194,13 +194,11 @@ extension WindowTests {
             harness.time.advance(by: .seconds(300))
             await wait { harness.texts.contains("Dismiss") }
             await wait(until: { false }, turns: 10)
-            #expect(
-                harness.store.state.timer?.phase == .finished(at: harness.time.now),
-                "\(String(describing: harness.panel.firstResponder)) \(accessibilityOutline(of: harness.panel.contentView!))")
+            #expect(harness.store.state.timer?.phase == .finished(at: harness.time.now))
             #expect(!harness.texts.contains("Start break"))
             try harness.press(" ", code: 49)
             await wait { harness.store.state.timer == nil }
-            #expect(harness.store.state.timer == nil, "\(harness.store.state.presentation) \(harness.panel.isKeyWindow) \(String(describing: harness.panel.firstResponder))")
+            #expect(harness.store.state.timer == nil)
         }
     }
 }

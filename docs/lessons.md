@@ -28,6 +28,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | The shortcut tests failed because the built app was still running and held the keys | 003/2.6 | judgment | Quit the app of this checkout before `scripts/test.sh` |
 | The new rule `stop-test` also refused `stop()` in a protocol, which change 005 needs | PR 12 | test | `scripts/lint-rules.test.mjs` |
 | A test took the first running app as the other app. That was the lock screen, and closing the window really activated it. | PR 10 | test | `Tests/SwarmIslandAppTests/SettingsTests.swift` checks that the lock screen never gets the keyboard back |
+| A test found no text on the island, because SwiftUI builds its accessibility elements only for an assistive app | 004/2.2 | test | `Tests/SwarmIslandAppTests/AccessibilityTree.swift` |
 
 ## How to read a row
 

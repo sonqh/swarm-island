@@ -9,7 +9,7 @@ struct IslandButton<Label: View>: View {
 
     var look = Look.bordered
     var isLarge = false
-    /// Takes the keyboard when it appears. One control of a screen has this.
+    /// Takes the keyboard when it appears or when it becomes the first control. One control of a screen has this.
     var takesFocus = false
     let action: () -> Void
     @ViewBuilder let label: Label
@@ -28,7 +28,7 @@ struct IslandButton<Label: View>: View {
                 action()
                 return .handled
             }
-            .onAppear { if takesFocus { isFocused = true } }
+            .onChange(of: takesFocus, initial: true) { if takesFocus { isFocused = true } }
     }
 }
 

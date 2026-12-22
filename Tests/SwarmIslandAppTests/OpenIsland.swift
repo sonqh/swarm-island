@@ -30,6 +30,7 @@ final class OpenIsland {
     init() {
         _ = NSApplication.shared  // CI has no running app.
         NSApp.setActivationPolicy(.accessory)
+        turnOnAccessibility()
         _ = presenter
         store.send(.clicked)
     }
