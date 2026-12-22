@@ -463,15 +463,13 @@ extension WindowTests {
         func theFirstControlTakesTheKeyboardOnOpen(characters: String, code: UInt16) async throws {
             let harness = Harness()
             defer { harness.stop() }
-            var presses = 0
-            harness.presenter.onSettings = { presses += 1 }
             harness.send(.clicked)
             await settle()
 
             harness.panel.sendEvent(try keyDown(characters, code: code))
-            await wait { presses > 0 }
+            await wait { harness.store.state.presentation == .open(.timer) }
 
-            #expect(presses == 1)
+            #expect(harness.store.state.presentation == .open(.timer))
         }
 
         // A closing view can still exist when the island opens again.
@@ -480,8 +478,6 @@ extension WindowTests {
         func theFirstControlTakesTheKeyboardAgain(afterTheEndOfClosing: Bool) async throws {
             let harness = Harness()
             defer { harness.stop() }
-            var presses = 0
-            harness.presenter.onSettings = { presses += 1 }
             harness.send(.clicked)
             await settle()
             harness.send(.escape)
@@ -490,9 +486,9 @@ extension WindowTests {
             harness.send(.clicked)
             await settle()
             harness.panel.sendEvent(try keyDown(" ", code: 49))
-            await wait { presses > 0 }
+            await wait { harness.store.state.presentation == .open(.timer) }
 
-            #expect(presses == 1)
+            #expect(harness.store.state.presentation == .open(.timer))
         }
 
         // Covers: SCN-UI-006-2
