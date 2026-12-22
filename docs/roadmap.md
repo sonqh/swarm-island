@@ -6,7 +6,7 @@ Each step is one change in `openspec/changes/`. The step works alone, and the ow
 
 | Step | The user can | It is done when |
 | --- | --- | --- |
-| [003 App shell](../openspec/changes/003-app-shell/proposal.md) | Open and close a quiet island, with the keyboard or the pointer | Typing returns to the previous app and 30 idle minutes stay in budget |
+| [003 App shell](../openspec/changes/archive/2026-12-22-003-app-shell/proposal.md) | Open and close a quiet island, with the keyboard or the pointer | Typing returns to the previous app and 30 idle minutes stay in budget |
 | [004 Everyday](../openspec/changes/004-everyday/proposal.md) | Join a meeting, time a focus session, carry files | Each feature passes its check on the Mac with all others on |
 | [005 Now playing](../openspec/changes/005-now-playing/proposal.md) | Pause YouTube in Edge or Chrome from Home | Ten of ten pauses work in both browsers |
 | [006 Direct release](../openspec/changes/006-direct-release/proposal.md) | Download a signed app from GitHub | A second Mac opens it without a warning, and the owner used it for five workdays |
