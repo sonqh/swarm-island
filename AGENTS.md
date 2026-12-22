@@ -12,7 +12,7 @@ Run all commands from the repository root.
 | Read everything a task needs | `npx -y spec-ctx@0.8.0 context 003/1.1` |
 | Run one test suite | `bash scripts/test.sh --filter ReducerTests` |
 | Run all tests | `bash scripts/test.sh` |
-| Build and check the app | `bash scripts/app.sh --check` (after task 003/2.3) |
+| Build and check the app | `bash scripts/app.sh --check` |
 | Format Swift in a cloud session | `node scripts/hosted-mac.mjs format` |
 | Test the project rules | `node scripts/lint-rules.mjs` |
 | Test the plan and the links | `npx -y spec-ctx@0.8.0 gate --strict` |

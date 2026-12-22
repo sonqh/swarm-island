@@ -40,6 +40,8 @@ const violations = [
   ['terminal-input', 'Sources/SwarmIslandSystem/A.swift', 'let source = "tell application id \\"com.apple.Terminal\\" to do script \\"ls\\""'],
   ['test-library', 'Tests/SwarmIslandCoreTests/A.swift', 'import XCTest'],
   ['test-wait', 'Tests/SwarmIslandCoreTests/A.swift', 'try await Task.sleep(for: .seconds(1))'],
+  ['test-focus', 'Tests/SwarmIslandAppTests/A.swift', '#expect(!NSApp.isActive)'],
+  ['test-focus', 'Tests/SwarmIslandAppTests/A.swift', 'NSApp.activate(ignoringOtherApps: true)'],
 ]
 for (const [rule, path, line] of violations) {
   test(`${rule} rejects: ${line}`, () => {
@@ -65,6 +67,34 @@ test('an exception needs a reason and covers only its rule', () => {
   assert.equal(lint({ [at]: `// rule-ok: timer 250 ms limit of one connection, 007/D5\n${wait}\n` }).status, 0)
   assert.match(lint({ [at]: `${wait} // rule-ok: timer yes\n` }).errors, /needs a reason/)
   assert.equal(lint({ [at]: `// rule-ok: clock 250 ms limit of one connection\n${wait}\n` }).status, 1)
+})
+
+test('a suite with a real window needs the common parent', () => {
+  const at = 'Tests/SwarmIslandAppTests/MenuBarTests.swift'
+  const harness = 'private final class Harness {\n    let panel = IslandPanel()\n}\n'
+  const suite = '@MainActor @Suite(.serialized)\nstruct MenuBarTests {\n    @Test func a() {}\n}\n'
+  assert.match(lint({ [at]: harness + suite }).errors, /MenuBarTests\.swift:6  window-suite/)
+  assert.equal(lint({ [at]: `${harness}extension WindowTests {\n${suite.replace(/^(?=.)/gm, '    ')}}\n` }).status, 0)
+  assert.equal(lint({ [at]: suite }).status, 0)
+})
+
+test('a type with stop() needs a test that uses it afterwards', () => {
+  const source = { 'Sources/SwarmIslandApp/SettingsWindow.swift': 'final class SettingsWindow: NSObject {\n    func stop() { window.close() }\n}\n' }
+  const body = (...lines) => ({ ...source, 'Tests/SwarmIslandAppTests/A.swift': ['// Stopped: SettingsWindow', '@Test func a() {', ...lines, '}', ''].join('\n') })
+  assert.match(lint(source).errors, /SettingsWindow\.swift:2  stop-test  .*uses SettingsWindow again/)
+  assert.match(lint(body('harness.stop()', '#expect(!window.isVisible)')).errors, /stop-test/)
+  assert.match(lint(body('defer { harness.stop() }', 'settings.show()', '#expect(true)')).errors, /stop-test/)
+  assert.equal(lint(body('harness.stop()', 'settings.show()', '#expect(!window.isVisible)')).status, 0)
+})
+
+test('stop() in a protocol needs no test, but a type after it does', () => {
+  const at = 'Sources/SwarmIslandSystem/MediaSource.swift'
+  const source = 'public protocol MediaSource: AnyObject, Sendable {\n    func stop() async\n}\n'
+  const adapter = 'final class MediaAdapter: MediaSource {\n    func stop() async {}\n}\n'
+  assert.equal(lint({ [at]: source }).status, 0)
+  const { errors } = lint({ [at]: source + adapter + source })
+  assert.match(errors, /MediaSource\.swift:5  stop-test  .*uses MediaAdapter again/)
+  assert.equal(errors.match(/stop-test/g).length, 1)
 })
 
 test('a blank line inside a design decision is found', () => {

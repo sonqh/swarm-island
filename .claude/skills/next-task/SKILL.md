@@ -23,7 +23,7 @@ Do these steps in order. Do one task only.
 5. **Build.** Write the smallest code that satisfies every rule in the context, not only the tests. Do not add an option, a setting or an abstraction that no decision names. Do not touch other files.
 6. **Test.** Run the `Verify` command, `bash scripts/test.sh` and `node scripts/lint-rules.mjs`.
    - For a view, open the new images in `.build/snapshots/` and name each difference from the prototype.
-   - If the skill `verify-app` exists and a path of the user changed, drive the app. Update its feature file in this task.
+   - If a path of the user changed, drive the app with the skill `verify-app`. Update its feature file in this task.
    - If two fixes for the same failure did not work, write down what both assumed. Test that assumption directly before a third fix.
    - If the task needs a Mac that you cannot see and control, write the record with the exact steps and the result `Pending`. Then give the list to the owner and stop.
 7. **Review.** Read `git diff` once as a stranger. Compare each rule of the named decisions with the code. Remove leftovers. Ask the `reviewer` agent if the task touches focus, privacy, files, processes or the network.

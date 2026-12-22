@@ -244,6 +244,7 @@ extension WindowTests {
         }
 
         // Covers: REQ-UI-010
+        // Stopped: AppDelegate, SettingsWindow
         @Test func afterStopNothingRegistersOrOpens() throws {
             let harness = try Harness()
             harness.app.stop()

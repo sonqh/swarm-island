@@ -71,6 +71,7 @@ struct SystemEventsTests {
 
     // `SystemEvents` has no check of its own here, so an observer that stays would send its event.
     // Covers: SCN-RES-001-2
+    // Stopped: SystemEvents
     @Test func afterStopNoSubscriptionIsLeft() {
         let harness = Harness()
         harness.events.stop()

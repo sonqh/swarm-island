@@ -48,6 +48,12 @@ test('a gap counts only with the flag and a reason', () => {
   assert.equal(check(gap.replace('No event in version 1.2', ''), '--allow-gaps', 'a').status, 1)
 })
 
+test('a check by the owner passes only with the words of the owner', () => {
+  const row = seen => head + `| a | The owner locks the Mac | ${seen} | Pass |\n`
+  assert.match(check(row('The owner reported that it looks good: the island was closed.'), 'a').errors, /a: quote the words/)
+  assert.equal(check(row('The answer was "look good", without further detail.'), 'a').status, 0)
+})
+
 test('a call without keys is a usage error', () => {
   assert.equal(check(head).status, 2)
 })

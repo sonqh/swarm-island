@@ -561,6 +561,7 @@ extension WindowTests {
         }
 
         // Covers: SCN-RES-001-2
+        // Stopped: PanelPresenter
         @Test func aStoppedPresenterNoLongerAnswers() async {
             let harness = Harness()
             harness.presenter.stop()
