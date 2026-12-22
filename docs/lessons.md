@@ -12,7 +12,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | A log filter lost the compiler error, because the compiler prints colors | PR 7 | test | `scripts/hosted-mac.test.mjs` |
 | Tests of a rule table missed the states that a row leaves out | 003/1.2 | judgment | For each row, send its event also in a state that the row excludes |
 | A test proved the focus with its own help: `NSApp.isActive` is true while the panel is key, and `NSApp.activate` stood in for a click. So Settings got no keyboard after the shortcut. | 003/2.2, 003/3.2 | lint | `scripts/lint-rules.mjs`, rule `test-focus` |
-| A stopped object still answered one of its methods | 003/2.2 | judgment | After `stop()`, call each method of the object in a test |
+| A stopped object still answered one of its methods | 003/2.2, 003/3.2 | lint | `scripts/lint-rules.mjs`, rule `stop-test` |
 | The plan expected macOS to refuse a shortcut of another app, but it refuses only when both apps ask exclusively | 003/2.4 | judgment | Try a claim about macOS between two processes before a design depends on it |
 | Two serialized suites ran at the same time and took the keyboard from each other | 003/2.5 | lint | `scripts/lint-rules.mjs`, rule `window-suite` |
 | A flag in the object hid a callback that stayed registered, so the test of its removal proved nothing | 003/2.4, 003/3.1 | test | `Tests/SwarmIslandSystemTests/ShortcutTests.swift` and `Tests/SwarmIslandSystemTests/SystemEventsTests.swift` see the callback itself |

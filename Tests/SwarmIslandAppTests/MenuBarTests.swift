@@ -244,6 +244,7 @@ extension WindowTests {
         }
 
         // Covers: SCN-RES-001-2
+        // Stopped: MenuBarItem
         @Test func aStoppedEntryNoLongerAnswers() throws {
             let harness = Harness()
             let menu = harness.item.menu()

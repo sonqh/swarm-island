@@ -11,7 +11,7 @@ paths:
 - Get the time from `TimeSource` and wait with `WakeScheduler`. An adapter may limit one running operation with one cancellable `Task.sleep`, if a decision names that limit.
 - Put layout numbers in `Layout.swift`.
 - Put each macOS call behind a small protocol in System, with one real and one fake version. Do not add a protocol for a type that has only one version.
-- Give each observer, process and file handle a `stop()` and test it.
+- Give each observer, process and file handle a `stop()`.
 - Mark a type with `// Implements: REQ-…` and a test with `// Covers: SCN-…`.
 - Use Swift Testing. Name a suite as in the `--filter` of the task. Pass several inputs with `@Test(arguments:)`.
 - Do not use a forced unwrap.

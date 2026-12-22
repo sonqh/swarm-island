@@ -78,6 +78,15 @@ test('a suite with a real window needs the common parent', () => {
   assert.equal(lint({ [at]: suite }).status, 0)
 })
 
+test('a type with stop() needs a test that uses it afterwards', () => {
+  const source = { 'Sources/SwarmIslandApp/SettingsWindow.swift': 'final class SettingsWindow: NSObject {\n    func stop() { window.close() }\n}\n' }
+  const body = (...lines) => ({ ...source, 'Tests/SwarmIslandAppTests/A.swift': ['// Stopped: SettingsWindow', '@Test func a() {', ...lines, '}', ''].join('\n') })
+  assert.match(lint(source).errors, /SettingsWindow\.swift:2  stop-test  .*uses SettingsWindow again/)
+  assert.match(lint(body('harness.stop()', '#expect(!window.isVisible)')).errors, /stop-test/)
+  assert.match(lint(body('defer { harness.stop() }', 'settings.show()', '#expect(true)')).errors, /stop-test/)
+  assert.equal(lint(body('harness.stop()', 'settings.show()', '#expect(!window.isVisible)')).status, 0)
+})
+
 test('a blank line inside a design decision is found', () => {
   const at = 'openspec/changes/003-x/design.md'
   const whole = '## Decisions\n\n- D1 **A.** Text.\n  ```swift\n  let a = 1\n  let b = 2\n  ```\n- D2 **B.** Text.\n\n## Risks\n\n- Text\n'

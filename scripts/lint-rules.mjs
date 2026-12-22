@@ -65,6 +65,33 @@ function checkSwift(file, text) {
     }
   })
   if (/^Tests\//.test(file)) checkWindowSuite(file, lines)
+  if (app.test(file)) checkStop(file, lines)
+}
+
+// A stopped object that still answers can open a window or register keys while the app quits.
+function checkStop(file, lines) {
+  let type = ''
+  lines.forEach((line, index) => {
+    type = line.match(/^(?:\S.*\s)?(?:struct|class|actor|extension)\s+(\w+)/)?.[1] ?? type
+    if (!/^\s+(?:public\s+)?func stop\(\)/.test(line) || stoppedTypes().has(type)) return
+    report(file, index + 1, 'stop-test', `write a test that calls \`stop()\`, then uses ${type} again and expects no effect. Put \`// Stopped: ${type}\` above it`)
+  })
+}
+
+// The types named by `// Stopped: A, B` above a test that does something between `stop()` and its first `#expect`.
+let stopped
+function stoppedTypes() {
+  if (stopped) return stopped
+  stopped = new Set()
+  for (const file of walk('Tests').filter(name => name.endsWith('.swift'))) {
+    for (const part of readFileSync(join(root, file), 'utf8').split(/^(?=\s*\/\/ Stopped: )/m).filter(text => /^\s*\/\/ Stopped: /.test(text))) {
+      const test = part.split(/^\s*@Test\b/m)[1] ?? ''
+      const after = test.replace(/^\s*(?:defer\b|\/\/).*$/gm, '').split(/\.stop\(\)/).slice(1).join('')
+      if (!/\w\(/.test(after.split('#expect')[0]) || !after.includes('#expect')) continue
+      for (const name of part.match(/\/\/ Stopped: (.+)/)[1].split(',')) stopped.add(name.trim())
+    }
+  }
+  return stopped
 }
 
 // Two suites with a real window run at the same time and take the keyboard from each other, also when each is serialized.

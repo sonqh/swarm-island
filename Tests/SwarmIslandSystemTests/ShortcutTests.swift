@@ -78,6 +78,7 @@ struct ShortcutTests {
     }
 
     // Covers: SCN-RES-001-2
+    // Stopped: Shortcut
     @Test func stopReleasesTheKeys() {
         let keys = FakeHotKeys()
         var presses = 0
