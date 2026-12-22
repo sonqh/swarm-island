@@ -344,21 +344,26 @@ struct PanelTests {
         #expect(!harness.panel.canBecomeKey)
     }
 
-    // The panel is key only while the island is open, and the app never becomes the active one.
+    // `NSApp.isActive` is true while the panel is key, also when another app is in front. So ask macOS
+    // which app is active. It answers in a later turn of the run loop.
     // Covers: SCN-UI-006-1
-    @Test func thePanelGivesTheKeyboardUpOnEscape() throws {
+    @Test func thePanelGivesTheKeyboardUpOnEscape() async throws {
         let harness = Harness()
         defer { harness.stop() }
+        let app = NSRunningApplication.current
 
         harness.send(.clicked)
         #expect(harness.panel.isKeyWindow)
-        #expect(!NSApp.isActive)
+        await settle()
+        #expect(!app.isActive)
+        #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier != app.processIdentifier)
 
         harness.panel.sendEvent(try keyDown("\u{1b}", code: 53))
-
         #expect(!harness.panel.isKeyWindow)
         #expect(harness.panel.isVisible)
-        #expect(!NSApp.isActive)
+        await settle()
+        #expect(!app.isActive)
+        #expect(NSWorkspace.shared.frontmostApplication?.processIdentifier != app.processIdentifier)
     }
 
     // Covers: REQ-UI-006
@@ -516,45 +521,5 @@ struct PanelTests {
         #expect(harness.store.state.hoverDeadline == nil)
         harness.time.advance(by: .milliseconds(180))
         #expect(harness.store.state.presentation == .closed)
-    }
-}
-
-@MainActor
-private func probe(_ step: String, _ panel: IslandPanel) {
-    let front = NSWorkspace.shared.frontmostApplication
-    print(
-        "PROBE \(step): isActive=\(NSApp.isActive) isKey=\(panel.isKeyWindow) "
-            + "keyIsPanel=\(NSApp.keyWindow === panel) runningActive=\(NSRunningApplication.current.isActive) "
-            + "front=\(front?.processIdentifier ?? -1) \(front?.localizedName ?? "nil") "
-            + "me=\(NSRunningApplication.current.processIdentifier) policy=\(NSApp.activationPolicy().rawValue)")
-}
-
-extension PanelTests {
-    @Test func probeActivation() async throws {
-        let harness = Harness()
-        defer { harness.stop() }
-        for round in 1...2 {
-            await settle()
-            probe("\(round) before open", harness.panel)
-            harness.send(.clicked)
-            probe("\(round) after open", harness.panel)
-            await settle()
-            probe("\(round) open and settled", harness.panel)
-            harness.panel.sendEvent(try keyDown("\u{1b}", code: 53))
-            probe("\(round) after escape", harness.panel)
-            await settle()
-            probe("\(round) escape and settled", harness.panel)
-        }
-        // Does the system view change at all when this process asks to be active?
-        harness.send(.clicked)
-        NSApp.activate()
-        await settle()
-        probe("control activate()", harness.panel)
-        NSApp.activate(ignoringOtherApps: true)
-        await settle()
-        probe("control activate(ignoringOtherApps:)", harness.panel)
-        NSApp.deactivate()
-        await settle()
-        probe("control deactivate()", harness.panel)
     }
 }
