@@ -430,9 +430,16 @@ struct PanelTests {
     }
 
     // Covers: SCN-UI-003-5
-    @Test(arguments: [DisplayGeometry(screen: display, camera: nil), nil])
-    func withoutACameraThePanelStaysHidden(geometry: DisplayGeometry?) {
-        let harness = Harness(geometry)
+    @Test func withoutACameraTheClosedIslandIsInvisible() {
+        let harness = Harness(DisplayGeometry(screen: display, camera: nil))
+        defer { harness.stop() }
+
+        #expect(!harness.panel.isVisible)
+    }
+
+    // Covers: SCN-UI-003-1
+    @Test func withoutAScreenThePanelStaysHidden() {
+        let harness = Harness(nil)
         defer { harness.stop() }
         #expect(!harness.panel.isVisible)
 
@@ -470,6 +477,21 @@ struct PanelTests {
 
         #expect(!harness.panel.isVisible)
         #expect(!harness.panel.canBecomeKey)
+    }
+
+    // Covers: REQ-UI-003
+    @Test func thePlacementMenuBarHidesTheClosedIslandAtTheCamera() {
+        let harness = Harness()
+        defer { harness.stop() }
+        var settings = IslandSettings()
+        settings.placement = .menuBar
+
+        harness.send(.settingsChanged(settings))
+        #expect(!harness.panel.isVisible)
+
+        harness.send(.settingsChanged(IslandSettings()))
+        #expect(harness.panel.frame == idleFrame)
+        #expect(harness.panel.isVisible)
     }
 
     // Covers: REQ-UI-003

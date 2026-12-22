@@ -25,12 +25,17 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         self?.presenter.perform($0)
     }
     private lazy var presenter: PanelPresenter = PanelPresenter(
-        store: store, panel: IslandPanel(), displays: Displays())
+        store: store, panel: IslandPanel(), displays: Displays(),
+        anchor: { [weak self] in self?.menuBarItem.anchor })
+    private lazy var menuBarItem = MenuBarItem(
+        store: store, onSettings: { [weak self] in self?.presenter.onSettings() },
+        quit: { NSApplication.shared.terminate(nil) })
     private lazy var shortcut = Shortcut(registrar: CarbonHotKeys()) { [weak self] in
         self?.store.send(.shortcut)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        _ = menuBarItem
         _ = presenter
         shortcut.use(store.state.settings.shortcut)
     }
@@ -38,5 +43,6 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         shortcut.stop()
         presenter.stop()
+        menuBarItem.stop()
     }
 }

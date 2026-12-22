@@ -25,10 +25,12 @@ final class PanelPresenter {
     private let store: IslandStore
     private let panel: IslandPanel
     private let displays: any DisplayReading
+    private let anchor: () -> MenuBarItem.Anchor?
     private let pointer: () -> CGPoint
     private let reducesMotion: Bool?
     private let view: IslandHostingView<PanelContent>
     private var geometry: DisplayGeometry?
+    private var placement = IslandSettings.Placement.automatic
     /// Counts the drawings. The end of a motion counts only when no later drawing exists.
     private var revision = 0
     private var isStopped = false
@@ -44,6 +46,7 @@ final class PanelPresenter {
         self.store = store
         self.panel = panel
         self.displays = displays
+        self.anchor = anchor
         self.pointer = pointer
         self.reducesMotion = reducesMotion
         view = IslandHostingView(
@@ -64,30 +67,29 @@ final class PanelPresenter {
     func perform(_ effect: IslandEffect) {
         guard !isStopped else { return }
         switch effect {
-        // A hidden panel must stay hidden, so it neither takes nor returns the keyboard.
+        // Without a screen the panel must stay hidden, so it neither takes nor returns the keyboard.
         case .takeKeyboard:
-            if camera != nil { panel.takeKeyboard() }
+            if place != nil { panel.takeKeyboard() }
         case .returnKeyboard:
-            if camera != nil { panel.returnKeyboard() }
+            if place != nil { panel.returnKeyboard() }
         case .saveSettings, .announce:
             break
         }
     }
 
-    /// Reads the screens again and places the panel once.
+    /// Reads the screens again and places the panel once. Send `displayChanged` first, so that the island
+    /// is closed.
     func displaysChanged() {
         guard !isStopped else { return }
         geometry = displays.geometry()
-        guard let geometry, let camera else {
+        placement = store.state.settings.placement
+        guard let place, !hidesClosedIsland(at: place) else {
             draw()
             panel.hide()
             endHover()
             return
         }
-        let wanted = size(
-            of: islandView(camera: camera.size, screen: geometry.screen.size), on: geometry, camera: camera)
-        panel.setFrame(
-            Layout.panelFrame(size: wanted, camera: camera, screen: geometry.screen), display: true)
+        panel.setFrame(place.frame(for: size(of: islandView(at: place), at: place)), display: true)
         draw()
         panel.orderFrontRegardless()
         checkPointer()
@@ -96,19 +98,17 @@ final class PanelPresenter {
     /// Draws the present state, if it differs from the drawn one.
     func update() {
         guard !isStopped else { return }
-        let presentation = store.state.presentation
+        guard store.state.settings.placement == placement else { return displaysChanged() }
         guard
-            presentation != island.presentation || store.state.settings.largerText != island.largerText
+            store.state.presentation != island.presentation
+                || store.state.settings.largerText != island.largerText
         else { return }
-        if let geometry, let camera {
+        if let place {
             // Large enough for the old and the new shape, until the motion ends.
-            let next = size(
-                of: islandView(camera: camera.size, screen: geometry.screen.size), on: geometry,
-                camera: camera)
+            let next = size(of: islandView(at: place), at: place)
             let union = CGSize(
                 width: max(next.width, panel.frame.width), height: max(next.height, panel.frame.height))
-            panel.setFrame(
-                Layout.panelFrame(size: union, camera: camera, screen: geometry.screen), display: true)
+            panel.setFrame(place.frame(for: union), display: true)
         }
         draw()
     }
@@ -118,14 +118,61 @@ final class PanelPresenter {
         if store.state.pointerInside { store.send(.pointerExited) }
     }
 
-    private var camera: CGRect? {
-        geometry.flatMap(Layout.usableCamera)
+    /// Where the panel hangs.
+    private enum Place {
+        case camera(CGRect, screen: CGRect)
+        case menuBar(MenuBarItem.Anchor)
+
+        var camera: CGSize {
+            switch self {
+            case .camera(let camera, _): camera.size
+            case .menuBar: .zero
+            }
+        }
+
+        var screen: CGSize {
+            switch self {
+            case .camera(_, let screen): screen.size
+            case .menuBar(let anchor): anchor.screen.size
+            }
+        }
+
+        func frame(for size: CGSize) -> CGRect {
+            switch self {
+            case .camera(let camera, let screen):
+                Layout.panelFrame(size: size, camera: camera, screen: screen)
+            case .menuBar(let anchor):
+                Layout.menuBarPanelFrame(size: size, entry: anchor.entry, screen: anchor.screen)
+            }
+        }
+    }
+
+    /// Nil without any screen.
+    private var place: Place? {
+        guard let geometry else { return nil }
+        if placement == .automatic, let camera = Layout.usableCamera(geometry) {
+            return .camera(camera, screen: geometry.screen)
+        }
+        // macOS can hide the entry when the menu bar is full. Then use the middle of the menu bar.
+        return .menuBar(
+            anchor()
+                ?? MenuBarItem.Anchor(
+                    entry: CGRect(
+                        x: geometry.screen.midX, y: geometry.screen.maxY - Layout.menuBarHeight, width: 0,
+                        height: Layout.menuBarHeight),
+                    screen: geometry.screen))
+    }
+
+    /// Below the menu bar nothing is visible while the island is closed.
+    private func hidesClosedIsland(at place: Place) -> Bool {
+        guard case .menuBar = place else { return false }
+        return store.state.presentation == .closed
     }
 
     private func draw() {
         revision += 1
         let drawing = revision
-        var island = islandView(camera: camera?.size ?? .zero, screen: geometry?.screen.size ?? .zero)
+        var island = islandView(at: place)
         island.revision = drawing
         island.reducesMotion = reducesMotion
         island.onClick = { [weak self] in self?.store.send(.clicked) }
@@ -136,10 +183,16 @@ final class PanelPresenter {
 
     /// The shape has its new size, so the window can take it too.
     private func settled(_ drawing: Int) {
-        guard !isStopped, drawing == revision, let geometry, let camera else { return }
+        guard !isStopped, drawing == revision, let place else { return }
         // The state can be newer than the drawing, so take the size of what the shape shows.
-        let frame = Layout.panelFrame(
-            size: size(of: island, on: geometry, camera: camera), camera: camera, screen: geometry.screen)
+        if case .menuBar = place, island.presentation == .closed {
+            if hidesClosedIsland(at: place) {
+                panel.hide()
+                endHover()
+            }
+            return
+        }
+        let frame = place.frame(for: size(of: island, at: place))
         guard frame != panel.frame else { return }
         panel.setFrame(frame, display: true)
         checkPointer()
@@ -157,25 +210,27 @@ final class PanelPresenter {
         }
     }
 
-    private func islandView(camera: CGSize, screen: CGSize) -> IslandView {
-        IslandView(
-            presentation: store.state.presentation, camera: camera, screen: screen,
-            largerText: store.state.settings.largerText)
+    private func islandView(at place: Place?) -> IslandView {
+        var island = IslandView(
+            presentation: store.state.presentation, camera: place?.camera ?? .zero,
+            screen: place?.screen ?? .zero, largerText: store.state.settings.largerText)
+        if case .menuBar = place { island.isBelowMenuBar = true }
+        return island
     }
 
     /// The size of the window for what `island` shows.
-    private func size(of island: IslandView, on geometry: DisplayGeometry, camera: CGRect) -> CGSize {
+    private func size(of island: IslandView, at place: Place) -> CGSize {
         let mode = Layout.mode(for: island.presentation)
         var contentHeight: CGFloat = 0
         if mode == .peek || mode == .open {
             // A new view, so that the measurement holds none of the closures of the drawn one.
             let measured = IslandView(
-                presentation: island.presentation, camera: camera.size, screen: geometry.screen.size,
-                largerText: island.largerText)
+                presentation: island.presentation, camera: place.camera, screen: place.screen,
+                largerText: island.largerText, isBelowMenuBar: island.isBelowMenuBar)
             contentHeight = NSHostingView(rootView: measured).fittingSize.height
         }
         return Layout.size(
-            for: mode, camera: camera.size, screen: geometry.screen.size, contentHeight: contentHeight,
+            for: mode, camera: place.camera, screen: place.screen, contentHeight: contentHeight,
             largerText: island.largerText)
     }
 

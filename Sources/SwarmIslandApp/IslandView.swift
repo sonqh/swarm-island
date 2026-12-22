@@ -27,9 +27,11 @@ struct IslandView: View {
         let width = Layout.size(
             for: mode, camera: camera, screen: screen, contentHeight: 0, largerText: largerText
         ).width
+        let radius = Layout.bottomCornerRadius(for: mode)
+        let topRadius = isBelowMenuBar ? radius : 0
         let shape = UnevenRoundedRectangle(
-            bottomLeadingRadius: Layout.bottomCornerRadius(for: mode),
-            bottomTrailingRadius: Layout.bottomCornerRadius(for: mode))
+            topLeadingRadius: topRadius, bottomLeadingRadius: radius, bottomTrailingRadius: radius,
+            topTrailingRadius: topRadius)
 
         content(for: mode)
             .frame(width: width)
@@ -79,7 +81,11 @@ struct IslandView: View {
             .buttonStyle(.plain)
         case .open:
             VStack(spacing: 0) {
-                band
+                if isBelowMenuBar {
+                    Color.clear.frame(height: Layout.freeTopPadding)
+                } else {
+                    band
+                }
                 HomeView(largerText: largerText, onSettings: onSettings)
             }
         }

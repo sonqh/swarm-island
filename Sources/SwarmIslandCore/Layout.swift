@@ -23,6 +23,11 @@ public enum Layout {
     public static let borderWidth: CGFloat = 1
     public static let focusRingWidth: CGFloat = 2
 
+    public static let menuBarHeight: CGFloat = 24
+    /// Above the content when no camera keeps it away from the top edge.
+    public static let freeTopPadding: CGFloat = 16
+
+    private static let menuBarGap: CGFloat = 4
     private static let compactSide: CGFloat = 52
     private static let largeCompactSide: CGFloat = 64
     private static let peekWidth: CGFloat = 360
@@ -78,5 +83,10 @@ public enum Layout {
     }
 
     /// Below the menu bar and centered on the entry, but inside the screen.
-    public static func menuBarPanelFrame(size: CGSize, entry: CGRect, screen: CGRect) -> CGRect { .zero }
+    public static func menuBarPanelFrame(size: CGSize, entry: CGRect, screen: CGRect) -> CGRect {
+        let margin = screenMargin / 2
+        let x = min(max(entry.midX - size.width / 2, screen.minX + margin), screen.maxX - margin - size.width)
+        return CGRect(
+            x: x, y: entry.minY - menuBarGap - size.height, width: size.width, height: size.height)
+    }
 }

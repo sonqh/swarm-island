@@ -41,6 +41,7 @@ The deadline covers the hover time, messages, the focus timer, meetings and retr
 | Deadline | Store | 1 | The event that replaces or cancels it |
 | Observers of macOS | `SystemEvents` and each adapter | 1 per source | `stop()`, a switched off feature, quit |
 | Panel | App | 1 on one display | Quit |
+| Menu bar entry | `MenuBarItem` | 1 | Quit |
 | Shortcut | `Shortcut` | 1 | A change of the choice, quit |
 | Meetings | `CalendarReader` | 50, today and tomorrow | Lost access, a new read |
 | Shelf | Store | 4 references in memory | Remove, quit |

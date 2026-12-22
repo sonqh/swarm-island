@@ -2,6 +2,7 @@
 import AppKit
 import SwarmIslandCore
 
+/// The one entry in the menu bar.
 @MainActor
 final class MenuBarItem: NSObject {
     /// Where the panel opens on a screen without a camera housing.
@@ -11,17 +12,88 @@ final class MenuBarItem: NSObject {
     }
 
     let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let store: IslandStore
+    private let onSettings: () -> Void
+    private let quit: () -> Void
+    private let showMenu: ((NSMenu) -> Void)?
+    private var isStopped = false
 
+    /// `showMenu` replaces the real menu in a test, because an open menu blocks the main thread.
     init(
-        store: IslandStore, onSettings: @escaping () -> Void = {}, quit: @escaping () -> Void = {},
+        store: IslandStore, onSettings: @escaping () -> Void, quit: @escaping () -> Void,
         showMenu: ((NSMenu) -> Void)? = nil
-    ) {}
+    ) {
+        self.store = store
+        self.onSettings = onSettings
+        self.quit = quit
+        self.showMenu = showMenu
+        super.init()
+        guard let button = statusItem.button else { return }
+        let image = NSImage(
+            systemSymbolName: "rectangle.topthird.inset.filled", accessibilityDescription: "SwarmIsland")
+        image?.isTemplate = true
+        button.image = image
+        button.setAccessibilityLabel("SwarmIsland")
+        button.target = self
+        button.action = #selector(clicked)
+        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+    }
 
-    var anchor: Anchor? { nil }
+    /// Nil while macOS shows no entry.
+    var anchor: Anchor? {
+        guard !isStopped, let window = statusItem.button?.window, let screen = window.screen else {
+            return nil
+        }
+        return Anchor(entry: window.frame, screen: screen.frame)
+    }
 
-    func menu() -> NSMenu { NSMenu() }
+    func stop() {
+        guard !isStopped else { return }
+        isStopped = true
+        NSStatusBar.system.removeStatusItem(statusItem)
+    }
 
-    func click(_ event: NSEvent?) {}
+    /// A press by VoiceOver has no mouse event and counts as a click.
+    func click(_ event: NSEvent?) {
+        guard !isStopped else { return }
+        let isSecondary = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
+        guard isSecondary else { return store.send(.clicked) }
+        if let showMenu {
+            showMenu(menu())
+        } else if let button = statusItem.button {
+            menu().popUp(positioning: nil, at: CGPoint(x: 0, y: button.bounds.maxY), in: button)
+        }
+    }
 
-    func stop() {}
+    func menu() -> NSMenu {
+        let settings = store.state.settings
+        let menu = NSMenu()
+        menu.addItem(item("Settings…", #selector(openSettings)))
+        menu.addItem(.separator())
+        menu.addItem(item("Private mode", #selector(switchPrivateMode), isOn: settings.privateMode))
+        menu.addItem(item("Quiet mode", #selector(switchQuietMode), isOn: settings.quietMode))
+        menu.addItem(.separator())
+        menu.addItem(item("Quit SwarmIsland", #selector(quitApp)))
+        return menu
+    }
+
+    private func item(_ title: String, _ action: Selector, isOn: Bool = false) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        item.state = isOn ? .on : .off
+        return item
+    }
+
+    private func change(_ mode: WritableKeyPath<IslandSettings, Bool>) {
+        guard !isStopped else { return }
+        var settings = store.state.settings
+        settings[keyPath: mode].toggle()
+        store.send(.settingsChanged(settings))
+    }
+
+    @objc private func clicked() { click(NSApplication.shared.currentEvent) }
+    @objc private func openSettings() { if !isStopped { onSettings() } }
+    @objc private func switchPrivateMode() { change(\.privateMode) }
+    @objc private func switchQuietMode() { change(\.quietMode) }
+    @objc private func quitApp() { if !isStopped { quit() } }
 }

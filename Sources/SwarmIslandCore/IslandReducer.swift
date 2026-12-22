@@ -52,8 +52,13 @@ public enum IslandReducer {
             state.isLocked = false
         case .displayChanged:
             return close(&state)
-        case .deadline, .clockChanged, .show, .settingsChanged:
-            // `deadline` and `clockChanged` only settle. The table has no row for the other two.
+        case .settingsChanged(let settings):
+            if settings != state.settings {
+                state.settings = settings
+                return [.saveSettings(settings)]
+            }
+        case .deadline, .clockChanged, .show:
+            // `deadline` and `clockChanged` only settle. The table has no row for `show`.
             break
         }
         return []
