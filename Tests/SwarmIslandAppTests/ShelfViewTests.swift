@@ -1,7 +1,6 @@
 import AppKit
 import SwarmIslandCore
 import Testing
-import UniformTypeIdentifiers
 
 @testable import SwarmIslandApp
 
@@ -132,6 +131,11 @@ extension WindowTests {
             let item = island.store.state.shelf.items[0]
             let answer = slowDisk()
             let files = island.presenter.shelfFiles
+            var asked = 0
+            files.fileIcon = { _ in
+                asked += 1
+                return NSImage()
+            }
             let icon = Task { await files.icon(of: item) }
             await wait(until: { false }, turns: 5)
             var settings = IslandSettings()
@@ -140,7 +144,8 @@ extension WindowTests {
             island.store.send(.settingsChanged(settings))
             answer()
 
-            #expect(await icon.value == NSWorkspace.shared.icon(for: .data))
+            #expect(await icon.value != nil)
+            #expect(asked == 0)
         }
 
         // Covers: REQ-SHELF-004

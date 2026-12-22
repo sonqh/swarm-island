@@ -13,6 +13,7 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
     /// A test replaces the parts that would touch the real Mac.
     var pasteboard = NSPasteboard.general
     var reveal: ([URL]) -> Void = { NSWorkspace.shared.activateFileViewerSelecting($0) }
+    var fileIcon: (URL) -> NSImage = { NSWorkspace.shared.icon(forFile: $0.path) }
     var chooseURLs: (() async -> [URL])?
     /// Reads the disk away from the main thread. The answer can come late or never.
     var look: Look = { items in
@@ -121,7 +122,7 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
     func icon(of item: ShelfItem) async -> NSImage? {
         let url = store.state.settings.privateMode ? nil : await look([item]).urls.first
         if store.state.settings.privateMode { return NSWorkspace.shared.icon(for: .data) }
-        return url.map { NSWorkspace.shared.icon(forFile: $0.path) }
+        return url.map(fileIcon)
     }
 
     private func useSelection(_ use: @escaping @MainActor ([URL]) -> Void) {
