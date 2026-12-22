@@ -64,12 +64,14 @@ public final class SystemEvents: NSObject {
         if Thread.isMainThread {
             MainActor.assumeIsolated { handle(name) }
         } else {
-            Task { @MainActor in self.handle(name) }
+            // `stop()` can run before this task.
+            Task { @MainActor in
+                if !self.isStopped { self.handle(name) }
+            }
         }
     }
 
     private func handle(_ name: Notification.Name) {
-        guard !isStopped else { return }
         // No name is in two tables.
         let event = Self.distributedEvents[name] ?? Self.workspaceEvents[name] ?? Self.localEvents[name]
         if let event { send(event) }
