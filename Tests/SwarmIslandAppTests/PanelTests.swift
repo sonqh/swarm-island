@@ -21,6 +21,13 @@ private final class FakeDisplays: DisplayReading {
     func geometry() -> DisplayGeometry? { value }
 }
 
+/// After the question for the calendar, so that the first tile is the first control of Home.
+private let withCalendar: IslandState = {
+    var state = IslandState()
+    state.calendarAccess = .granted
+    return state
+}()
+
 @MainActor
 private final class Harness {
     let time = FakeTime()
@@ -461,7 +468,7 @@ extension WindowTests {
         // Covers: REQ-UI-006
         @Test(arguments: [(" ", UInt16(49)), ("\r", UInt16(36))])
         func theFirstControlTakesTheKeyboardOnOpen(characters: String, code: UInt16) async throws {
-            let harness = Harness()
+            let harness = Harness(state: withCalendar)
             defer { harness.stop() }
             harness.send(.clicked)
             await settle()
@@ -476,7 +483,7 @@ extension WindowTests {
         // Covers: REQ-UI-006
         @Test(arguments: [true, false])
         func theFirstControlTakesTheKeyboardAgain(afterTheEndOfClosing: Bool) async throws {
-            let harness = Harness()
+            let harness = Harness(state: withCalendar)
             defer { harness.stop() }
             harness.send(.clicked)
             await settle()
