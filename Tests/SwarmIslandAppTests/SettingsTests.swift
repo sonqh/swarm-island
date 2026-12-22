@@ -263,7 +263,8 @@ extension WindowTests {
         @Test func settingsOpensOnTheScreenOfTheIsland() throws {
             let harness = try Harness()
             defer { harness.stop() }
-            harness.displays.screen = CGRect(x: 0, y: 0, width: 700, height: 700)
+            harness.displays.screen = CGRect(x: 0, y: 0, width: 900, height: 700)
+            harness.displays.camera = CGRect(x: 350, y: 668, width: 200, height: 32)
             harness.notifications.post(
                 name: NSApplication.didChangeScreenParametersNotification, object: nil)
             harness.app.store.send(.clicked)
@@ -271,8 +272,35 @@ extension WindowTests {
             harness.app.presenter.onSettings()
 
             let frame = harness.app.settingsWindow.window.frame
-            #expect(frame.midX == 350)
+            #expect(frame.midX == 450)
             #expect(harness.displays.screen.contains(frame))
+        }
+
+        // The camera can be on another screen than the entry in the menu bar.
+        // Covers: REQ-UI-010, REQ-UI-008
+        @Test(arguments: [true, false])
+        func settingsOpensOnTheScreenOfTheMenuBarEntry(fromTheMenu: Bool) throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            harness.displays.screen = CGRect(x: 0, y: 0, width: 900, height: 700)
+            harness.displays.camera = CGRect(x: 350, y: 668, width: 200, height: 32)
+            harness.notifications.post(
+                name: NSApplication.didChangeScreenParametersNotification, object: nil)
+            var settings = IslandSettings()
+            settings.placement = .menuBar
+            harness.app.store.send(.settingsChanged(settings))
+            harness.app.presenter.update()
+            let screen = try #require(harness.app.menuBarItem.anchor?.screen)
+            #expect(screen != harness.displays.screen)
+
+            if fromTheMenu {
+                let menu = harness.app.menuBarItem.menu()
+                menu.performActionForItem(at: menu.indexOfItem(withTitle: "Settings…"))
+            } else {
+                harness.app.presenter.onSettings()
+            }
+
+            #expect(harness.app.settingsWindow.window.frame.midX == screen.midX)
         }
 
         // The app has no menu that could offer the key.
