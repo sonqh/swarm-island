@@ -39,6 +39,10 @@ for (const key of keys) {
   const reason = cells.length > 2 ? cells.at(-2) : ''
   if (cells.length < 4) problems.push(`${key}: a row needs key, steps, observation and result`)
   else if (!reason) problems.push(`${key}: the observation is empty`)
+  // An agent once wrote the expected result as something that the owner had reported.
+  else if (result === 'Pass' && /\bowner\b/i.test(cells.slice(1, -1).join(' ')) && !/["“][^"”]+["”]/.test(reason)) {
+    problems.push(`${key}: quote the words of the owner in the observation, and add nothing that the owner did not say`)
+  }
   else if (result !== 'Pass' && !(allowGaps && result === 'Not supported')) problems.push(`${key}: ${result || 'no result'}`)
 }
 
