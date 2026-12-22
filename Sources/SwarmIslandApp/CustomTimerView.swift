@@ -24,8 +24,10 @@ struct CustomTimerView: View {
             HStack(spacing: Layout.buttonSpacing) {
                 IslandButton("Cancel") { send(.back) }
                 Spacer(minLength: 0)
-                IslandButton(minutes.value.map { "Start \($0) min" } ?? "Start", look: .primary, action: start)
-                    .disabled(minutes.value == nil)
+                IslandButton(
+                    minutes.value.map { "Start \($0) min" } ?? "Start", look: .primary, action: start
+                )
+                .disabled(minutes.value == nil)
             }
         }
         .foregroundStyle(Theme.text.color)

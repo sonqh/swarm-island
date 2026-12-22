@@ -6,7 +6,8 @@ private func date(_ minutes: Double) -> Date { Date(timeIntervalSinceReferenceDa
 
 struct FocusTimerTests {
     @discardableResult
-    private func send(_ event: IslandEvent, to state: inout IslandState, at minutes: Double) -> [IslandEffect] {
+    private func send(_ event: IslandEvent, to state: inout IslandState, at minutes: Double) -> [IslandEffect]
+    {
         IslandReducer.reduce(&state, event, now: date(minutes))
     }
 

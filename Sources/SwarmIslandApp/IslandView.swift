@@ -70,13 +70,17 @@ struct IslandView: View {
     private func content(for mode: IslandMode) -> some View {
         switch mode {
         case .idle, .compact, .drop:
-            Button { send(.clicked) } label: {
+            Button {
+                send(.clicked)
+            } label: {
                 band.contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("SwarmIsland")
         case .hud:
-            Button { send(.clicked) } label: {
+            Button {
+                send(.clicked)
+            } label: {
                 VStack(spacing: 0) {
                     if isBelowMenuBar {
                         Color.clear.frame(height: Layout.freeTopPadding - Layout.peekTopPadding)
@@ -89,7 +93,9 @@ struct IslandView: View {
             }
             .buttonStyle(.plain)
         case .peek:
-            Button { send(.clicked) } label: {
+            Button {
+                send(.clicked)
+            } label: {
                 VStack(spacing: 0) {
                     band
                     PeekView()

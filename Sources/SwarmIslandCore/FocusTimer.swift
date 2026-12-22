@@ -7,7 +7,9 @@ import Foundation
 public struct FocusTimer: Equatable, Sendable {
     public enum Kind: Equatable, Sendable { case focus, breakTime, custom }
     public enum Phase: Equatable, Sendable {
-        case running(until: Date), paused(remaining: TimeInterval), finished(at: Date)
+        case running(until: Date)
+        case paused(remaining: TimeInterval)
+        case finished(at: Date)
     }
 
     public static let minutes = 1...180
@@ -62,7 +64,8 @@ public struct TimerMinutes: Equatable, Sendable {
 }
 
 public enum TimerEvent: Equatable, Sendable {
-    case start(FocusTimer.Kind, minutes: Int), pause, resume, end, undoEnd, dismiss
+    case start(FocusTimer.Kind, minutes: Int)
+    case pause, resume, end, undoEnd, dismiss
 }
 
 /// A timer that the user ended. It waits for Undo.
