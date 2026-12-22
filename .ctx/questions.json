@@ -26,8 +26,11 @@
     "asked_at": "2026-12-22T06:20:31.590Z",
     "task": "004-everyday",
     "text": "Plan for the everyday features: Next, Focus Timer, Shelf with 4 files in memory, and Meetings with a Join button. It asks for calendar access on a click. Weather, clocks, notes, the camera check and charger messages stay out. Approve to start?",
-    "status": "open",
-    "stage": "plan"
+    "status": "resolved",
+    "stage": "plan",
+    "verdict": "approved",
+    "answer": "The owner approved plan 004 in the project chat on 2026-12-22: \"duyệt\".",
+    "resolved_at": "2026-12-22T16:10:50.689Z"
   },
   {
     "n": 4,
