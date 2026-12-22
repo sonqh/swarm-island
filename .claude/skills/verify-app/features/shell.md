@@ -20,7 +20,7 @@ In this table, `drive` stands for `swift Benchmarks/drive.swift`.
 | Step | Proof |
 | --- | --- |
 | `drive leave`, then `drive shot Benchmarks/local/verify/closed.png` | `doctor` shows the panel with the size of the camera housing |
-| `drive hover`, then `drive shot Benchmarks/local/verify/peek.png` | The panel is 360 points wide |
+| `drive hover`, then `drive shot Benchmarks/local/verify/peek.png` | The panel is 380 points wide |
 | `drive click "SwarmIsland, Click to open Home"`, then `drive shot Benchmarks/local/verify/home.png` | The panel is 540 points wide. In `tree`, the button Settings has the focus. |
 | `drive key escape`, with the pointer still on the notch | The panel is closed and stays closed after one second |
 | Open an empty text file in TextEdit. `drive type "begin "`, `drive key shortcut`, `drive key escape`, `drive type "end"` | The second `type` reports 6 characters before its text. So both texts are in one field. |

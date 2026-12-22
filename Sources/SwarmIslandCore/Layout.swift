@@ -78,7 +78,10 @@ public enum Layout {
 
     /// The radius of the concave corners at the top edge. The shape needs this much more room on each side.
     public static func concaveTopRadius(for mode: IslandMode) -> CGFloat {
-        mode == .open ? concaveRadius : 0
+        switch mode {
+        case .idle, .compact: 0
+        case .peek, .open: concaveRadius
+        }
     }
 
     public static func panelFrame(size: CGSize, camera: CGRect, screen: CGRect) -> CGRect {

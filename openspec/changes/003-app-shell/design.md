@@ -97,7 +97,7 @@ Names, constants and rules are the contract. The code blocks fix names and types
   | `compact` | camera width + 2 × side, where side is 52, or 64 with Larger text | camera height | 10 |
   | `peek` | 360 | content | 22 |
   | `open` | 520 | content, at most the screen height minus 46 | 26 |
-  At the camera, the open island also has a concave corner with a radius of 10 at each end of its top edge. So its window is 10 points wider on each side than the table says. Below the menu bar it has no concave corner.
+  At the camera, `peek` and `open` also have a concave corner with a radius of 10 at each end of the top edge. So their window is 10 points wider on each side than the table says. Below the menu bar they have no concave corner.
   The panel frame is centered on the camera. Its top edge is the top edge of the screen. Below 300 points of screen width beside the camera, use the menu bar.
 - D7 **Screen geometry.** `Sources/SwarmIslandCore/DisplayGeometry.swift` has the value type and the pure function. `Sources/SwarmIslandSystem/Displays.swift` reads `NSScreen`. A screen has a camera housing only when `safeAreaInsets.top > 0` and both `auxiliaryTopLeftArea` and `auxiliaryTopRightArea` are present. The camera rectangle lies between these two areas and has the height of the top inset. In every other case `camera` is nil and the menu bar takes over. Pick the built-in screen when several screens have a camera. Test a camera width of 180 and 200, a scaled resolution, a second screen to the left with a negative origin, and one missing area. Refs: REQ-UI-003
   ```swift
