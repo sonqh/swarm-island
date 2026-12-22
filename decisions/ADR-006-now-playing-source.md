@@ -35,7 +35,7 @@ Use the adapter. Keep it behind the music switch and apply these limits:
 1. Start one `stream --no-artwork` process only while music is on. Stop it when the user turns music off, on lock or when the app quits.
 2. Read the stream. Never poll. Compute the position from the reported time and timestamp, only while Home is open.
 3. Send a control with one short adapter call per click. Offer only the controls that `supportedCommands` marks as enabled.
-4. Confirm a click from the next stream update. If the state does not change, show that the player did not respond.
+4. Judge a click by the next stream update. If the state does not change, show that the player did not respond.
 5. If the process fails, start it again after 3 seconds, then after 7 seconds. After the third failure, hide music and say why in Settings. Everything else keeps working.
 6. Name the browser from the parent app when the adapter reports one. Offer to open that app. Do not promise the exact tab.
 7. Hide the title and the channel of a web video in Private mode. Keep titles in memory only.
