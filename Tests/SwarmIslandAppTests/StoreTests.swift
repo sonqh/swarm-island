@@ -10,7 +10,8 @@ private final class Harness {
     let time = FakeTime()
     var effects: [IslandEffect] = []
     var onEffect: (IslandEffect) -> Void = { _ in }
-    private(set) lazy var store = IslandStore(state: IslandState(), time: time, scheduler: time) { [unowned self] in
+    private(set) lazy var store = IslandStore(state: IslandState(), time: time, scheduler: time) {
+        [unowned self] in
         effects.append($0)
         onEffect($0)
     }
