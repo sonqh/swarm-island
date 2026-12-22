@@ -27,7 +27,7 @@ A cloud session builds on a hosted Mac of GitHub. The workflow `swift.yml` runs 
 
 A failing test before the code needs its own commit, because the hosted Mac sees only commits. A project thread does not run the hooks of this repository, so run `node scripts/lint-rules.mjs` and the Markdown linter by hand.
 
-The hosted Mac has a virtual screen of 1024 by 768 points and no camera housing. It cannot prove the look at the notch, a real lock, VoiceOver or energy use. It also cannot prove that another app keeps the keyboard, or run a trial with a provider. The tasks 003/2.6 and 003/3.3 wait for a real Mac. Skip 2.6 until then, continue with 3.1 and 3.2, and stop. Never start a later change to fill the time.
+The hosted Mac has a virtual screen of 1024 by 768 points and no camera housing. It cannot prove the look at the notch, a real lock, VoiceOver or energy use. It also cannot prove that another app keeps the keyboard, or run a trial with a provider. If a task needs a real Mac, stop there. Never start a later change to fill the time.
 
 ## How much freedom
 
@@ -50,7 +50,7 @@ Two tasks can run at the same time only if no file is in both. If they share a f
 - Write the finish condition before the code. The scenarios and the `Verify` command are that condition.
 - Look at the real thing: run the app, read the value, open the image. "It compiles" proves nothing about behavior.
 - Report an unclear result as unclear. Do not count it as a pass.
-- The skill `verify-app` drives the real app on a Mac. Task 003/2.6 creates it. Its feature map says how a user reaches each feature and what proves that it works.
+- The skill `verify-app` drives the real app on a Mac. Its feature map says how a user reaches each feature and what proves that it works.
 
 ## Learn from each mistake
 
