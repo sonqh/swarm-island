@@ -12,6 +12,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | Tests of a rule table missed the states that a row leaves out | 003/1.2 | judgment | For each row, send its event also in a state that the row excludes |
 | A test took `NSApp.isActive` as proof that another app stays active, but it is true while the panel is key | 003/2.2 | judgment | Ask `NSWorkspace` for the front app after a turn of the run loop |
 | A stopped object still answered one of its methods | 003/2.2 | judgment | After `stop()`, call each method of the object in a test |
+| The plan expected macOS to refuse a shortcut of another app, but it refuses only when both apps ask exclusively | 003/2.4 | judgment | Try a claim about macOS between two processes before a design depends on it |
 
 ## How to read a row
 
