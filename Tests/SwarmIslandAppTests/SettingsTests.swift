@@ -241,8 +241,7 @@ extension WindowTests {
 
             let window = harness.app.settingsWindow.window
             #expect(!harness.app.panel.isKeyWindow)
-            // macOS lets an app become active only after a click of the user. This stands in for it.
-            NSApp.activate(ignoringOtherApps: true)
+            // Nobody clicked, as after the shortcut and Return.
             await wait(until: { NSRunningApplication.current.isActive })
             #expect(NSRunningApplication.current.isActive)
             // Not `window.isKeyWindow`: the tests have no event loop of AppKit, so no normal window gets the
