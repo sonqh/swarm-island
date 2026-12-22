@@ -112,7 +112,9 @@ extension WindowTests {
             #expect(!panel.ignoresMouseEvents)
             #expect(panel.level.rawValue == NSWindow.Level.mainMenu.rawValue + 1)
             #expect(
-                panel.collectionBehavior == [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary])
+                panel.collectionBehavior == [
+                    .canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary,
+                ])
         }
 
         // Covers: REQ-UI-001
