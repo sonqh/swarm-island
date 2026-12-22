@@ -16,7 +16,7 @@ Run the tasks in order on a Mac with Xcode 27. A task creates only the files it 
 - [x] 2.3 Write the bundle script and the plist from D17. Start the app and open the island by click. [REQ-UI-008] Verify: `bash scripts/app.sh --check`
 - [x] 2.4 Write the shortcut from D10. Test registration, a refusal, a change of the choice and quit with a fake registrar. [REQ-UI-006] Verify: `bash scripts/test.sh --filter ShortcutTests`
 - [x] 2.5 Write the menu bar entry and the panel position without a camera from D15. Test the menu content, the marks of both modes and a position near each screen edge. [REQ-UI-008] [REQ-UI-003] Verify: `bash scripts/test.sh --filter MenuBarTests`
-- [ ] 2.6 Write the drive tool and the skill `verify-app` with the feature file `shell.md` from D18. Follow the skill once from Open to Cleanup: open by click and by shortcut, type in TextEdit before and after, and look at each image. The evidence must exist after Cleanup. [REQ-UI-006] [REQ-UI-009] Verify: `swift Benchmarks/drive.swift doctor`
+- [x] 2.6 Write the drive tool and the skill `verify-app` with the feature file `shell.md` from D18. Follow the skill once from Open to Cleanup: open by click and by shortcut, type in TextEdit before and after, and look at each image. The evidence must exist after Cleanup. [REQ-UI-006] [REQ-UI-009] Verify: `swift Benchmarks/drive.swift doctor`
 
 ## 3. Daily behavior
 
