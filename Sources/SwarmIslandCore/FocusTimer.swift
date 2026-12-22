@@ -33,6 +33,24 @@ public struct FocusTimer: Equatable, Sendable {
     var finishedText: String { kind == .custom ? "Timer finished" : "\(name) timer finished" }
 }
 
+/// The text in the field of a custom timer.
+public struct TimerMinutes: Equatable, Sendable {
+    static let step = 5
+
+    public var text = "15"
+
+    public init() {}
+
+    /// Nil when the text is not a whole number in the range.
+    public var value: Int? { nil }
+
+    public var canStepDown: Bool { false }
+    public var canStepUp: Bool { false }
+
+    public mutating func stepDown() {}
+    public mutating func stepUp() {}
+}
+
 public enum TimerEvent: Equatable, Sendable {
     case start(FocusTimer.Kind, minutes: Int), pause, resume, end, undoEnd, dismiss
 }

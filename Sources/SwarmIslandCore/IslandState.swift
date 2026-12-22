@@ -2,7 +2,17 @@
 import Foundation
 
 public enum Screen: String, Equatable, Sendable {
-    case home
+    case home, timer
+    /// The form for a custom time, on top of the Timer screen.
+    case customTimer
+
+    public var parent: Screen? {
+        switch self {
+        case .home: nil
+        case .timer: .home
+        case .customTimer: .timer
+        }
+    }
 }
 
 public enum Presentation: Equatable, Sendable {

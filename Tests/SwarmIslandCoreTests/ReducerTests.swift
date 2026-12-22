@@ -295,15 +295,61 @@ struct ReducerTests {
         }
     }
 
-    // The table has no row for `show`, and none for settings that stay the same.
     // Covers: REQ-UI-001
-    @Test(arguments: [IslandEvent.show(.home), .settingsChanged(IslandSettings())])
-    func anEventWithoutARowChangesNothing(event: IslandEvent) {
+    @Test func settingsThatStayTheSameChangeNothing() {
         for var island in [Island(), Island.open] {
             let before = island.state
 
-            #expect(island.send(event).isEmpty)
+            #expect(island.send(.settingsChanged(IslandSettings())).isEmpty)
             #expect(island.state == before)
         }
+    }
+
+    // Only a control of the open island can choose a screen.
+    // Covers: REQ-UI-001
+    @Test func showChangesTheScreenOfAnOpenIslandOnly() {
+        for var island in [Island(), Island.peeking] {
+            let before = island.state
+            #expect(island.send(.show(.timer), at: 200).isEmpty)
+            #expect(island.state == before)
+        }
+
+        var island = Island.open
+        #expect(island.send(.show(.timer)).isEmpty)
+        #expect(island.state.presentation == .open(.timer))
+    }
+
+    // Covers: REQ-UI-006
+    @Test func backGoesOneScreenUp() {
+        var island = Island.open
+        island.send(.show(.customTimer))
+
+        island.send(.back)
+        #expect(island.state.presentation == .open(.timer))
+        island.send(.back)
+        #expect(island.state.presentation == .open(.home))
+        island.send(.back)
+        #expect(island.state.presentation == .open(.home))
+    }
+
+    // Covers: REQ-TIMER-003
+    @Test func escapeLeavesTheFormFirstAndThenTheIsland() {
+        var island = Island.open
+        island.send(.show(.customTimer))
+
+        #expect(island.send(.escape).isEmpty)
+        #expect(island.state.presentation == .open(.timer))
+        #expect(island.send(.escape) == [.returnKeyboard])
+        #expect(island.state.presentation == .closed)
+    }
+
+    // Covers: REQ-TIMER-003
+    @Test func aStartedCustomTimerLeavesTheForm() {
+        var island = Island.open
+        island.send(.show(.customTimer))
+
+        island.send(.timer(.start(.custom, minutes: 40)))
+
+        #expect(island.state.presentation == .open(.timer))
     }
 }
