@@ -8,9 +8,11 @@ let package = Package(
         .target(name: "SwarmIslandCore"),
         .target(name: "SwarmIslandSystem", dependencies: ["SwarmIslandCore"]),
         .executableTarget(name: "SwarmIslandApp", dependencies: ["SwarmIslandCore", "SwarmIslandSystem"]),
-        .testTarget(name: "SwarmIslandCoreTests", dependencies: ["SwarmIslandCore"]),
+        .target(
+            name: "SwarmIslandTestSupport", dependencies: ["SwarmIslandCore"], path: "Tests/SwarmIslandTestSupport"),
+        .testTarget(name: "SwarmIslandCoreTests", dependencies: ["SwarmIslandCore", "SwarmIslandTestSupport"]),
         .testTarget(name: "SwarmIslandSystemTests", dependencies: ["SwarmIslandSystem"]),
-        .testTarget(name: "SwarmIslandAppTests", dependencies: ["SwarmIslandApp"]),
+        .testTarget(name: "SwarmIslandAppTests", dependencies: ["SwarmIslandApp", "SwarmIslandTestSupport"]),
     ],
     swiftLanguageModes: [.v6]
 )

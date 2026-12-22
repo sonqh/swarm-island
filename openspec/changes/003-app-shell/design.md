@@ -14,7 +14,7 @@ Names, constants and rules are the contract. The code blocks fix names and types
 
 ## Decisions
 
-- D1 **Package.** Create `Package.swift` with the content below. Swift 6 language mode is on for every target. Do not declare `SwarmIslandAgents` or `SwarmIslandHook` yet. Change 007 adds them. Put tests in `Tests/<Target>Tests/`. Use Swift Testing (`import Testing`, `@Test`, `#expect`). Every test suite has the name that its task uses in `--filter`. The workflow `.github/workflows/swift.yml` builds and tests on a hosted Mac as soon as `Package.swift` exists. Refs: REQ-RES-001
+- D1 **Package.** Create `Package.swift` with the content below. Swift 6 language mode is on for every target. Do not declare `SwarmIslandAgents` or `SwarmIslandHook` yet. Change 007 adds them. Put tests in `Tests/<Target>Tests/`. `SwarmIslandTestSupport` holds the fakes that two test targets share. Use Swift Testing (`import Testing`, `@Test`, `#expect`). Every test suite has the name that its task uses in `--filter`. The workflow `.github/workflows/swift.yml` builds and tests on a hosted Mac as soon as `Package.swift` exists. Refs: REQ-RES-001
   ```swift
   // swift-tools-version: 6.2
   import PackageDescription
@@ -25,14 +25,16 @@ Names, constants and rules are the contract. The code blocks fix names and types
           .target(name: "SwarmIslandCore"),
           .target(name: "SwarmIslandSystem", dependencies: ["SwarmIslandCore"]),
           .executableTarget(name: "SwarmIslandApp", dependencies: ["SwarmIslandCore", "SwarmIslandSystem"]),
-          .testTarget(name: "SwarmIslandCoreTests", dependencies: ["SwarmIslandCore"]),
+          .target(
+              name: "SwarmIslandTestSupport", dependencies: ["SwarmIslandCore"], path: "Tests/SwarmIslandTestSupport"),
+          .testTarget(name: "SwarmIslandCoreTests", dependencies: ["SwarmIslandCore", "SwarmIslandTestSupport"]),
           .testTarget(name: "SwarmIslandSystemTests", dependencies: ["SwarmIslandSystem"]),
-          .testTarget(name: "SwarmIslandAppTests", dependencies: ["SwarmIslandApp"]),
+          .testTarget(name: "SwarmIslandAppTests", dependencies: ["SwarmIslandApp", "SwarmIslandTestSupport"]),
       ],
       swiftLanguageModes: [.v6]
   )
   ```
-- D2 **Time and the single deadline.** `Sources/SwarmIslandCore/Time.swift` holds the protocols. `Sources/SwarmIslandSystem/SystemTime.swift` holds the real versions. `Tests/SwarmIslandCoreTests/FakeTime.swift` holds the fake, which fires due work when the test calls `advance(by:)`. No other file may read the clock or start a timer. The only exception is a time limit for one running operation of an adapter, which ends with that operation. `WakeScheduler` holds at most one deadline. `set(nil)` cancels it. The real version runs one `Task` that sleeps on `ContinuousClock`, because that clock continues while the Mac sleeps. Use a tolerance of 20 ms for a wait below 10 s and 500 ms for a longer wait. Refs: REQ-RES-001
+- D2 **Time and the single deadline.** `Sources/SwarmIslandCore/Time.swift` holds the protocols. `Sources/SwarmIslandSystem/SystemTime.swift` holds the real versions. `Tests/SwarmIslandTestSupport/FakeTime.swift` holds the fake, which fires due work when the test calls `advance(by:)`. No other file may read the clock or start a timer. The only exception is a time limit for one running operation of an adapter, which ends with that operation. `WakeScheduler` holds at most one deadline. `set(nil)` cancels it. The real version runs one `Task` that sleeps on `ContinuousClock`, because that clock continues while the Mac sleeps. Use a tolerance of 20 ms for a wait below 10 s and 500 ms for a longer wait. Refs: REQ-RES-001
   ```swift
   public protocol TimeSource: Sendable { var now: Date { get } }
   @MainActor public protocol WakeScheduler: AnyObject {
