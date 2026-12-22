@@ -7,6 +7,22 @@ public enum IslandMode: Equatable, Sendable {
 }
 
 public enum Layout {
+    public static let openSidePadding: CGFloat = 18
+    public static let openBottomPadding: CGFloat = 16
+    public static let peekSidePadding: CGFloat = 22
+    public static let peekTopPadding: CGFloat = 4
+    public static let peekBottomPadding: CGFloat = 14
+    public static let sectionSpacing: CGFloat = 8
+    public static let lineSpacing: CGFloat = 1
+    public static let rowMinHeight: CGFloat = 48
+    public static let rowRadius: CGFloat = 14
+    public static let rowSidePadding: CGFloat = 10
+    public static let rowVerticalPadding: CGFloat = 8
+    public static let iconWidth: CGFloat = 24
+    public static let iconSpacing: CGFloat = 12
+    public static let borderWidth: CGFloat = 1
+    public static let focusRingWidth: CGFloat = 2
+
     private static let compactSide: CGFloat = 52
     private static let largeCompactSide: CGFloat = 64
     private static let peekWidth: CGFloat = 360

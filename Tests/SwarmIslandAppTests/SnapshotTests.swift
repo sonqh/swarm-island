@@ -1,0 +1,63 @@
+import AppKit
+import SwiftUI
+import Testing
+
+@testable import SwarmIslandApp
+
+/// Draws a view at scale 2, writes it to `.build/snapshots/` and returns its size in points.
+@MainActor
+private func render(_ scene: IslandScene) throws -> (size: CGSize, pixelsWide: Int) {
+    _ = NSApplication.shared  // CI has no running app.
+    let view = NSHostingView(rootView: scene.view)
+    view.frame = CGRect(origin: .zero, size: view.fittingSize)
+    view.layoutSubtreeIfNeeded()
+    let size = view.bounds.size
+    let bitmap = try #require(
+        NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+    bitmap.size = size
+    view.cacheDisplay(in: view.bounds, to: bitmap)
+
+    let folder = URL(filePath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appending(path: ".build/snapshots")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let png = try #require(bitmap.representation(using: .png, properties: [:]))
+    try png.write(to: folder.appending(path: "\(scene.name).png"))
+    return (size, bitmap.pixelsWide)
+}
+
+@MainActor
+struct SnapshotTests {
+    private func scene(_ name: String) throws -> IslandScene {
+        try #require(IslandScene.all.first { $0.name == name })
+    }
+
+    // The widths of D6 for a camera of 200 points.
+    // Covers: REQ-UI-001
+    @Test(arguments: [
+        ("idle", CGFloat(200)), ("peek", CGFloat(360)), ("home-empty", CGFloat(520)),
+        ("home-empty-large", CGFloat(520)),
+    ])
+    func eachSceneRendersAtItsWidth(name: String, width: CGFloat) throws {
+        let image = try render(try scene(name))
+
+        #expect(image.size.width == width)
+        #expect(image.pixelsWide == Int(width * 2))
+    }
+
+    // Covers: REQ-UI-001
+    @Test func theClosedIslandIsAsHighAsTheCamera() throws {
+        #expect(try render(try scene("idle")).size.height == 32)
+    }
+
+    // Covers: SCN-UI-009-1
+    @Test func largerTextMakesHomeHigher() throws {
+        let usual = try render(try scene("home-empty")).size.height
+        let large = try render(try scene("home-empty-large")).size.height
+
+        #expect(large > usual)
+    }
+}
