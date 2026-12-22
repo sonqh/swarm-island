@@ -127,4 +127,32 @@ struct LayoutTests {
 
         #expect(Layout.usableCamera(geometry) == nil)
     }
+
+    // The entry is 30 points wide and 24 high. The panel starts 4 points below it.
+    // Covers: SCN-UI-008-1
+    @Test(arguments: [
+        (CGFloat(800), CGFloat(555)),  // Centered on the entry.
+        (CGFloat(1410), CGFloat(908)),  // Near the right edge.
+        (CGFloat(20), CGFloat(12)),  // Near the left edge.
+    ])
+    func theMenuBarPanelStaysInsideTheScreen(entryX: CGFloat, x: CGFloat) {
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let entry = CGRect(x: entryX, y: 876, width: 30, height: 24)
+
+        let frame = Layout.menuBarPanelFrame(
+            size: CGSize(width: 520, height: 300), entry: entry, screen: screen)
+
+        #expect(frame == CGRect(x: x, y: 572, width: 520, height: 300))
+    }
+
+    // Covers: SCN-UI-008-1
+    @Test func theMenuBarPanelFollowsAScreenToTheLeft() {
+        let screen = CGRect(x: -1440, y: 100, width: 1440, height: 900)
+        let entry = CGRect(x: -20, y: 976, width: 20, height: 24)
+
+        let frame = Layout.menuBarPanelFrame(
+            size: CGSize(width: 520, height: 300), entry: entry, screen: screen)
+
+        #expect(frame == CGRect(x: -532, y: 672, width: 520, height: 300))
+    }
 }

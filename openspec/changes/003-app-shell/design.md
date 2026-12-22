@@ -80,6 +80,7 @@ Names, constants and rules are the contract. The code blocks fix names and types
   | `unlocked` | any | `isLocked = false`, stay closed |
   | `displayChanged` | any | close |
   | `clockChanged` | any | settle only |
+  | `settingsChanged` | any, with different settings | store them, effect `saveSettings` |
 - D5 **Store.** `Sources/SwarmIslandApp/IslandStore.swift` has the only mutable copy of the state. `send` reads the time, reduces, assigns the state only if it changed, runs the effects through one injected closure and sets the one deadline from `nextDeadline`. A view reads `store.state` and calls `store.send`. It never changes the state in another way. `WorkCounter` in the same file counts deadlines set, effects run and state assignments, so that a test can prove silence. It is a plain struct with three integers and costs nothing in Release. Refs: REQ-RES-001
   ```swift
   @MainActor @Observable final class IslandStore {

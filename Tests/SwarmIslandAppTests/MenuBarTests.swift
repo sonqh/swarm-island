@@ -1,0 +1,232 @@
+import AppKit
+import SwarmIslandCore
+import SwarmIslandSystem
+import SwarmIslandTestSupport
+import Testing
+
+@testable import SwarmIslandApp
+
+private let display = CGRect(x: 0, y: 0, width: 1024, height: 768)
+
+@MainActor
+private struct NoCamera: DisplayReading {
+    func geometry() -> DisplayGeometry? { DisplayGeometry(screen: display, camera: nil) }
+}
+
+@MainActor
+private final class Harness {
+    let time = FakeTime()
+    let panel: IslandPanel
+    var effects: [IslandEffect] = []
+    var settings = 0
+    var quits = 0
+    var menus: [NSMenu] = []
+    var anchor: MenuBarItem.Anchor? = MenuBarItem.Anchor(
+        entry: CGRect(x: 900, y: 744, width: 30, height: 24), screen: display)
+
+    private(set) lazy var store: IslandStore = IslandStore(state: IslandState(), time: time, scheduler: time)
+    {
+        [unowned self] in
+        effects.append($0)
+        presenter.perform($0)
+    }
+    private(set) lazy var presenter: PanelPresenter = PanelPresenter(
+        store: store, panel: panel, displays: NoCamera(), anchor: { [unowned self] in anchor },
+        pointer: { .zero })
+    private(set) lazy var item: MenuBarItem = MenuBarItem(
+        store: store, onSettings: { [unowned self] in settings += 1 }, quit: { [unowned self] in quits += 1 },
+        showMenu: { [unowned self] in menus.append($0) })
+
+    init() {
+        _ = NSApplication.shared  // CI has no running app.
+        NSApp.setActivationPolicy(.accessory)
+        panel = IslandPanel()
+        _ = presenter
+        _ = item
+    }
+
+    func stop() {
+        presenter.stop()
+        item.stop()
+    }
+
+    func choose(_ title: String) throws {
+        let menu = item.menu()
+        menu.performActionForItem(at: menu.indexOfItem(withTitle: title))
+    }
+}
+
+@MainActor
+private func click(_ type: NSEvent.EventType, flags: NSEvent.ModifierFlags = []) throws -> NSEvent {
+    try #require(
+        NSEvent.mouseEvent(
+            with: type, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
+            eventNumber: 0, clickCount: 1, pressure: 0))
+}
+
+/// The presenter and SwiftUI answer in a later turn of the run loop.
+@MainActor
+private func wait(until condition: () -> Bool) async {
+    var turns = 0
+    while !condition(), turns < 300 {
+        turns += 1
+        // rule-ok: test-wait SwiftUI draws and animates on the real run loop, which FakeTime cannot move
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+}
+
+// Serialized, because one window that takes the keyboard makes another one lose it.
+@MainActor @Suite(.serialized)
+struct MenuBarTests {
+    // Covers: REQ-UI-008
+    @Test func theEntryHasASymbolAndAName() throws {
+        let harness = Harness()
+        defer { harness.stop() }
+        let button = try #require(harness.item.statusItem.button)
+
+        #expect(button.image?.isTemplate == true)
+        #expect(button.accessibilityLabel() == "SwarmIsland")
+        #expect(button.action != nil)
+    }
+
+    // Covers: REQ-UI-008
+    @Test func aClickOpensHomeAndNoMenu() throws {
+        let harness = Harness()
+        defer { harness.stop() }
+
+        harness.item.click(try click(.leftMouseUp))
+
+        #expect(harness.store.state.presentation == .open(.home))
+        #expect(harness.menus.isEmpty)
+    }
+
+    // Covers: REQ-UI-008
+    @Test func aRightClickOrAControlClickOpensTheMenuOnly() throws {
+        let harness = Harness()
+        defer { harness.stop() }
+
+        harness.item.click(try click(.rightMouseUp))
+        harness.item.click(try click(.leftMouseUp, flags: .control))
+
+        #expect(harness.menus.count == 2)
+        #expect(harness.store.state.presentation == .closed)
+    }
+
+    // Covers: REQ-UI-008
+    @Test func theMenuHasTheFourEntries() {
+        let harness = Harness()
+        defer { harness.stop() }
+
+        let titles = harness.item.menu().items.filter { !$0.isSeparatorItem }.map(\.title)
+
+        #expect(titles == ["Settings…", "Private mode", "Quiet mode", "Quit SwarmIsland"])
+    }
+
+    // Covers: REQ-UI-008
+    @Test func eachModeShowsItsMarkAndSwitchesAlone() throws {
+        let harness = Harness()
+        defer { harness.stop() }
+        func marks() -> [NSControl.StateValue?] {
+            ["Private mode", "Quiet mode"].map { harness.item.menu().item(withTitle: $0)?.state }
+        }
+        #expect(marks() == [.off, .off])
+
+        try harness.choose("Private mode")
+        #expect(marks() == [.on, .off])
+        #expect(harness.store.state.settings.privateMode)
+
+        try harness.choose("Quiet mode")
+        #expect(marks() == [.on, .on])
+
+        try harness.choose("Private mode")
+        #expect(marks() == [.off, .on])
+        #expect(harness.effects.count == 3)
+        #expect(harness.effects.last == .saveSettings(harness.store.state.settings))
+    }
+
+    // Covers: SCN-UI-008-2
+    @Test func settingsAndQuitCallTheirOwner() throws {
+        let harness = Harness()
+        defer { harness.stop() }
+
+        try harness.choose("Settings…")
+        try harness.choose("Quit SwarmIsland")
+
+        #expect(harness.settings == 1)
+        #expect(harness.quits == 1)
+    }
+
+    // Covers: SCN-UI-008-1
+    @Test func withoutACameraThePanelOpensBelowTheEntryAndTakesTheKeyboard() async throws {
+        let harness = Harness()
+        defer { harness.stop() }
+        #expect(!harness.panel.isVisible)
+
+        harness.item.click(try click(.leftMouseUp))
+        await wait { harness.panel.frame.width == 520 }
+
+        let frame = harness.panel.frame
+        #expect([frame.minX, frame.width, frame.maxY] == [492, 520, 740])
+        #expect(harness.panel.isVisible)
+        #expect(harness.panel.isKeyWindow)
+        #expect(harness.presenter.island.isBelowMenuBar)
+    }
+
+    // Covers: SCN-UI-008-1
+    @Test func withoutACameraNothingIsVisibleAfterClosing() async throws {
+        let harness = Harness()
+        defer { harness.stop() }
+        harness.item.click(try click(.leftMouseUp))
+        await wait { harness.panel.frame.width == 520 }
+
+        harness.store.send(.escape)
+        #expect(!harness.panel.isKeyWindow)
+        await wait { !harness.panel.isVisible }
+
+        #expect(!harness.panel.isVisible)
+    }
+
+    // The end of the closing motion can arrive after the next click and before the next drawing.
+    // Covers: SCN-UI-008-1
+    @Test func aLateEndOfClosingDoesNotHideAnIslandThatOpensAgain() async throws {
+        let harness = Harness()
+        defer { harness.stop() }
+        harness.item.click(try click(.leftMouseUp))
+        harness.presenter.update()
+        harness.store.send(.escape)
+        harness.presenter.update()
+        let endOfClosing = harness.presenter.island.onSettled
+
+        harness.item.click(try click(.leftMouseUp))
+        endOfClosing()
+
+        #expect(harness.panel.isVisible)
+        #expect(harness.store.state.presentation == .open(.home))
+    }
+
+    // Covers: REQ-UI-008
+    @Test func anEntryWithoutAPlaceStillOpensThePanel() async throws {
+        let harness = Harness()
+        defer { harness.stop() }
+        harness.anchor = nil
+
+        harness.item.click(try click(.leftMouseUp))
+        await wait { harness.panel.frame.width == 520 }
+
+        #expect(display.contains(harness.panel.frame))
+        #expect(harness.panel.isVisible)
+    }
+
+    // Covers: SCN-RES-001-2
+    @Test func aStoppedEntryNoLongerAnswers() throws {
+        let harness = Harness()
+        let menu = harness.item.menu()
+        harness.stop()
+
+        harness.item.click(try click(.leftMouseUp))
+        menu.performActionForItem(at: menu.indexOfItem(withTitle: "Private mode"))
+
+        #expect(harness.store.state == IslandState())
+        #expect(harness.item.anchor == nil)
+    }
+}

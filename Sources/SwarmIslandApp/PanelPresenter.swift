@@ -38,6 +38,7 @@ final class PanelPresenter {
     /// `reducesMotion` replaces the setting of macOS in a test.
     init(
         store: IslandStore, panel: IslandPanel, displays: any DisplayReading,
+        anchor: @escaping () -> MenuBarItem.Anchor? = { nil },
         pointer: @escaping () -> CGPoint = { NSEvent.mouseLocation }, reducesMotion: Bool? = nil
     ) {
         self.store = store

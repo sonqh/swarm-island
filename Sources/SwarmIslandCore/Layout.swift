@@ -76,4 +76,7 @@ public enum Layout {
         let beside = min(camera.minX - geometry.screen.minX, geometry.screen.maxX - camera.maxX)
         return beside >= minimumBesideCamera ? camera : nil
     }
+
+    /// Below the menu bar and centered on the entry, but inside the screen.
+    public static func menuBarPanelFrame(size: CGSize, entry: CGRect, screen: CGRect) -> CGRect { .zero }
 }

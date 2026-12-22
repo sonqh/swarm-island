@@ -8,6 +8,8 @@ struct IslandView: View {
     let camera: CGSize
     let screen: CGSize
     var largerText = false
+    /// On a screen without a camera housing the shape hangs free, so all four corners are round.
+    var isBelowMenuBar = false
     /// A new number is a new drawing to move to. `onSettled` answers it when the shape has its new size.
     var revision = 0
     /// Replaces the setting of macOS in a test.

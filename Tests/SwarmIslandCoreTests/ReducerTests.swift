@@ -282,7 +282,20 @@ struct ReducerTests {
         #expect(island.state.presentation == .peek)
     }
 
-    // The table has no row for these events.
+    // Covers: REQ-UI-010
+    @Test func newSettingsTakeEffectAndAreSaved() {
+        var settings = IslandSettings()
+        settings.privateMode = true
+        for var island in [Island(), Island.peeking, Island.open] {
+            let before = island.state.presentation
+
+            #expect(island.send(.settingsChanged(settings), at: 200) == [.saveSettings(settings)])
+            #expect(island.state.settings == settings)
+            #expect(island.state.presentation == before)
+        }
+    }
+
+    // The table has no row for `show`, and none for settings that stay the same.
     // Covers: REQ-UI-001
     @Test(arguments: [IslandEvent.show(.home), .settingsChanged(IslandSettings())])
     func anEventWithoutARowChangesNothing(event: IslandEvent) {
