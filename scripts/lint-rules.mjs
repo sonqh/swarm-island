@@ -64,6 +64,19 @@ function checkSwift(file, text) {
       report(file, index + 1, rule.id, exception ? 'the exception needs a reason' : rule.say)
     }
   })
+  if (/^Tests\//.test(file)) checkWindowSuite(file, lines)
+}
+
+// Two suites with a real window run at the same time and take the keyboard from each other, also when each is serialized.
+function checkWindowSuite(file, lines) {
+  if (!lines.some(line => /^[^/"]*\b(?:[A-Z]\w*(?:Panel|Window)|AppDelegate)\(/.test(line))) return
+  let parent = ''
+  const outside = lines.findIndex(line => {
+    if (/^(?:\S.*\s)?(?:struct|class|enum|actor|extension)\s/.test(line)) parent = line
+    return /^\s*@Test\b/.test(line) && !/^extension WindowTests\b/.test(parent)
+  })
+  if (outside < 0) return
+  report(file, outside + 1, 'window-suite', 'this file opens a real window. Put its suites inside `extension WindowTests { … }`')
 }
 
 // `spec-ctx context` ends a decision at its first blank line, so an agent would not see the rest.

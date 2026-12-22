@@ -69,6 +69,15 @@ test('an exception needs a reason and covers only its rule', () => {
   assert.equal(lint({ [at]: `// rule-ok: clock 250 ms limit of one connection\n${wait}\n` }).status, 1)
 })
 
+test('a suite with a real window needs the common parent', () => {
+  const at = 'Tests/SwarmIslandAppTests/MenuBarTests.swift'
+  const harness = 'private final class Harness {\n    let panel = IslandPanel()\n}\n'
+  const suite = '@MainActor @Suite(.serialized)\nstruct MenuBarTests {\n    @Test func a() {}\n}\n'
+  assert.match(lint({ [at]: harness + suite }).errors, /MenuBarTests\.swift:6  window-suite/)
+  assert.equal(lint({ [at]: `${harness}extension WindowTests {\n${suite.replace(/^(?=.)/gm, '    ')}}\n` }).status, 0)
+  assert.equal(lint({ [at]: suite }).status, 0)
+})
+
 test('a blank line inside a design decision is found', () => {
   const at = 'openspec/changes/003-x/design.md'
   const whole = '## Decisions\n\n- D1 **A.** Text.\n  ```swift\n  let a = 1\n  let b = 2\n  ```\n- D2 **B.** Text.\n\n## Risks\n\n- Text\n'
