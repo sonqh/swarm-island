@@ -33,6 +33,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | The drop target waited for the files, and a disk of the network can take forever to answer | 004/3.3 | test | `Tests/SwarmIslandAppTests/DropTargetTests.swift` |
 | Copy still ran when the disk answered after the island was closed, and replaced what the user copied in between | 004/3.4 | test | `Tests/SwarmIslandAppTests/ShelfViewTests.swift` |
 | A flag during a read limits only a burst that comes while the read runs. Quick reads with 20 ms between the changes ran 50 times | 004/4.3 | test | `Tests/SwarmIslandCoreTests/CalendarReaderTests.swift` spreads the 50 changes over one second |
+| A Join button that came later took the keyboard, because `takesFocus` followed the live state. The next Return would open a meeting | 004/4.4 | architecture | `Sources/SwarmIslandApp/ScreenFocus.swift` lets only the user move the keyboard after the first control had it |
 
 ## How to read a row
 

@@ -118,7 +118,8 @@ extension WindowTests {
             #expect(shows("Ended"))
             #expect(island.isEnabled("Join Review") == nil)
 
-            // The button that had the keyboard is gone, so the first tile takes it.
+            // The button that had the keyboard is gone, so the first tile takes it in a later turn.
+            await wait(until: { false }, turns: 10)
             try island.press(" ", code: 49)
             await wait { island.store.state.presentation == .open(.shelf) }
             #expect(island.store.state.presentation == .open(.shelf))
