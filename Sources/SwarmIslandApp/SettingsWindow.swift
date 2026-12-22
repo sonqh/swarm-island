@@ -61,7 +61,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
                 self, selector: #selector(appActivated), name: NSWorkspace.didActivateApplicationNotification,
                 object: nil)
         }
-        NSApp.activate()
+        // `activate()` only asks, and macOS refuses it after a key. Then the window would be in front while
+        // the keys go to the other app.
+        NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         // macOS can refuse to activate the app. Then the window must still be in front.
         window.orderFrontRegardless()
