@@ -1,0 +1,55 @@
+{
+  "at": "2026-12-22T10:15:18.224Z",
+  "bundle_chars": 11340,
+  "diff": [
+    "Sources/SwarmIslandApp/AppMain.swift",
+    "Sources/SwarmIslandApp/PanelPresenter.swift",
+    "Sources/SwarmIslandApp/Scenes.swift",
+    "Sources/SwarmIslandApp/SettingsView.swift",
+    "Sources/SwarmIslandApp/SettingsWindow.swift",
+    "Sources/SwarmIslandCore/IslandState.swift",
+    "Sources/SwarmIslandCore/Layout.swift",
+    "Sources/SwarmIslandCore/LoginItemState.swift",
+    "Sources/SwarmIslandSystem/LoginItem.swift",
+    "Sources/SwarmIslandSystem/SettingsStore.swift",
+    "Sources/SwarmIslandSystem/Shortcut.swift",
+    "Tests/SwarmIslandAppTests/SettingsTests.swift",
+    "Tests/SwarmIslandAppTests/SnapshotTests.swift",
+    "Tests/SwarmIslandSystemTests/SettingsTests.swift",
+    "docs/architecture.md",
+    "docs/lessons.md"
+  ],
+  "files": {
+    "Sources/SwarmIslandApp/AppMain.swift": "5c723f84f7c2ed75e84203fd79190cb82dc76d4ff2a9e659b2a759d24fde94df",
+    "Sources/SwarmIslandApp/PanelPresenter.swift": "f891d44b8bb1d616b669d604fe9939e7617d360495f6f48e5f1dd58efc471158",
+    "Sources/SwarmIslandApp/Scenes.swift": "e1778b7e15bf71762df14598f8ab291b6d830e172b45999731da8e730c9bccdf",
+    "Sources/SwarmIslandApp/SettingsView.swift": "6ed5e733994ca6bcdb1a9875d4c6113942bd3c143f6bd5ab6ea101cdfeb10612",
+    "Sources/SwarmIslandApp/SettingsWindow.swift": "c23b3526fa4312963ce9f30a57cd5f2c65d7c3dd48383d9f7376cd459507bb6b",
+    "Sources/SwarmIslandCore/IslandState.swift": "5acd55c827075578642e1ac90d4fe78a5cf22c49ee6aaec3db884ab1ed7cbe12",
+    "Sources/SwarmIslandCore/Layout.swift": "ed0674f1881e44c511d2bf843cafebec4666e802ce8e0421c9f8d7f2d2453ff2",
+    "Sources/SwarmIslandCore/LoginItemState.swift": "4cb5aeec5509887025a99781940ac35277ffe42fe61495a57095e09433de1958",
+    "Sources/SwarmIslandSystem/LoginItem.swift": "37b48871fadfb4cd47906b277913123931d82bab48c277858fd861ff6820d769",
+    "Sources/SwarmIslandSystem/SettingsStore.swift": "6f39ee8506c48b7fc1f5be0048783aa28988c3a3ae531b6f32298dfb93bd25b7",
+    "Sources/SwarmIslandSystem/Shortcut.swift": "76b9b0b46373a9fe6eca2c2ffc5425537b4e93c7d88ac9f9e2b6f7ca2cf05278",
+    "Tests/SwarmIslandAppTests/SettingsTests.swift": "bfa87b4fef3d2b62e43217c3f7e5cf217e5e8c5001a58230309b80bef4f3cf21",
+    "Tests/SwarmIslandAppTests/SnapshotTests.swift": "bcfe011631a6f49584a776d4223a361340e274bf826383b4c969a4f1e6baa20b",
+    "Tests/SwarmIslandSystemTests/SettingsTests.swift": "b1fac170a1980681e3a0d06fc83673c12c28bd151fdfd528595b42d33549b426",
+    "docs/architecture.md": "d70072bd97d73eed5f63176bf246a66ada553d570769750fb21b43e8ca993fdb",
+    "docs/lessons.md": "f7f924e832a0d968adc091230c4d83377575fb5611380a8854079fe9750b6c28",
+    "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-UI-010",
+    "REQ-UI-007"
+  ],
+  "started_at": "2026-12-22T09:50:48.224Z",
+  "task": "003/3.2",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "bash scripts/test.sh --filter SettingsTests",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "fe6d14e5a193a719939639364521fc4e9b86399ef382850245989029e27116d6"
+  }
+}
