@@ -17,13 +17,9 @@ public enum IslandReducer {
             }
         case .pointerExited:
             state.pointerInside = false
-            switch state.presentation {
-            case .closed, .peek:
-                state.ignoresHoverUntilExit = false
-                // Not open, so there is no keyboard to return. The pointer is outside, so hover stays on.
+            // Closing clears the deadline and, with the pointer outside, `ignoresHoverUntilExit`.
+            if !isOpen(state) {
                 return close(&state)
-            case .open:
-                break
             }
         case .clicked:
             if !state.isLocked, !isOpen(state) {
