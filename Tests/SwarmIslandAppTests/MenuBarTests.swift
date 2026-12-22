@@ -97,8 +97,28 @@ extension WindowTests {
             harness.item.click(try click(.rightMouseUp))
             harness.item.click(try click(.leftMouseUp, flags: .control))
 
+            // The call returns the events that the button had before.
+            let events = harness.item.statusItem.button?.sendAction(on: [])
+            #expect(events == Int(NSEvent.EventTypeMask([.leftMouseUp, .rightMouseUp]).rawValue))
             #expect(harness.menus.count == 2)
             #expect(harness.store.state.presentation == .closed)
+        }
+
+        // VoiceOver presses the button while the current event is one of its own keys, which contain Control.
+        // Covers: REQ-UI-008
+        @Test func aPressWithoutTheMouseOpensHome() throws {
+            let harness = Harness()
+            defer { harness.stop() }
+            let key = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [.control, .option], timestamp: 0,
+                    windowNumber: 0, context: nil, characters: " ", charactersIgnoringModifiers: " ",
+                    isARepeat: false, keyCode: 49))
+
+            harness.item.click(key)
+
+            #expect(harness.menus.isEmpty)
+            #expect(harness.store.state.presentation == .open(.home))
         }
 
         // Covers: REQ-UI-008
@@ -170,6 +190,23 @@ extension WindowTests {
 
             harness.store.send(.escape)
             #expect(!harness.panel.isKeyWindow)
+            await wait { !harness.panel.isVisible }
+
+            #expect(!harness.panel.isVisible)
+        }
+
+        // Both events arrive before the presenter draws, so no motion ends and hides the panel.
+        // Covers: SCN-UI-008-1
+        @Test func anIslandThatOpensAndClosesInOneTurnLeavesNoPanel() async throws {
+            let harness = Harness()
+            defer { harness.stop() }
+            harness.item.click(try click(.leftMouseUp))
+            await wait { harness.panel.frame.width == 520 }
+            harness.store.send(.escape)
+            await wait { !harness.panel.isVisible }
+
+            harness.item.click(try click(.leftMouseUp))
+            harness.store.send(.escape)
             await wait { !harness.panel.isVisible }
 
             #expect(!harness.panel.isVisible)

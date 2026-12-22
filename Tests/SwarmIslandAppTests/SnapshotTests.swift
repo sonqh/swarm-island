@@ -39,7 +39,7 @@ struct SnapshotTests {
     // Covers: REQ-UI-001
     @Test(arguments: [
         ("idle", CGFloat(200)), ("peek", CGFloat(360)), ("home-empty", CGFloat(520)),
-        ("home-empty-large", CGFloat(520)),
+        ("home-empty-large", CGFloat(520)), ("home-menu-bar", CGFloat(520)),
     ])
     func eachSceneRendersAtItsWidth(name: String, width: CGFloat) throws {
         let image = try render(try scene(name))
