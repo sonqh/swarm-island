@@ -78,6 +78,7 @@ enum Theme {
 extension EnvironmentValues {
     /// The setting "Larger text".
     @Entry var largerText = false
+    @Entry var isPrivate = false
 }
 
 extension View {

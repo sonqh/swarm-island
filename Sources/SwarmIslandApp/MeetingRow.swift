@@ -57,11 +57,13 @@ struct MeetingRow: View {
     var send: (IslandEvent) -> Void = { _ in }
 
     @Environment(\.clock) private var clock
+    @Environment(\.isPrivate) private var isPrivate
 
     var body: some View {
+        let title = meeting.map { PrivateText.title(of: $0, isPrivate: isPrivate) } ?? "Meeting"
         NextRow(
-            symbol: "calendar", color: Theme.meeting, title: meeting?.title ?? "Meeting",
-            detail: meeting?.detail(clock, stage: stage) ?? "Ended", isRaised: isFirst
+            symbol: "calendar", color: Theme.meeting, title: title,
+            detail: meeting?.detail(clock, stage: stage, isPrivate: isPrivate) ?? "Ended", isRaised: isFirst
         ) {
             if let meeting, stage != .ended {
                 if meeting.join != nil {
@@ -70,7 +72,7 @@ struct MeetingRow: View {
                     IslandButton("View event", takesFocus: takesFocus) {
                         send(.meetings(.view(meeting.id)))
                     }
-                    .accessibilityLabel("View event \(meeting.title)")
+                    .accessibilityLabel("View event \(title)")
                 }
             }
         }
@@ -84,13 +86,15 @@ struct JoinButton: View {
     var takesFocus = false
     let send: (IslandEvent) -> Void
 
+    @Environment(\.isPrivate) private var isPrivate
+
     var body: some View {
         // The app cannot see that the user left the meeting, so a joined one keeps a button.
         let title = stage == .joined ? "Rejoin" : "Join"
         IslandButton(title, look: stage == .joined ? .bordered : .primary, takesFocus: takesFocus) {
             send(.meetings(.join(meeting.id)))
         }
-        .accessibilityLabel("\(title) \(meeting.title)")
+        .accessibilityLabel("\(title) \(PrivateText.title(of: meeting, isPrivate: isPrivate))")
     }
 }
 

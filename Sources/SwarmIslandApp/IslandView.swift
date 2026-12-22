@@ -40,6 +40,7 @@ struct IslandView: View {
             .background(Theme.background.color)
             .clipShape(shape)
             .environment(\.largerText, largerText)
+            .environment(\.isPrivate, state.settings.privateMode)
             .onAppear { drawn = state }
             .onChange(of: Drawing(state: state, revision: revision)) { _, next in
                 move(to: next.state)

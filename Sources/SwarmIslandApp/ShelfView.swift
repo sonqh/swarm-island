@@ -20,7 +20,7 @@ struct ShelfView: View {
                 VStack(spacing: Layout.listSpacing) {
                     ForEach(shelf.items) { item in
                         ShelfRow(
-                            item: item, name: item.shownName(isPrivate: isPrivate), isPrivate: isPrivate,
+                            item: item, name: PrivateText.name(of: item, isPrivate: isPrivate), isPrivate: isPrivate,
                             isSelected: shelf.selection.contains(item.id),
                             takesFocus: item.id == shelf.items.first?.id && shelf.removed.isEmpty,
                             actions: actions, send: send)

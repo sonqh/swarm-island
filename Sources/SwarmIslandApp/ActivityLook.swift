@@ -13,13 +13,14 @@ struct ActivityLook: Equatable {
 }
 
 extension Activity {
-    func look(_ clock: ClockFormat) -> ActivityLook {
+    func look(_ clock: ClockFormat, isPrivate: Bool) -> ActivityLook {
         switch self {
         case .timer(let timer): timer.look(clock)
         case .meeting(let meeting):
             ActivityLook(
                 symbol: "calendar", color: Theme.meeting, value: clock.shortTime(meeting.start),
-                title: meeting.title, detail: meeting.detail(clock))
+                title: PrivateText.title(of: meeting, isPrivate: isPrivate),
+                detail: meeting.detail(clock, isPrivate: isPrivate))
         }
     }
 }
@@ -53,13 +54,15 @@ extension FocusTimer {
 }
 
 extension Meeting {
-    func detail(_ clock: ClockFormat) -> String {
-        [day(clock.time(start)), join?.service ?? place].compactMap(\.self).joined(separator: " · ")
+    func detail(_ clock: ClockFormat, isPrivate: Bool) -> String {
+        [day(clock.time(start)), join?.service ?? PrivateText.place(of: self, isPrivate: isPrivate)]
+            .compactMap(\.self).joined(separator: " · ")
     }
 
     /// The line in the row on Home.
-    func detail(_ clock: ClockFormat, stage: MeetingStage) -> String {
-        let place = join?.service ?? place ?? "No meeting link"
+    func detail(_ clock: ClockFormat, stage: MeetingStage, isPrivate: Bool) -> String {
+        let place =
+            join?.service ?? PrivateText.place(of: self, isPrivate: isPrivate) ?? "No meeting link"
         return switch stage {
         case .ended: "Ended"
         case .joined: "In meeting · \(place)"
@@ -77,9 +80,10 @@ struct CompactView: View {
     let camera: CGSize
 
     @Environment(\.clock) private var clock
+    @Environment(\.isPrivate) private var isPrivate
 
     var body: some View {
-        let look = activity.look(clock)
+        let look = activity.look(clock, isPrivate: isPrivate)
         HStack(spacing: 0) {
             Image(systemName: look.symbol)
                 .foregroundStyle(look.color.color)

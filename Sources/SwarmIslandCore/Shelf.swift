@@ -25,12 +25,6 @@ public struct ShelfItem: Equatable, Sendable, Identifiable {
         self.byteCount = byteCount
         self.status = status
     }
-
-    /// The name, or only the kind in Private mode.
-    public func shownName(isPrivate: Bool) -> String {
-        guard isPrivate else { return name }
-        return kindLabel == "Folder" ? kindLabel : "\(kindLabel) file"
-    }
 }
 
 public enum ShelfEvent: Equatable, Sendable {
@@ -70,7 +64,7 @@ public struct Shelf: Equatable, Sendable {
 
     /// One name in quotation marks, or the number of files.
     public static func name(of files: [ShelfItem], isPrivate: Bool) -> String {
-        files.count == 1 ? "“\(files[0].shownName(isPrivate: isPrivate))”" : count(files.count)
+        files.count == 1 ? "“\(PrivateText.name(of: files[0], isPrivate: isPrivate))”" : count(files.count)
     }
 
     static func count(_ files: Int) -> String { files == 1 ? "1 file" : "\(files) files" }
@@ -171,7 +165,7 @@ extension IslandState {
             shelf.add(items)
             var parts = [
                 items.count == 1
-                    ? items[0].shownName(isPrivate: settings.privateMode) : Shelf.count(items.count)
+                    ? PrivateText.name(of: items[0], isPrivate: settings.privateMode) : Shelf.count(items.count)
             ]
             if duplicates > 0 { parts.append("\(duplicates) already there") }
             if rejected > 0 { parts.append("\(rejected) not a file") }

@@ -75,6 +75,7 @@ private struct TodayRow: View {
 
     @Environment(\.clock) private var clock
     @Environment(\.largerText) private var largerText
+    @Environment(\.isPrivate) private var isPrivate
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Layout.iconSpacing) {
@@ -87,7 +88,7 @@ private struct TodayRow: View {
                         width: Layout.timeWidth(hasPeriod: clock.hasPeriod, largerText: largerText),
                         alignment: .leading)
                 VStack(alignment: .leading, spacing: Layout.lineSpacing) {
-                    Text(meeting.title)
+                    Text(PrivateText.title(of: meeting, isPrivate: isPrivate))
                         .islandText(.row)
                         .foregroundStyle(Theme.text.color)
                     ForEach(details, id: \.self) { detail in
@@ -114,13 +115,14 @@ private struct TodayRow: View {
     }
 
     private var details: [String] {
+        let location = PrivateText.place(of: meeting, isPrivate: isPrivate)
         let link = meeting.join?.service ?? "No meeting link"
         if isViewed {
             let times = "\(clock.time(meeting.start)) to \(clock.time(meeting.end))"
-            return [meeting.isTomorrow ? "Tomorrow, \(times)" : times, meeting.place, link]
+            return [meeting.isTomorrow ? "Tomorrow, \(times)" : times, location, link]
                 .compactMap(\.self)
         }
-        let place = meeting.join?.service ?? meeting.place ?? link
+        let place = meeting.join?.service ?? location ?? link
         return switch stage {
         case .ended: ["Ended · \(place)"]
         case .joined: ["In meeting · \(place)"]
