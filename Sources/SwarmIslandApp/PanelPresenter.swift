@@ -57,6 +57,7 @@ final class PanelPresenter {
         isStopped = true
         panel.send = { _ in }
         panel.hide()
+        endHover()
     }
 
     func perform(_ effect: IslandEffect) {
@@ -74,18 +75,18 @@ final class PanelPresenter {
 
     /// Reads the screens again and places the panel once.
     func displaysChanged() {
+        guard !isStopped else { return }
         geometry = displays.geometry()
         guard let geometry, let camera else {
             draw()
             panel.hide()
-            // A hidden panel gets no exit event, and a pending hover must not open Peek.
-            if store.state.pointerInside { store.send(.pointerExited) }
+            endHover()
             return
         }
+        let wanted = size(
+            of: islandView(camera: camera.size, screen: geometry.screen.size), on: geometry, camera: camera)
         panel.setFrame(
-            Layout.panelFrame(
-                size: size(on: geometry, camera: camera), camera: camera, screen: geometry.screen),
-            display: true)
+            Layout.panelFrame(size: wanted, camera: camera, screen: geometry.screen), display: true)
         draw()
         panel.orderFrontRegardless()
         checkPointer()
@@ -100,13 +101,19 @@ final class PanelPresenter {
         else { return }
         if let geometry, let camera {
             // Large enough for the old and the new shape, until the motion ends.
-            let next = size(on: geometry, camera: camera)
+            let next = size(
+                of: islandView(camera: camera.size, screen: geometry.screen.size), on: geometry, camera: camera)
             let union = CGSize(
                 width: max(next.width, panel.frame.width), height: max(next.height, panel.frame.height))
             panel.setFrame(
                 Layout.panelFrame(size: union, camera: camera, screen: geometry.screen), display: true)
         }
         draw()
+    }
+
+    /// A hidden panel gets no exit event, and a pending hover must not open Peek.
+    private func endHover() {
+        if store.state.pointerInside { store.send(.pointerExited) }
     }
 
     private var camera: CGRect? {
@@ -128,8 +135,9 @@ final class PanelPresenter {
     /// The shape has its new size, so the window can take it too.
     private func settled(_ drawing: Int) {
         guard !isStopped, drawing == revision, let geometry, let camera else { return }
+        // The state can be newer than the drawing, so take the size of what the shape shows.
         let frame = Layout.panelFrame(
-            size: size(on: geometry, camera: camera), camera: camera, screen: geometry.screen)
+            size: size(of: island, on: geometry, camera: camera), camera: camera, screen: geometry.screen)
         guard frame != panel.frame else { return }
         panel.setFrame(frame, display: true)
         checkPointer()
@@ -153,16 +161,20 @@ final class PanelPresenter {
             largerText: store.state.settings.largerText)
     }
 
-    private func size(on geometry: DisplayGeometry, camera: CGRect) -> CGSize {
-        let mode = Layout.mode(for: store.state.presentation)
+    /// The size of the window for what `island` shows.
+    private func size(of island: IslandView, on geometry: DisplayGeometry, camera: CGRect) -> CGSize {
+        let mode = Layout.mode(for: island.presentation)
         var contentHeight: CGFloat = 0
         if mode == .peek || mode == .open {
-            let measured = islandView(camera: camera.size, screen: geometry.screen.size)
+            // A new view, so that the measurement holds none of the closures of the drawn one.
+            let measured = IslandView(
+                presentation: island.presentation, camera: camera.size, screen: geometry.screen.size,
+                largerText: island.largerText)
             contentHeight = NSHostingView(rootView: measured).fittingSize.height
         }
         return Layout.size(
             for: mode, camera: camera.size, screen: geometry.screen.size, contentHeight: contentHeight,
-            largerText: store.state.settings.largerText)
+            largerText: island.largerText)
     }
 
     private func observe() {
