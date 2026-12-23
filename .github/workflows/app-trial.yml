@@ -1,7 +1,7 @@
 name: Try the app on a hosted Mac
 
-# Started by hand, or by scripts/trial.mjs. Uses the real app with a pointer and a keyboard on a throwaway Mac. docs/agents.md
-# says what that proves.
+# Started by hand, or by scripts/trial.mjs. It uses the real app with a pointer and a keyboard on a throwaway
+# Mac. docs/agents.md says what that proves.
 on:
   workflow_dispatch:
 
