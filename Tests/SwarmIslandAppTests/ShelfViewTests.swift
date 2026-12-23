@@ -275,6 +275,23 @@ extension WindowTests {
             #expect(!island.texts.contains { $0.contains("Plan") })
         }
 
+        // The picker is a view of macOS above the screen that the user shares.
+        // Covers: SCN-UI-007-2, REQ-SHELF-004
+        @Test func theSharePickerGetsAGeneralTitleInPrivateMode() async throws {
+            let urls = try await shelf("Plan.pdf")
+            await select(0)
+            let files = island.presenter.shelfFiles
+            #expect(files.itemsToShare(urls) as? [URL] == urls)
+
+            var settings = IslandSettings()
+            settings.privateMode = true
+            island.store.send(.settingsChanged(settings))
+
+            let items = files.itemsToShare(urls) as? [NSPreviewRepresentingActivityItem]
+            #expect(items?.map(\.title) == ["PDF file"])
+            #expect(items?.first?.item as? URL == urls[0])
+        }
+
         // Covers: REQ-HOME-001
         @Test func homeCountsTheFiles() async throws {
             await wait { island.texts.contains("Shelf, Empty") }

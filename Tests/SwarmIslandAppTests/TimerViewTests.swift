@@ -126,6 +126,35 @@ extension WindowTests {
             #expect(harness.store.state.presentation == .closed)
         }
 
+        // Covers: REQ-UI-006, REQ-TIMER-003
+        @Test func thePresetsHaveTheKeyboardAfterTheForm() async throws {
+            let harness = OpenIsland()
+            defer { harness.presenter.stop() }
+            await harness.show(.timer)
+            await harness.show(.customTimer)
+
+            try harness.press("\u{1b}", code: 53)
+            await wait(until: { false }, turns: 30)
+            try harness.press(" ", code: 49)
+
+            await wait { harness.store.state.timer != nil }
+            #expect(harness.store.state.timer?.kind == .focus)
+        }
+
+        // Covers: SCN-TIMER-001-1
+        @Test func aPausedTimerShowsTheTimeThatIsLeft() async {
+            let harness = OpenIsland()
+            defer { harness.presenter.stop() }
+            harness.store.send(.timer(.start(.focus, minutes: 25)))
+            harness.time.advance(by: .seconds(2))
+            harness.store.send(.timer(.pause))
+
+            await harness.show(.timer)
+
+            #expect(harness.texts.contains { $0.contains("24:58") })
+            #expect(!harness.texts.contains { $0.contains("0:02") })
+        }
+
         // Covers: SCN-TIMER-003-1
         @Test func aRefusedNumberDisablesStartAndTheRangeIsVisible() async throws {
             let harness = OpenIsland()
