@@ -89,17 +89,27 @@ private_mode() { # on or off
     echo "error: Private mode is not $1" >&2
 }
 # The closed island is not on this screen, because it has no camera housing. So the shortcut opens it
-# during the drag, and the file comes from a window behind the editor.
+# during the drag. Finder is in front, because a drag from it brings it there.
 drag_to_island() { # file name
     local point
+    close_island
+    osascript -e 'tell application "Finder" to activate' >/dev/null
+    sleep 0.5
     point=$(hand at com.apple.finder "$1") || return 1
     # shellcheck disable=SC2086
     hand down $point
     hand move 700 600
-    origin=$(front)
     shortcut
     hand move 750 90
 }
+# The letter d selects delta.txt, but only if Finder gets the key.
+finder_hears() {
+    osascript -e 'tell application "Finder" to select file "beta.txt" of folder "Trial" of home' >/dev/null
+    hand key 2
+    sleep 1
+    [ "$(osascript -e 'tell application "Finder" to get name of item 1 of (get selection)')" = delta.txt ]
+}
+is_finder() { [ "$1" = com.apple.finder ]; }
 start_app() {
     open dist/SwarmIsland.app
     sleep 2
@@ -138,37 +148,35 @@ drag_to_island alpha.txt
 image drag-over
 hand up 750 90
 sleep 0.8
-check drop-front-app '[ "$(front)" = "$origin" ]' "front app at the start of the drag $origin, after the drop $(front)"
 image dropped
+seen=$(front)
+check drop-front-app 'is_finder "$seen"' "front app after the drop: $seen"
 close_island
-check drop-keys 'types drop' "the editor after a drop and Escape"
+check drop-keys finder_hears "Finder after a drop and Escape"
 home
-check drop-from-finder 'shows "1 file"' "Shelf: $(texts | grep -o 'Shelf.*' | head -1)"
+check drop-from-finder 'shows "Shelf, 1 file"' "$(texts | grep -o 'Shelf,.*')"
 
-close_island
 drag_to_island beta.txt
 sleep 3
 image drag-hold
-during=$(front)
+seen=$(front)
 hand move 700 660
 hand up 700 660
 sleep 0.8
 close_island
-check hold-3s-front-app '[ "$during" = "$origin" ]' "front app at the start of the drag $origin, while the file rested $during"
-check hold-3s-keys 'types hold' "the editor after 3 s without a drop"
+check hold-3s-front-app 'is_finder "$seen"' "front app after a file rested for 3 s: $seen"
+check hold-3s-keys finder_hears "Finder after 3 s without a drop"
 home
-check hold-adds-nothing 'shows "1 file"' "Shelf: $(texts | grep -o 'Shelf.*' | head -1)"
+check hold-adds-nothing 'shows "Shelf, 1 file"' "$(texts | grep -o 'Shelf,.*')"
 
 close_island
 osascript -e 'tell application "Finder" to select {file "gamma.txt" of folder "Trial" of home, file "delta.txt" of folder "Trial" of home}' >/dev/null
-sleep 0.5
 drag_to_island gamma.txt
 hand up 750 90
 sleep 0.8
 screen Shelf
-check drop-two 'shows gamma.txt && shows delta.txt && shows alpha.txt' "$(texts | grep -c '\.txt,') rows on Shelf"
 image shelf
-texts
+check drop-two 'shows gamma.txt && shows delta.txt && shows alpha.txt' "$(texts | grep -c '\.txt,') rows on Shelf"
 
 # MARK: Use the files
 
@@ -179,13 +187,13 @@ hand down $((icon + 45)) "$row"
 sleep 0.4
 hand move 750 90
 sleep 2
-during=$(front)
+seen=$(front)
 image shelf-drag
 hand up 750 90
 sleep 0.5
-check shelf-drag-front-app '[ "$during" = com.apple.TextEdit ]' "front app while a Shelf file rested: $during"
+check shelf-drag-front-app 'is_finder "$seen"' "front app while a Shelf file rested: $seen"
 close_island
-check shelf-drag-keys 'types shelf' "the editor after the drag of a Shelf file"
+check shelf-drag-keys finder_hears "Finder after the drag of a Shelf file"
 
 screen Shelf
 press "$me" "alpha.txt,*"
@@ -211,7 +219,7 @@ press "$me" "TXT file*"
 press "$me" "Share…"
 sleep 2
 image share-private
-hand tree any | grep -v 'Finder\|TextEdit' | head -80
+check private-share 'shows AirDrop && ! shows .txt' "names in the picker: $(texts | grep -c '\.txt')"
 hand key 53
 sleep 0.5
 private_mode off
@@ -233,26 +241,12 @@ drive key escape
 sleep 0.8
 image custom-escape
 check custom-escape-focus 'drive tree | grep -A12 "\"focused\" : true" | grep -q "min\"\|Custom"' "focus: $(drive tree | grep -A12 '"focused" : true' | grep '"label"' | tr -d '\n')"
-texts
+press "$me" "Custom…"
+for _ in 1 2 3; do press "$me" "Decrease by 5 minutes"; done
+press "$me" "Start 1 min"
+started=$SECONDS
 
 # MARK: Calendar
-
-home
-press "$me" "Show meetings"
-sleep 2
-image calendar-question
-echo "front app during the question: $(front)"
-press any "Don’t Allow" || press any "Don't Allow"
-echo "front app after the answer: $(front)"
-sleep 1
-image calendar-refused
-check calendar-refuse-stays-open 'shows Settings' "is Home open after Don't Allow"
-home
-image calendar-refused-again
-check calendar-refuse 'shows "Calendar access is off" && ! shows "Show meetings"' "Home at the next opening"
-pkill -TERM -x SwarmIsland
-sleep 1
-tccutil reset Calendar "$me"
 
 # macOS asks up to three times whether this script may use the Calendar app.
 calendar() { osascript -e 'with timeout of 40 seconds' -e 'tell application "Calendar"' "$@" -e 'end tell' -e 'end timeout'; }
@@ -268,6 +262,28 @@ echo "calendar made with status $?"
 calendar -e 'set begin to (current date) + 20 * minutes' \
     -e 'tell calendar "Trial" to make new event with properties {summary:"Secret plan", location:"Hidden room", start date:begin, end date:begin + 30 * minutes, url:"https://zoom.us/j/0"}'
 image calendar-app
+open -a TextEdit
+home
+press "$me" "Show meetings"
+sleep 2
+image calendar-question
+press any "Don’t Allow" || press any "Don't Allow"
+sleep 1
+image calendar-refused
+check calendar-refuse-stays-open 'shows Settings' "is Home open after Don't Allow"
+home
+check calendar-refuse 'shows "Calendar access is off" && ! shows "Show meetings"' "Home at the next opening"
+
+left=$((62 - SECONDS + started))
+[ "$left" -gt 0 ] && sleep "$left"
+screen Timer
+image timer-ended
+check timer-ends 'shows "OK" || shows "finished"' "$(texts | grep -m1 AXHeading)"
+texts
+
+pkill -TERM -x SwarmIsland
+sleep 1
+tccutil reset Calendar "$me"
 start_app
 open -a TextEdit
 sleep 1
@@ -275,16 +291,13 @@ home
 press "$me" "Show meetings"
 sleep 2
 image calendar-question-2
-echo "front app during the question: $(front)"
 press any "Allow Full Access"
-echo "front app after the answer: $(front)"
 sleep 1
 image calendar-allowed
 check calendar-allow-stays-open 'shows Settings' "is Home open after Allow Full Access"
 home
 image meeting
 check calendar-allow 'shows "Join Secret plan"' "$(texts | grep -m1 Zoom)"
-texts
 old=$(texts | grep -m1 Zoom)
 calendar -e 'tell calendar "Trial"' -e 'set found to first event whose summary is "Secret plan"' \
     -e 'set end date of found to (current date) + 90 * minutes' -e 'set start date of found to (current date) + 50 * minutes' -e 'end tell'
