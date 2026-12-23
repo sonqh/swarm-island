@@ -104,6 +104,9 @@ drag_to_island() { # file name
     hand move 700 600
     shortcut
     hand move 750 90
+    sleep 0.5
+    # The second press closes Home. The drop target stays, without the keyboard, as at the notch.
+    shortcut
 }
 # The letter d selects delta.txt, but only if Finder gets the key.
 finder_hears() {
@@ -164,6 +167,7 @@ drag_to_island beta.txt
 sleep 3
 image drag-hold
 seen=$(front)
+check hold-3s-target 'shows "Keep in Shelf"' "the drop target after 3 s: $(texts | grep -m1 -o 'Keep.*')"
 hand move 700 660
 hand up 700 660
 sleep 0.8

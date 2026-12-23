@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: app-trial-${{ github.ref }}
+  group: app-trial-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
