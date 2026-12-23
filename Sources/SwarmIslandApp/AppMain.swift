@@ -95,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         activation.keepsActivation = { [weak self] in
             guard let self, !store.state.isDropTarget else { return false }
             return settingsWindow.window.isVisible || store.state.awaitingSystemPrompt
+                || presenter.shelfFiles.isSharing
         }
         activation.watch(local: notifications)
         shortcut.use(store.state.settings.shortcut)

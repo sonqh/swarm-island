@@ -7,7 +7,7 @@ import SwarmIslandSystem
 /// Uses the files on Shelf. It looks at the selected files again just before each use, and nothing happens
 /// when one of them is not available.
 @MainActor
-final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
+final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate, @MainActor NSSharingServiceDelegate {
     typealias Look = @Sendable ([ShelfItem]) async -> (items: [ShelfItem], urls: [URL])
 
     /// A test replaces the parts that would touch the real Mac.
@@ -30,6 +30,8 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
     private let frontApp: FrontApp
     /// The front app when the picker opened.
     private var pickerApp: NSRunningApplication?
+    /// True from the choice of a service to its end. AirDrop shows a window of this app in that time.
+    private(set) var isSharing = false
     /// Counts the openings of the Shelf screen. A late answer belongs to its own visit only.
     private var visit = 0
     private var isStopped = false
@@ -105,8 +107,24 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
         _ sharingServicePicker: NSSharingServicePicker, didChoose service: NSSharingService?
     ) {
         picker = nil
+        isSharing = service != nil
         let isSameApp = frontApp.current() == pickerApp
         store.send(.promptClosed(returnsKeyboard: service == nil && isSameApp))
+    }
+
+    func sharingServicePicker(
+        _ sharingServicePicker: NSSharingServicePicker, delegateFor sharingService: NSSharingService
+    ) -> (any NSSharingServiceDelegate)? {
+        self
+    }
+
+    func sharingService(_ sharingService: NSSharingService, didShareItems items: [Any]) { isSharing = false }
+
+    /// Also when the user cancels.
+    func sharingService(
+        _ sharingService: NSSharingService, didFailToShareItems items: [Any], error: any Error
+    ) {
+        isSharing = false
     }
 
     /// The picker shows a title and an icon above the services. In Private mode they are the general ones. The

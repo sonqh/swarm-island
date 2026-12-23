@@ -447,6 +447,18 @@ extension WindowTests {
             becomeActive()
             #expect(count == 1)
 
+            // The window of AirDrop belongs to this app.
+            let service = NSSharingService(title: "Test", image: NSImage(), alternateImage: nil) {}
+            let picker = NSSharingServicePicker(items: [])
+            let files = app.presenter.shelfFiles
+            files.sharingServicePicker(picker, didChoose: service)
+            becomeActive()
+            #expect(count == 1)
+            files.sharingService(service, didShareItems: [])
+            becomeActive()
+            #expect(count == 2)
+            count = 1
+
             app.settingsWindow.show()
             becomeActive()
             #expect(count == 1)

@@ -15,8 +15,9 @@ private final class Harness {
 
     init() {
         front.current = { nil }
-        front.isActive = { [unowned self] in isActive }
-        front.activate = { [unowned self] in
+        front.isActive = { [weak self] in self?.isActive ?? false }
+        front.activate = { [weak self] in
+            guard let self else { return }
             activated.append($0)
             if refusals > 0 { refusals -= 1 } else { isActive = false }
         }

@@ -53,7 +53,7 @@ final class FrontApp: NSObject {
         guard !keepsActivation(), let app else { return }
         // `isActive` can still have its old value here, so the check comes one turn later.
         activate(app)
-        Task { if !keepsActivation() { giveBack() } }
+        Task { if !centers.isEmpty, !keepsActivation() { giveBack() } }
     }
 
     private func remember(_ app: NSRunningApplication?) {
