@@ -14,6 +14,7 @@ Run all commands from the repository root.
 | Run all tests | `bash scripts/test.sh` |
 | Build and check the app | `bash scripts/app.sh --check` |
 | Format Swift in a cloud session | `node scripts/hosted-mac.mjs format` |
+| Use the real app on a hosted Mac | `node scripts/trial.mjs` |
 | Test the project rules | `node scripts/lint-rules.mjs` |
 | Test the plan and the links | `npx -y spec-ctx@0.8.0 gate --strict` |
 | Test the grammar of the specs | `npx -y @fission-ai/openspec@2.2.0 validate --all --strict` |

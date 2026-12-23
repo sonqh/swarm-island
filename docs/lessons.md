@@ -39,6 +39,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | A paused timer showed the time that passed. The test looked only for the button Resume, and no one had looked at the number | 004/2.2, found in 004/5.2 | test | `Tests/SwarmIslandAppTests/TimerViewTests.swift` reads the number |
 | A file that rests on the island for a second made the app active, so the next keys did not reach the editor. No test without a real drag can find this | 004/3.3, found in 004/5.2 | test | `Tests/SwarmIslandAppTests/FrontAppTests.swift` and `Tests/SwarmIslandAppTests/SettingsTests.swift` send the notification of macOS |
 | A privacy test used a cut JSON text, but the error of Node quotes the input only for other broken text. So a leak of the error passed. | 007/1.1 | test | `Benchmarks/probe/probe.test.mjs` |
+| The trial on the hosted Mac passed its check of a resting file, but it also passed without the fix that the check was for | PR 17 | judgment | Take the fix out once and see the new check fail. If it cannot fail there, say so beside the check |
 
 ## How to read a row
 

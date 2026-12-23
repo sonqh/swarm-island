@@ -29,7 +29,25 @@ A failing test before the code needs its own commit, because the hosted Mac sees
 
 A project thread does not run the hooks of this repository, so run `node scripts/lint-rules.mjs` and the Markdown linter by hand.
 
-The hosted Mac has a virtual screen of 1024 by 768 points and no camera housing. It cannot prove the look at the notch, a real lock, VoiceOver or energy use. It also cannot prove that another app keeps the keyboard, or run a trial with a provider. If a task needs a real Mac, stop there. Never start a later change to fill the time.
+The hosted Mac has a virtual screen of 1024 by 768 points and no camera housing. It cannot prove the look at the notch, a real lock, VoiceOver or energy use. The tests there also cannot prove that another app keeps the keyboard, or run a trial with a provider. If a task needs a real Mac, stop there. Never start a later change to fill the time.
+
+### Use the app without a Mac
+
+The workflow `app-trial.yml` starts the real app on a hosted Mac. It uses the pointer and the keyboard, made-up files and a made-up calendar. It runs only when somebody starts it, and needs about three minutes.
+
+1. Commit and push the branch.
+2. Run `node scripts/trial.mjs`. It starts the workflow and prints one line for each check.
+3. Open the images in `Benchmarks/local/trial/` and say what you see.
+
+The owner can also start it on GitHub: Actions, Try the app on a hosted Mac, Run workflow.
+
+A pass is evidence from a virtual Mac. It does not close a task that needs the Mac of the owner, for these reasons:
+
+- The island hangs below the menu bar there, so nothing shows how it looks or opens at the notch.
+- A file that rests on the island never made the app active there. The checks `hold-3s` and `shelf-drag` passed even without the fix, so they prove nothing about it.
+- Sleep, AirDrop to another device, Mail and accounts are not part of the trial.
+
+Before you trust a new check, take the feature or the fix out once and see the check fail.
 
 ## How much freedom
 

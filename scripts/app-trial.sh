@@ -91,8 +91,6 @@ private_mode() { # on or off
     done
     echo "error: Private mode is not $1" >&2
 }
-# The closed island is not on this screen, because it has no camera housing. So the shortcut opens it
-# during the drag. Finder is in front, because a drag from it brings it there.
 share() { # row
     press "$me" "$1"
     press "$me" "Share…"
@@ -101,6 +99,11 @@ share() { # row
         sleep 1
     done
 }
+# The first text below the island belongs to the picker.
+picker_title() { texts | awk '/ Remove \| /{ below = 1 } below && /^AXStaticText/' | head -1 | sed 's/.*| //'; }
+picker_says() { [[ "$(picker_title)" == "$1"* ]]; }
+# The closed island is not on this screen, because it has no camera housing. So the shortcut opens it
+# during the drag. Finder is in front, because a drag from it brings it there.
 drag_to_island() { # file name
     local point
     close_island
@@ -235,14 +238,15 @@ image shelf-private
 check private-shelf '! shows .txt' "$(texts | grep -c ' file,') general names"
 share "TXT file*"
 image share-private
-echo "PRIVATE"; texts
+check private-share 'picker_says "TXT file" && ! shows .txt' "title of the picker with Private mode: $(picker_title)"
 hand key 53
 sleep 0.5
 private_mode off
 screen Shelf
+press "$me" "gamma.txt,*" # Off, so that one file stays selected and the picker shows its name.
 share "delta.txt,*"
 image share-public
-echo "PUBLIC"; texts
+check public-share 'picker_says delta' "title of the picker without Private mode: $(picker_title)"
 hand key 53
 
 # MARK: Timer
