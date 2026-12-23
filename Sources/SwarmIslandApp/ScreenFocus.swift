@@ -48,7 +48,8 @@ struct TakesScreenFocus: ViewModifier {
                 if takesFocus, screen?.wrappedValue.isSettled != true { isFocused = true }
             }
             .onChange(of: isFocused) { screen?.wrappedValue.changed(id, isFocused: isFocused) }
-            .onChange(of: screen?.wrappedValue.isLost) {
+            // Also at the start, because this button can replace the one that had the keyboard.
+            .onChange(of: screen?.wrappedValue.isLost, initial: true) {
                 guard catchesFocus, screen?.wrappedValue.isLost == true else { return }
                 // The next button reports its focus after the old one lost it.
                 Task { if screen?.wrappedValue.isLost == true { isFocused = true } }
