@@ -1,0 +1,52 @@
+name: Try the app on a hosted Mac
+
+# Started by hand, or by scripts/trial.mjs. It uses the real app with a pointer and a keyboard on a throwaway
+# Mac. docs/agents.md says what that proves.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Branch or commit of the app. Empty means the branch of this run
+      rounds:
+        description: Only repeat the calendar question this many times
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-trial-${{ github.sha }}-${{ inputs.app }}-${{ inputs.rounds }}
+  cancel-in-progress: true
+
+jobs:
+  trial:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Take the app of another commit
+        if: inputs.app != ''
+        env:
+          APP: ${{ inputs.app }}
+        run: |
+          git fetch --depth 1 origin -- "$APP"
+          # Otherwise a file that only this branch has would stay.
+          rm -rf Sources Support
+          git checkout FETCH_HEAD -- Sources Support Package.swift
+          echo "app of $(git rev-parse FETCH_HEAD)"
+      - name: Build the app
+        run: bash scripts/app.sh
+      - name: Use the app
+        env:
+          ROUNDS: ${{ inputs.rounds }}
+        run: bash scripts/app-trial.sh "$ROUNDS"
+      - name: Keep the images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-trial
+          path: .build/trial
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
