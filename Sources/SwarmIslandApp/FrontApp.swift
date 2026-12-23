@@ -57,6 +57,7 @@ final class FrontApp: NSObject {
     }
 
     @objc private func becameActive(_ notification: Notification) {
+        return
         guard !keepsActivation(), let app else { return }
         // `isActive` can still have its old value here, so the check comes one turn later.
         activate(app)
