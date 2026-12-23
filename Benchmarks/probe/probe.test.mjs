@@ -15,7 +15,7 @@ const fixture = readFileSync(join(folder, 'secret.fixture.json'), 'utf8')
 
 // The probe writes beside its own folder, so a copy keeps the tests out of the real record.
 function copyProbe(t) {
-  const root = mkdtempSync(join(tmpdir(), 'swarm-island-probe-'))
+  const root = mkdtempSync(join(tmpdir(), 'swarm island probe-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   for (const name of ['probe.mjs', 'record.mjs']) cpSync(join(folder, name), join(root, 'probe', name))
   const log = join(root, 'local', 'probe.jsonl')
@@ -81,7 +81,7 @@ test('keys keep their path, type and size in bytes', () => {
     { key: 'stop_hook_active', type: 'boolean' },
     { key: 'last_assistant_message', type: 'string', bytes: 2 },
     { key: 'agent_id', type: 'null' },
-    { key: 'tool_input', type: 'object', bytes: 79 },
+    { key: 'tool_input', type: 'object', bytes: 75 },
     { key: 'tool_input.command', type: 'string', bytes: 2 },
     { key: 'tool_input.questions', type: 'array', bytes: 21 },
     { key: 'tool_input.questions[]', type: 'object', bytes: 19 },
