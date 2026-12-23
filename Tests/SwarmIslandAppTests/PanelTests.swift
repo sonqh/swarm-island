@@ -21,6 +21,13 @@ private final class FakeDisplays: DisplayReading {
     func geometry() -> DisplayGeometry? { value }
 }
 
+/// After the question for the calendar, so that the first tile is the first control of Home.
+private let withCalendar: IslandState = {
+    var state = IslandState()
+    state.calendarAccess = .granted
+    return state
+}()
+
 @MainActor
 private final class Harness {
     let time = FakeTime()
@@ -29,8 +36,9 @@ private final class Harness {
     let reducesMotion: Bool?
     var pointer = CGPoint(x: 512, y: 750)
 
-    private(set) lazy var store: IslandStore = IslandStore(state: IslandState(), time: time, scheduler: time)
-    {
+    /// The state at the start.
+    let state: IslandState
+    private(set) lazy var store: IslandStore = IslandStore(state: state, time: time, scheduler: time) {
         [unowned self] in
         presenter.perform($0)
     }
@@ -39,7 +47,10 @@ private final class Harness {
         store: store, panel: panel, displays: displays, pointer: { [unowned self] in pointer },
         reducesMotion: reducesMotion)
 
-    init(_ geometry: DisplayGeometry? = notched, reducesMotion: Bool? = nil) {
+    init(
+        _ geometry: DisplayGeometry? = notched, state: IslandState = IslandState(), reducesMotion: Bool? = nil
+    ) {
+        self.state = state
         _ = NSApplication.shared  // CI has no running app.
         NSApp.setActivationPolicy(.accessory)
         displays = FakeDisplays(geometry)
@@ -129,6 +140,27 @@ extension WindowTests {
             #expect(harness.panel.isVisible)
         }
 
+        // Covers: REQ-HOME-004
+        @Test func aShortMessageHangsAtTheCameraAndGoes() async {
+            var state = IslandState()
+            state.hud = Hud(
+                symbol: .done, title: "Added to Shelf", detail: "Plan.pdf",
+                until: FakeTime().now.addingTimeInterval(2.4))
+            let harness = Harness(state: state)
+            defer { harness.stop() }
+
+            let frame = harness.panel.frame
+            #expect([frame.minX, frame.width, frame.maxY] == [322, 380, 768])
+            #expect(frame.height > 60)
+            #expect(!harness.panel.isKeyWindow)
+
+            harness.store.send(.unlocked)  // The first event sets the deadline.
+            harness.time.advance(by: .milliseconds(2400))
+            await wait { harness.panel.frame == idleFrame }
+
+            #expect(harness.panel.frame == idleFrame)
+        }
+
         // Covers: REQ-UI-001
         @Test func theContentTakesTheFirstClickAndKeepsItsSize() throws {
             let harness = Harness()
@@ -189,7 +221,7 @@ extension WindowTests {
             harness.store.send(.clicked)
             await wait { harness.panel.frame.width == 540 }
 
-            #expect(harness.presenter.island.presentation == .open(.home))
+            #expect(harness.presenter.island.state.presentation == .open(.home))
             #expect(harness.panel.frame.width == 540)
 
             harness.store.send(.escape)
@@ -222,13 +254,15 @@ extension WindowTests {
             let harness = Harness()
             defer { harness.stop() }
             var drawn: [Presentation] = []
-            let observer = onResize(of: harness.panel) { drawn.append(harness.presenter.island.presentation) }
+            let observer = onResize(of: harness.panel) {
+                drawn.append(harness.presenter.island.state.presentation)
+            }
             defer { NotificationCenter.default.removeObserver(observer) }
 
             harness.send(.clicked)
 
             #expect(drawn == [.closed])
-            #expect(harness.presenter.island.presentation == .open(.home))
+            #expect(harness.presenter.island.state.presentation == .open(.home))
         }
 
         // Covers: REQ-UI-001
@@ -251,11 +285,13 @@ extension WindowTests {
             await settle()
             let open = harness.panel.frame
             var drawn: [Presentation] = []
-            let observer = onResize(of: harness.panel) { drawn.append(harness.presenter.island.presentation) }
+            let observer = onResize(of: harness.panel) {
+                drawn.append(harness.presenter.island.state.presentation)
+            }
             defer { NotificationCenter.default.removeObserver(observer) }
 
             harness.send(.escape)
-            #expect(harness.presenter.island.presentation == .closed)
+            #expect(harness.presenter.island.state.presentation == .closed)
             #expect(harness.panel.frame == open)
             await wait { harness.panel.frame == idleFrame }
 
@@ -432,27 +468,23 @@ extension WindowTests {
         // Covers: REQ-UI-006
         @Test(arguments: [(" ", UInt16(49)), ("\r", UInt16(36))])
         func theFirstControlTakesTheKeyboardOnOpen(characters: String, code: UInt16) async throws {
-            let harness = Harness()
+            let harness = Harness(state: withCalendar)
             defer { harness.stop() }
-            var presses = 0
-            harness.presenter.onSettings = { presses += 1 }
             harness.send(.clicked)
             await settle()
 
             harness.panel.sendEvent(try keyDown(characters, code: code))
-            await wait { presses > 0 }
+            await wait { harness.store.state.presentation == .open(.shelf) }
 
-            #expect(presses == 1)
+            #expect(harness.store.state.presentation == .open(.shelf))
         }
 
         // A closing view can still exist when the island opens again.
         // Covers: REQ-UI-006
         @Test(arguments: [true, false])
         func theFirstControlTakesTheKeyboardAgain(afterTheEndOfClosing: Bool) async throws {
-            let harness = Harness()
+            let harness = Harness(state: withCalendar)
             defer { harness.stop() }
-            var presses = 0
-            harness.presenter.onSettings = { presses += 1 }
             harness.send(.clicked)
             await settle()
             harness.send(.escape)
@@ -461,9 +493,9 @@ extension WindowTests {
             harness.send(.clicked)
             await settle()
             harness.panel.sendEvent(try keyDown(" ", code: 49))
-            await wait { presses > 0 }
+            await wait { harness.store.state.presentation == .open(.shelf) }
 
-            #expect(presses == 1)
+            #expect(harness.store.state.presentation == .open(.shelf))
         }
 
         // Covers: SCN-UI-006-2

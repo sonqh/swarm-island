@@ -1,0 +1,33 @@
+{
+  "at": "2026-12-22T17:25:08.667Z",
+  "bundle_chars": 19703,
+  "diff": [
+    "Sources/SwarmIslandApp/IslandView.swift",
+    "Sources/SwarmIslandCore/IslandReducer.swift",
+    "Sources/SwarmIslandCore/IslandState.swift",
+    "Sources/SwarmIslandCore/Shelf.swift",
+    "Tests/SwarmIslandCoreTests/ShelfTests.swift"
+  ],
+  "files": {
+    "Sources/SwarmIslandApp/IslandView.swift": "388b52f02f368c40611a04d68ee3c74bab5da25340a7bcf8bdd2e26cf7f75c3b",
+    "Sources/SwarmIslandCore/IslandReducer.swift": "42637e88d3ec4802145f434846f49b6dc14a534be05e95b539d4df2510f05a1e",
+    "Sources/SwarmIslandCore/IslandState.swift": "343efad740fdef6af9863a1d84f9bf3ba63c1d9eec3cff620cef1f42fd7f828b",
+    "Sources/SwarmIslandCore/Shelf.swift": "99b17e0aac1c3d8e4276db02dc373b32ebfa1ac29edbfb3e18a1317f2246836d",
+    "Tests/SwarmIslandCoreTests/ShelfTests.swift": "50b8aeaedc3783d65e74bb6c8022e1d719c6cfad6af540e68aad9d5c1ab024df",
+    "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-SHELF-001",
+    "REQ-SHELF-004"
+  ],
+  "started_at": "2026-12-22T17:19:09.025Z",
+  "task": "004/3.1",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "bash scripts/test.sh --filter ShelfTests",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "679d2d2d56ef499abb920ce86e13c5ccbcd394baf660f5b74c84adc4331d84b8"
+  }
+}

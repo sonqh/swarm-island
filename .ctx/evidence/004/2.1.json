@@ -1,0 +1,33 @@
+{
+  "at": "2026-12-22T16:41:29.500Z",
+  "bundle_chars": 17820,
+  "diff": [
+    "Sources/SwarmIslandCore/FocusTimer.swift",
+    "Sources/SwarmIslandCore/IslandReducer.swift",
+    "Sources/SwarmIslandCore/IslandState.swift",
+    "Tests/SwarmIslandAppTests/StoreTests.swift",
+    "Tests/SwarmIslandCoreTests/FocusTimerTests.swift"
+  ],
+  "files": {
+    "Sources/SwarmIslandCore/FocusTimer.swift": "4f5d16e430b61c42b51b4e96b70ccbb7583a8cedf0e0a7b22bdc828bc41e2010",
+    "Sources/SwarmIslandCore/IslandReducer.swift": "3065fc9bf22db66e51a70604555e216add703bf1a8cd4460c49ec2e8354e7c58",
+    "Sources/SwarmIslandCore/IslandState.swift": "403c200a476fac6b9565895522b2612c19025edbb77db2dfd118a5c31a6bdd60",
+    "Tests/SwarmIslandAppTests/StoreTests.swift": "825101d4c7639819d1b8e79bfafdbd18306320e5f1ab9208a64cef9831e2c218",
+    "Tests/SwarmIslandCoreTests/FocusTimerTests.swift": "123f01c4e6a497b9086316607dc075b03e380078432905d99ac8fed9606418cf",
+    "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-TIMER-001",
+    "REQ-TIMER-002"
+  ],
+  "started_at": "2026-12-22T16:34:26.801Z",
+  "task": "004/2.1",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "bash scripts/test.sh --filter FocusTimerTests",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "4170721349aa0f5435142f3d82bb3d2386d198145cfc6642ee58c9278c2933c1"
+  }
+}

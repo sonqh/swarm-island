@@ -1,100 +1,139 @@
 // Implements: REQ-UI-006
 // Implements: REQ-UI-009
+// Implements: REQ-HOME-001
+// Implements: REQ-HOME-002
 import SwarmIslandCore
 import SwiftUI
 
 struct HomeView: View {
-    var largerText = false
+    let state: IslandState
+    var send: (IslandEvent) -> Void = { _ in }
     var onSettings: () -> Void = {}
 
-    @FocusState private var settingsHasFocus: Bool
+    @Environment(\.clock) private var clock
+    @Environment(\.largerText) private var largerText
+
+    private var timer: FocusTimer? { state.timer }
 
     var body: some View {
         VStack(spacing: Layout.sectionSpacing) {
-            nothingNeedsYou
+            next
             Theme.hairline.color
                 .frame(height: Layout.hairlineWidth)
                 .accessibilityHidden(true)
-            Button(action: onSettings) {
-                HStack(spacing: Layout.iconSpacing) {
-                    Image(systemName: "gearshape")
-                        .frame(width: Layout.iconWidth)
-                        .accessibilityHidden(true)
-                    Text("Settings")
-                }
-                .font(Theme.font(.tile, largerText: largerText))
-                .foregroundStyle(Theme.text.color)
+            tileGrid
+            if let timer, case .finished = timer.phase {
+                FinishedTimerRow(timer: timer, send: send)
+                    .padding(.top, Layout.noteSpacing - Layout.sectionSpacing)
             }
-            .buttonStyle(TileButtonStyle(isFocused: settingsHasFocus))
-            // A button takes the keyboard only with Keyboard navigation on. REQ-UI-006 has no such condition.
-            .focusable(interactions: .edit)
-            .focused($settingsHasFocus)
-            .focusEffectDisabled()
-            .onKeyPress(keys: [.space, .return], phases: .down) { _ in
-                onSettings()
-                return .handled
-            }
-            .onAppear { settingsHasFocus = true }
         }
         .padding(.horizontal, Layout.openSidePadding)
         .padding(.bottom, Layout.openBottomPadding)
     }
 
-    private var nothingNeedsYou: some View {
-        HStack(spacing: Layout.iconSpacing) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(Theme.done.color)
-                .frame(width: Layout.iconWidth)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Layout.lineSpacing) {
-                Text("Nothing needs you")
-                    .font(Theme.font(.row, largerText: largerText))
-                    .foregroundStyle(Theme.text.color)
-                Text("Your next meeting and requests appear here")
-                    .font(Theme.font(.detail, largerText: largerText))
-                    .foregroundStyle(Theme.secondary.color)
-            }
-            Spacer(minLength: 0)
+    private static let accessID = "calendar"
+
+    private var firstControl: String? {
+        let row = state.next.first { item in
+            meeting(of: item).map { state.glance.stage(of: $0) != .ended } ?? false
         }
-        .padding(.horizontal, Layout.rowSidePadding)
-        .padding(.vertical, Layout.rowVerticalPadding)
-        .frame(minHeight: Layout.rowMinHeight)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// A tile of the grid. It shows the pointer, the keyboard focus and, with Increase Contrast, a border.
-private struct TileButtonStyle: ButtonStyle {
-    let isFocused: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        Tile(configuration: configuration, isFocused: isFocused)
+        return row?.id ?? (state.calendarAccess == .undecided ? Self.accessID : tiles.first?.id)
     }
 
-    private struct Tile: View {
-        let configuration: Configuration
-        let isFocused: Bool
+    private func meeting(of item: NextItem) -> Meeting? {
+        state.meetings.first { Meetings.itemID($0) == item.id }
+    }
 
-        @Environment(\.colorSchemeContrast) private var contrast
-        @State private var isHovered = false
+    private var next: some View {
+        let firstControl = firstControl
+        return VStack(spacing: Layout.listSpacing) {
+            ForEach(state.next) { item in
+                let meeting = meeting(of: item)
+                MeetingRow(
+                    meeting: meeting, stage: meeting.map { state.glance.stage(of: $0) } ?? .ended,
+                    isFirst: item.id == state.next.first?.id, takesFocus: item.id == firstControl, send: send)
+            }
+            if state.next.isEmpty {
+                NextRow(
+                    symbol: "checkmark.circle.fill", color: Theme.done, title: "Nothing needs you",
+                    detail: state.calendarAccess == .granted ? "No meetings today or tomorrow" : nil
+                ) {}
+            }
+            CalendarAccessRow(
+                access: state.calendarAccess, takesFocus: firstControl == Self.accessID, send: send)
+        }
+    }
 
-        var body: some View {
-            let shape = RoundedRectangle(cornerRadius: Layout.rowRadius)
-            configuration.label
-                .padding(.horizontal, Layout.rowSidePadding)
-                .frame(maxWidth: .infinity, minHeight: Layout.rowMinHeight, alignment: .leading)
-                .background(
-                    shape.fill((isHovered || configuration.isPressed ? Theme.hover : Theme.raised).color)
-                )
-                .overlay {
-                    if isFocused {
-                        shape.strokeBorder(Theme.focusRing.color, lineWidth: Layout.focusRingWidth)
-                    } else if contrast == .increased {
-                        shape.strokeBorder(Theme.contrastBorder.color, lineWidth: Layout.borderWidth)
+    private struct Tile: Identifiable {
+        var title: String
+        var symbol: String
+        var detail: String?
+        var action: () -> Void
+
+        var id: String { title }
+    }
+
+    private var tiles: [Tile] {
+        [
+            Tile(title: "Shelf", symbol: "tray", detail: shelfDetail) { send(.show(.shelf)) },
+            Tile(title: "Timer", symbol: "timer", detail: timer?.tileDetail(clock) ?? "Off") {
+                send(.show(.timer))
+            },
+            Tile(title: "Today", symbol: "calendar", detail: todayDetail) { send(.show(.today)) },
+            Tile(title: "Settings", symbol: "gearshape", action: onSettings),
+        ]
+    }
+
+    private var shelfDetail: String {
+        switch state.shelf.items.count {
+        case 0: "Empty"
+        case 1: "1 file"
+        case let count: "\(count) files"
+        }
+    }
+
+    /// Counts the meetings of today that are not over and have no row in Next.
+    private var todayDetail: String {
+        guard state.calendarAccess == .granted else { return "Off" }
+        let ahead = state.meetings.filter { !$0.isTomorrow && state.glance.stage(of: $0) != .ended }
+        if ahead.isEmpty { return "No meetings" }
+        let more = ahead.count { meeting in !state.next.contains { $0.id == Meetings.itemID(meeting) } }
+        return more == 0 ? "No more" : "\(more) more"
+    }
+
+    private var tileGrid: some View {
+        let tiles = tiles
+        let firstControl = firstControl
+        let columns = Layout.tileColumns(count: tiles.count, largerText: largerText)
+        return VStack(spacing: Layout.sectionSpacing) {
+            ForEach(Array(stride(from: 0, to: tiles.count, by: columns)), id: \.self) { start in
+                HStack(spacing: Layout.sectionSpacing) {
+                    ForEach(tiles[start..<min(start + columns, tiles.count)]) { tile in
+                        button(
+                            for: tile, takesFocus: tile.id == firstControl,
+                            catchesFocus: tile.id == tiles.first?.id)
                     }
                 }
-                .contentShape(shape)
-                .onHover { isHovered = $0 }
+            }
+        }
+    }
+
+    private func button(for tile: Tile, takesFocus: Bool, catchesFocus: Bool) -> some View {
+        IslandButton(look: .tile, takesFocus: takesFocus, catchesFocus: catchesFocus, action: tile.action) {
+            HStack(spacing: Layout.tileIconSpacing) {
+                Image(systemName: tile.symbol)
+                    .frame(width: Layout.iconWidth)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(tile.title)
+                    if let detail = tile.detail {
+                        Text(detail)
+                            .islandText(.caption)
+                            .foregroundStyle(Theme.secondary.color)
+                    }
+                }
+                .lineLimit(1)
+            }
         }
     }
 }

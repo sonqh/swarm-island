@@ -1,4 +1,5 @@
 // Implements: REQ-UI-001
+// Implements: REQ-MEET-001
 import AppKit
 import Carbon.HIToolbox
 import SwarmIslandCore
@@ -24,7 +25,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let displays: any DisplayReading
     private let hotKeys: any HotKeyRegistering
     private let loginItem: any LoginItemService
+    private let calendar: CalendarReader
+    private let frontApp: @MainActor () -> pid_t?
     private let notifications: NotificationCenter
+    /// The question of macOS is open and the island still waits for it.
+    private var isAskingForCalendar = false
 
     private(set) lazy var store: IslandStore = {
         var state = IslandState()
@@ -34,9 +39,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }()
     let panel = IslandPanel()
+    let activation = FrontApp()
     private(set) lazy var presenter: PanelPresenter = PanelPresenter(
         store: store, panel: panel, displays: displays,
-        anchor: { [weak self] in self?.menuBarItem.anchor })
+        anchor: { [weak self] in self?.menuBarItem.anchor }, frontApp: activation)
     private(set) lazy var menuBarItem: MenuBarItem = MenuBarItem(
         store: store, onSettings: { [weak self] in self?.openSettings(on: self?.menuBarItem.anchor?.screen) },
         quit: { NSApplication.shared.terminate(nil) })
@@ -63,12 +69,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     init(
         settingsStore: SettingsStore = SettingsStore(), displays: any DisplayReading = Displays(),
         hotKeys: any HotKeyRegistering = CarbonHotKeys(),
-        loginItem: any LoginItemService = MainAppLoginItem(), notifications: NotificationCenter = .default
+        loginItem: any LoginItemService = MainAppLoginItem(), calendar: CalendarReader = CalendarReader(),
+        frontApp: @escaping @MainActor () -> pid_t? = {
+            NSWorkspace.shared.frontmostApplication?.processIdentifier
+        },
+        notifications: NotificationCenter = .default
     ) {
         self.settingsStore = settingsStore
         self.displays = displays
         self.hotKeys = hotKeys
         self.loginItem = loginItem
+        self.calendar = calendar
+        self.frontApp = frontApp
         self.notifications = notifications
     }
 
@@ -80,12 +92,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = menuBarItem
         presenter.onSettings = { [weak self] in self?.openSettings(on: self?.presenter.screen) }
         _ = systemEvents
+        activation.keepsActivation = { [weak self] in
+            guard let self, !store.state.isDropTarget else { return false }
+            return settingsWindow.window.isVisible || store.state.awaitingSystemPrompt
+                || presenter.shelfFiles.isSharing
+        }
+        activation.watch(local: notifications)
         shortcut.use(store.state.settings.shortcut)
+        store.send(.meetings(.changed))
     }
 
     func stop() {
         isStopped = true
         systemEvents.stop()
+        activation.stop()
         shortcut.stop()
         presenter.stop()
         menuBarItem.stop()
@@ -94,11 +114,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func perform(_ effect: IslandEffect) {
         guard !isStopped else { return }
-        if case .saveSettings(let settings) = effect {
+        switch effect {
+        case .saveSettings(let settings):
             settingsStore.save(settings)
             if settings.shortcut != shortcut.choice { shortcut.use(settings.shortcut) }
+        case .askForCalendar:
+            askForCalendar()
+        case .readCalendar:
+            readCalendar()
+        case .cancelPrompt:
+            // macOS keeps its question open, but the island no longer waits for the answer.
+            isAskingForCalendar = false
+        default:
+            break
         }
         presenter.perform(effect)
+    }
+
+    private func readCalendar() {
+        Task {
+            let reading = await calendar.read(now: SystemTime().now)
+            if !isStopped { store.send(.meetings(.read(reading.access, reading.meetings))) }
+        }
+    }
+
+    private func askForCalendar() {
+        isAskingForCalendar = true
+        let app = frontApp()
+        Task {
+            await calendar.requestAccess()
+            guard !isStopped else { return }
+            if isAskingForCalendar {
+                isAskingForCalendar = false
+                // The user can type in another app while the question is open.
+                store.send(.promptClosed(returnsKeyboard: frontApp() == app))
+            }
+            store.send(.meetings(.changed))
+        }
     }
 
     private func openSettings(on screen: CGRect?) {

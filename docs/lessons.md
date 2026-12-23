@@ -29,7 +29,15 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | The shortcut tests failed because the built app was still running and held the keys | 003/2.6 | judgment | Quit the app of this checkout before `scripts/test.sh` |
 | The new rule `stop-test` also refused `stop()` in a protocol, which change 005 needs | PR 12 | test | `scripts/lint-rules.test.mjs` |
 | A test took the first running app as the other app. That was the lock screen, and closing the window really activated it. | PR 10 | test | `Tests/SwarmIslandAppTests/SettingsTests.swift` checks that the lock screen never gets the keyboard back |
+| A test found no text on the island, because SwiftUI builds its accessibility elements only for an assistive app | 004/2.2 | test | `Tests/SwarmIslandAppTests/AccessibilityTree.swift` |
 | Each commit with only failing tests turned the hosted Mac red, so the owner got an email for each planned failure | 003/3.2, 004/1.1, 004/1.2, 004/2.1, 004/2.2 | test | `scripts/expect-red.sh`, for a commit that starts with `red: ` |
+| The drop target waited for the files, and a disk of the network can take forever to answer | 004/3.3 | test | `Tests/SwarmIslandAppTests/DropTargetTests.swift` |
+| Copy still ran when the disk answered after the island was closed, and replaced what the user copied in between | 004/3.4 | test | `Tests/SwarmIslandAppTests/ShelfViewTests.swift` |
+| A flag during a read limits only a burst that comes while the read runs. Quick reads with 20 ms between the changes ran 50 times | 004/4.3 | test | `Tests/SwarmIslandCoreTests/CalendarReaderTests.swift` spreads the 50 changes over one second |
+| A Join button that came later took the keyboard, because `takesFocus` followed the live state. The next Return would open a meeting | 004/4.4 | architecture | `Sources/SwarmIslandApp/ScreenFocus.swift` lets only the user move the keyboard after the first control had it |
+| The privacy test read only the labels of VoiceOver. A row that drew the real file name below a general label passed | 004/5.1 | test | `Tests/SwarmIslandAppTests/PrivacyTests.swift` also compares the pixels of two drawings with different names |
+| A paused timer showed the time that passed. The test looked only for the button Resume, and no one had looked at the number | 004/2.2, found in 004/5.2 | test | `Tests/SwarmIslandAppTests/TimerViewTests.swift` reads the number |
+| A file that rests on the island for a second made the app active, so the next keys did not reach the editor. No test without a real drag can find this | 004/3.3, found in 004/5.2 | test | `Tests/SwarmIslandAppTests/FrontAppTests.swift` and `Tests/SwarmIslandAppTests/SettingsTests.swift` send the notification of macOS |
 | A privacy test used a cut JSON text, but the error of Node quotes the input only for other broken text. So a leak of the error passed. | 007/1.1 | test | `Benchmarks/probe/probe.test.mjs` |
 
 ## How to read a row

@@ -1,0 +1,27 @@
+{
+  "at": "2026-12-22T17:28:55.210Z",
+  "bundle_chars": 19846,
+  "diff": [
+    "Sources/SwarmIslandSystem/FileReferences.swift",
+    "Tests/SwarmIslandSystemTests/FileReferencesTests.swift"
+  ],
+  "files": {
+    "Sources/SwarmIslandSystem/FileReferences.swift": "99b24c2f8d5740bd7b5e8c799a269bc0c6028c3c43eadb6de3764899deba59b9",
+    "Tests/SwarmIslandSystemTests/FileReferencesTests.swift": "eba9c62927ed8da10d37973699504dd9f2b0d83b31716cb253da8f4e07ddd188",
+    "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-SHELF-001",
+    "REQ-SHELF-003"
+  ],
+  "started_at": "2026-12-22T17:25:11.713Z",
+  "task": "004/3.2",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "bash scripts/test.sh --filter FileReferencesTests",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "3dde967ab0c7b5d9b4fa6247a041dbe00c900903813df9d28326f2f7751ee286"
+  }
+}

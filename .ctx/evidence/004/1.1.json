@@ -1,0 +1,31 @@
+{
+  "at": "2026-12-22T16:19:42.854Z",
+  "bundle_chars": 18287,
+  "diff": [
+    "Sources/SwarmIslandCore/IslandReducer.swift",
+    "Sources/SwarmIslandCore/IslandState.swift",
+    "Sources/SwarmIslandCore/NextList.swift",
+    "Tests/SwarmIslandCoreTests/NextListTests.swift"
+  ],
+  "files": {
+    "Sources/SwarmIslandCore/IslandReducer.swift": "769caadb160db50a5f9cb5bef2348e20f217c5234f0f3f45bc9e9f9e81a026c7",
+    "Sources/SwarmIslandCore/IslandState.swift": "9bda123b382bf382487fd449a019d45ab05468deb29f97a7b19a2edbf9825bc1",
+    "Sources/SwarmIslandCore/NextList.swift": "5abda5d2c36a487b0254916d6e3bce080a3a8158f37126732366385d06071115",
+    "Tests/SwarmIslandCoreTests/NextListTests.swift": "074030d3931aa2d476064bccd89551c6b397b74b3c466e0a27567d4e1e7536c3",
+    "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-HOME-001",
+    "REQ-HOME-002"
+  ],
+  "started_at": "2026-12-22T16:10:52.127Z",
+  "task": "004/1.1",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "bash scripts/test.sh --filter NextListTests",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "8fe2979480fb49dc4ca0aee024225aa0c8ca37b184eab5632e7406df468447b2"
+  }
+}

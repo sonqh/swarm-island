@@ -84,6 +84,15 @@ struct SettingsView: View {
                 Text("At the notch").tag(IslandSettings.Placement.automatic)
                 Text("Below the menu bar").tag(IslandSettings.Placement.menuBar)
             }
+            // Music has no choice here before change 005 can show it.
+            Picker(selection: binding(\.closedIsland)) {
+                Text("Automatic").tag(IslandSettings.ClosedIsland.automatic)
+                Text("Next meeting").tag(IslandSettings.ClosedIsland.meeting)
+                Text("Timer").tag(IslandSettings.ClosedIsland.timer)
+            } label: {
+                Text("Closed island shows")
+                Text("Your choice stays while it is active")
+            }
             Toggle("Larger text", isOn: binding(\.largerText))
         }
     }

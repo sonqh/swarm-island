@@ -1,10 +1,11 @@
 import AppKit
 import Carbon.HIToolbox
 import SwarmIslandCore
-import SwarmIslandSystem
+import Synchronization
 import Testing
 
 @testable import SwarmIslandApp
+@testable import SwarmIslandSystem
 
 @MainActor
 private final class FakeDisplays: DisplayReading {
@@ -44,6 +45,39 @@ private final class FakeLoginItem: LoginItemService {
     func openSystemSettings() { opened += 1 }
 }
 
+/// The user gives the access when the app asks for it, or later with `answer()`.
+private final class FakeCalendar: CalendarSource, Sendable {
+    let isGranted = Mutex(false)
+    let answersLater = Mutex(false)
+    let requests = Mutex(0)
+    private let question = Mutex<(@Sendable () -> Void)?>(nil)
+    let reads = Mutex(0)
+
+    func access() -> CalendarAccess { isGranted.withLock { $0 } ? .granted : .undecided }
+
+    func requestAccess(completion: @escaping @Sendable () -> Void) {
+        requests.withLock { $0 += 1 }
+        question.withLock { $0 = completion }
+        if !answersLater.withLock({ $0 }) { answer() }
+    }
+
+    func answer() {
+        isGranted.withLock { $0 = true }
+        question.withLock { $0 }?()
+    }
+
+    func entries(in range: DateInterval) -> [CalendarEntry] {
+        reads.withLock { $0 += 1 }
+        let start = Date.now
+        return [CalendarEntry(id: "a", title: "Review", start: start, end: start.addingTimeInterval(1800))]
+    }
+}
+
+@MainActor
+private final class FrontApp {
+    var id: pid_t = 1
+}
+
 /// The whole app with a Mac that the test controls.
 @MainActor
 private final class Harness {
@@ -52,10 +86,16 @@ private final class Harness {
     let displays = FakeDisplays()
     let keys = FakeHotKeys()
     let loginItem = FakeLoginItem()
+    let calendar = FakeCalendar()
+    let front = FrontApp()
     let notifications = NotificationCenter()
     private(set) var app: AppDelegate
 
-    init(taken: [HotKey] = [], refusal: OSStatus = OSStatus(eventHotKeyExistsErr)) throws {
+    init(
+        taken: [HotKey] = [], refusal: OSStatus = OSStatus(eventHotKeyExistsErr),
+        isCalendarGranted: Bool = false
+    ) throws {
+        calendar.isGranted.withLock { $0 = isCalendarGranted }
         _ = NSApplication.shared  // CI has no running app.
         NSApp.setActivationPolicy(.accessory)
         defaults = try #require(UserDefaults(suiteName: name))
@@ -63,7 +103,8 @@ private final class Harness {
         keys.refusal = refusal
         app = AppDelegate(
             settingsStore: SettingsStore(defaults: defaults), displays: displays, hotKeys: keys,
-            loginItem: loginItem, notifications: notifications)
+            loginItem: loginItem, calendar: CalendarReader(source: calendar, calendar: .current),
+            frontApp: { [front] in front.id }, notifications: notifications)
         app.start()
     }
 
@@ -71,7 +112,8 @@ private final class Harness {
         app.stop()
         app = AppDelegate(
             settingsStore: SettingsStore(defaults: defaults), displays: displays, hotKeys: keys,
-            loginItem: loginItem, notifications: notifications)
+            loginItem: loginItem, calendar: CalendarReader(source: calendar, calendar: .current),
+            frontApp: { [front] in front.id }, notifications: notifications)
         app.start()
     }
 
@@ -381,6 +423,176 @@ extension WindowTests {
 
             #expect(harness.app.store.state.presentation == .closed)
             #expect(harness.app.panel.frame == CGRect(x: 422, y: 736, width: 180, height: 32))
+        }
+    }
+}
+
+extension WindowTests {
+    @MainActor @Suite(.serialized)
+    struct ActivationTests {
+        private let harness: Harness
+        private var app: AppDelegate { harness.app }
+
+        init() throws {
+            harness = try Harness()
+            app.activation.isActive = { false }
+            let other = NSWorkspace.shared.runningApplications.first {
+                $0 != .current && $0.bundleIdentifier != "com.apple.loginwindow"
+            }
+            activated(try #require(other))
+        }
+
+        /// How often the other app gets the front place when macOS makes this app active.
+        private func returns() -> Int {
+            var count = 0
+            app.activation.activate = { _ in count += 1 }
+            harness.notifications.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+            return count
+        }
+
+        // A file that rests on the island for a second makes this app active, on macOS 27.0.1.
+        // Covers: REQ-SHELF-002, REQ-UI-006
+        @Test func onlySettingsKeepsTheFrontPlace() {
+            defer { harness.stop() }
+            #expect(returns() == 1)
+
+            app.settingsWindow.show()
+            #expect(returns() == 0)
+
+            // Settings is open behind the app of the user, and the user drags a file.
+            app.store.send(.dragEntered(files: 1))
+            #expect(returns() == 1)
+        }
+
+        // Covers: REQ-SHELF-004, REQ-UI-006
+        @Test func aPromptKeepsTheFrontPlaceUntilItCloses() {
+            defer { harness.stop() }
+            app.menuBarItem.click(nil)
+            app.store.send(.promptOpened)
+            #expect(returns() == 0)
+
+            app.store.send(.promptClosed(returnsKeyboard: true))
+            #expect(returns() == 1)
+        }
+
+        // Covers: REQ-SHELF-004, REQ-UI-006
+        @Test(arguments: [true, false])
+        func theWindowOfAServiceKeepsTheFrontPlaceUntilItEnds(isShared: Bool) {
+            defer { harness.stop() }
+            let service = NSSharingService(title: "Test", image: NSImage(), alternateImage: nil) {}
+            let picker = NSSharingServicePicker(items: [])
+            let files = app.presenter.shelfFiles
+            files.sharingServicePicker(picker, didChoose: service)
+            files.sharingServicePicker(picker, didChoose: nil)
+            #expect(returns() == 0)
+
+            var count = 0
+            app.activation.activate = { _ in count += 1 }
+            app.activation.isActive = { true }
+            if isShared {
+                files.sharingService(service, didShareItems: [])
+            } else {
+                files.sharingService(service, didFailToShareItems: [], error: CocoaError(.userCancelled))
+            }
+            #expect(count == 1)
+
+            app.activation.isActive = { false }
+            #expect(returns() == 1)
+        }
+
+        // Covers: REQ-SHELF-001, REQ-UI-006
+        @Test(arguments: [true, false])
+        func theOpenPanelGivesBackOnlyWhatItTook(wasActive: Bool) async {
+            defer { harness.stop() }
+            var count = 0
+            app.activation.activate = { _ in count += 1 }
+            app.activation.isActive = { wasActive }
+            app.menuBarItem.click(nil)
+            app.presenter.shelfFiles.chooseURLs = { [app] in
+                app.activation.isActive = { true }
+                return []
+            }
+
+            app.presenter.shelfFiles.choose()
+            await wait { !app.store.state.awaitingSystemPrompt }
+
+            #expect(count == (wasActive ? 0 : 1))
+        }
+    }
+}
+
+extension WindowTests {
+    @MainActor @Suite(.serialized)
+    struct CalendarReaderTests {
+        // Covers: SCN-MEET-001-2, REQ-MEET-001
+        @Test func theAppAsksOnlyAfterTheClickAndThenReads() async throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let store = harness.app.store
+            harness.app.menuBarItem.click(nil)
+            await wait(until: { !store.state.calendarReads.isRunning })
+            #expect(harness.calendar.requests.withLock { $0 } == 0)
+            #expect(harness.calendar.reads.withLock { $0 } == 0)
+
+            store.send(.meetings(.ask))
+            // The second read waits until one second after the first one.
+            await wait(until: { !store.state.meetings.isEmpty }, turns: 1000)
+
+            #expect(store.state.meetings.map(\.title) == ["Review"])
+            #expect(harness.calendar.requests.withLock { $0 } == 1)
+            #expect(harness.calendar.reads.withLock { $0 } == 1)
+            #expect(!store.state.awaitingSystemPrompt)
+            #expect(store.state.presentation == .open(.home))
+        }
+
+        // Covers: REQ-MEET-004
+        @Test func aLaterStartReadsWithoutAQuestion() async throws {
+            let harness = try Harness(isCalendarGranted: true)
+            defer { harness.stop() }
+            let store = harness.app.store
+
+            await wait(until: { !store.state.meetings.isEmpty })
+
+            #expect(store.state.calendarAccess == .granted)
+            #expect(harness.calendar.reads.withLock { $0 } == 1)
+            #expect(harness.calendar.requests.withLock { $0 } == 0)
+        }
+
+        // Covers: REQ-UI-003
+        @Test func anAnswerAfterAChangeOfTheAppTakesNoKeyboard() async throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let store = harness.app.store
+            harness.calendar.answersLater.withLock { $0 = true }
+            harness.app.menuBarItem.click(nil)
+            store.send(.meetings(.ask))
+            await wait(until: { harness.calendar.requests.withLock { $0 } == 1 })
+
+            harness.front.id = 2
+            harness.calendar.answer()
+            await wait(until: { !store.state.awaitingSystemPrompt })
+
+            #expect(store.state.presentation == .closed)
+        }
+
+        // Covers: REQ-MEET-001
+        @Test func aLateAnswerDoesNotEndAnotherPrompt() async throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let store = harness.app.store
+            harness.calendar.answersLater.withLock { $0 = true }
+            harness.app.menuBarItem.click(nil)
+            store.send(.meetings(.ask))
+            await wait(until: { harness.calendar.requests.withLock { $0 } == 1 })
+            store.send(.escape)
+            harness.app.menuBarItem.click(nil)
+            store.send(.promptOpened)
+
+            harness.calendar.answer()
+            await wait(until: { store.state.calendarAccess == .granted })
+
+            #expect(store.state.calendarAccess == .granted)
+            #expect(store.state.awaitingSystemPrompt)
         }
     }
 }

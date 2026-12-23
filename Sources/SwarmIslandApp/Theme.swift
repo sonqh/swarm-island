@@ -14,7 +14,8 @@ struct ColorToken: Equatable, Sendable {
 }
 
 enum TextStyle: CaseIterable {
-    case title, row, button, tile, detail, caption
+    case title, field, row, button, primaryButton, largeButton, largePrimaryButton
+    case tile, note, detail, caption, largeTime
 }
 
 /// Every color, font size and duration. The island is black in light and dark mode.
@@ -33,24 +34,36 @@ enum Theme {
     static let meeting = ColorToken(0x6CB4FF)
     static let focusRing = ColorToken(0x4DA3FF)
     static let primary = ColorToken(0x0071E3)
+    static let rowHover = ColorToken(0x141416)
+    static let rowBorder = ColorToken(0x3A3A3C)
+    static let selection = ColorToken(0x10243A)
+    static let selectionBorder = ColorToken(0x2F6FB3)
+    static let primaryHover = ColorToken(0x0063C6)
     static let onPrimary = ColorToken(0xFFFFFF)
+
+    static let disabledOpacity = 0.45
+    static let pastOpacity = 0.5
+    static let dropOpacity = 0.22
 
     private static let largerTextScale: CGFloat = 1.2
 
     static func font(_ style: TextStyle, largerText: Bool) -> Font {
         let size: CGFloat =
             switch style {
-            case .title: 15
+            case .largeTime: 44
+            case .title, .field: 15
             case .row: 14.5
-            case .button: 13.5
-            case .tile: 13
+            case .largeButton, .largePrimaryButton: 14
+            case .button, .primaryButton: 13.5
+            case .tile, .note: 13
             case .detail: 12.5
             case .caption: 11.5
             }
         let weight: Font.Weight =
             switch style {
-            case .title, .row, .tile: .semibold
-            case .button, .detail, .caption: .regular
+            case .largeTime, .title, .row, .primaryButton, .largePrimaryButton, .tile: .semibold
+            case .button, .largeButton: .medium
+            case .field, .note, .detail, .caption: .regular
             }
         return .system(size: largerText ? size * largerTextScale : size, weight: weight)
     }
@@ -59,5 +72,25 @@ enum Theme {
     static func motion(opening: Bool, reduceMotion: Bool) -> Animation? {
         if reduceMotion { return nil }
         return opening ? .easeOut(duration: 0.160) : .easeIn(duration: 0.120)
+    }
+}
+
+extension EnvironmentValues {
+    /// The setting "Larger text".
+    @Entry var largerText = false
+    @Entry var isPrivate = false
+}
+
+extension View {
+    func islandText(_ style: TextStyle) -> some View { modifier(IslandText(style: style)) }
+}
+
+private struct IslandText: ViewModifier {
+    let style: TextStyle
+
+    @Environment(\.largerText) private var largerText
+
+    func body(content: Content) -> some View {
+        content.font(Theme.font(style, largerText: largerText))
     }
 }

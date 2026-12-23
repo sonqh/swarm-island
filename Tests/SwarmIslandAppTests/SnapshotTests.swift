@@ -40,8 +40,22 @@ struct SnapshotTests {
     // side at the camera.
     // Covers: REQ-UI-001
     @Test(arguments: [
-        ("idle", CGFloat(200)), ("peek", CGFloat(380)), ("home-empty", CGFloat(540)),
+        ("idle", CGFloat(200)), ("peek", CGFloat(380)), ("hud", CGFloat(380)), ("drop", CGFloat(400)),
+        ("drop-2", CGFloat(400)),
+        ("compact-timer", CGFloat(304)), ("compact-meeting", CGFloat(304)), ("compact-large", CGFloat(328)),
+        ("peek-timer", CGFloat(380)), ("peek-also", CGFloat(380)), ("home-finished", CGFloat(540)),
+        ("home-empty", CGFloat(540)),
+        ("home-calendar-ask", CGFloat(540)), ("home-calendar-off", CGFloat(540)),
+        ("home-meeting", CGFloat(540)), ("home-meeting-joined", CGFloat(540)),
+        ("home-meeting-large", CGFloat(540)), ("today", CGFloat(540)), ("home-event", CGFloat(540)),
+        ("peek-event", CGFloat(380)), ("today-event", CGFloat(540)),
         ("home-empty-large", CGFloat(540)), ("home-menu-bar", CGFloat(520)),
+        ("shelf-empty", CGFloat(540)), ("shelf-files", CGFloat(540)), ("shelf-removed", CGFloat(540)),
+        ("shelf-large", CGFloat(540)),
+        ("timer-presets", CGFloat(540)), ("timer-custom", CGFloat(540)),
+        ("timer-running", CGFloat(540)), ("timer-paused", CGFloat(540)),
+        ("timer-finished", CGFloat(540)), ("timer-ended", CGFloat(540)),
+        ("timer-presets-large", CGFloat(540)),
         ("settings-general", CGFloat(480)),
         ("settings-shortcut-in-use", CGFloat(480)), ("settings-privacy", CGFloat(480)),
     ])
@@ -54,7 +68,7 @@ struct SnapshotTests {
 
     // The black widens to the top edge of the screen, and only there.
     // Covers: REQ-UI-001
-    @Test(arguments: ["peek", "home-empty"])
+    @Test(arguments: ["peek", "hud", "home-empty"])
     func theIslandHasConcaveTopCorners(name: String) throws {
         let bitmap = try render(try scene(name)).bitmap
         func isBlack(_ x: Int, _ y: Int) throws -> Bool {

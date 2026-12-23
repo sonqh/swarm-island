@@ -1,0 +1,26 @@
+{
+  "at": "2026-12-22T18:18:23.173Z",
+  "bundle_chars": 17362,
+  "diff": [
+    "Sources/SwarmIslandCore/JoinLinks.swift",
+    "Tests/SwarmIslandCoreTests/JoinLinksTests.swift"
+  ],
+  "files": {
+    "Sources/SwarmIslandCore/JoinLinks.swift": "66cc2bba83c15461b925a97ec3a209610f901f88cb815a7956e4370d23bf62af",
+    "Tests/SwarmIslandCoreTests/JoinLinksTests.swift": "8ee1f6564a7c7cbd6b9c5948f5e28317b3722672d7841f05737d6d0d3b9c2cd0",
+    "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-MEET-003"
+  ],
+  "started_at": "2026-12-22T18:13:50.990Z",
+  "task": "004/4.2",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "bash scripts/test.sh --filter JoinLinksTests",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "9ade7a621083d7c7e626f881ebd59fab31763f0705d78ae4a3c9ebb63dfbad86"
+  }
+}

@@ -24,8 +24,9 @@ private final class Harness {
     var anchor: MenuBarItem.Anchor? = MenuBarItem.Anchor(
         entry: CGRect(x: 900, y: 744, width: 30, height: 24), screen: display)
 
-    private(set) lazy var store: IslandStore = IslandStore(state: IslandState(), time: time, scheduler: time)
-    {
+    /// The state at the start.
+    let state: IslandState
+    private(set) lazy var store: IslandStore = IslandStore(state: state, time: time, scheduler: time) {
         [unowned self] in
         effects.append($0)
         presenter.perform($0)
@@ -37,7 +38,8 @@ private final class Harness {
         store: store, onSettings: { [unowned self] in settings += 1 }, quit: { [unowned self] in quits += 1 },
         showMenu: { [unowned self] in menus.append($0) })
 
-    init() {
+    init(_ state: IslandState = IslandState()) {
+        self.state = state
         _ = NSApplication.shared  // CI has no running app.
         NSApp.setActivationPolicy(.accessory)
         panel = IslandPanel()
@@ -228,6 +230,45 @@ extension WindowTests {
 
             #expect(harness.panel.isVisible)
             #expect(harness.store.state.presentation == .open(.home))
+        }
+
+        // Covers: REQ-HOME-004
+        @Test func aShortMessageShowsBelowTheEntryWithoutTheKeyboardAndGoes() async throws {
+            var state = IslandState()
+            state.hud = Hud(
+                symbol: .done, title: "Added to Shelf", detail: "Plan.pdf",
+                until: FakeTime().now.addingTimeInterval(2.4))
+            let harness = Harness(state)
+            defer { harness.stop() }
+
+            #expect(harness.panel.isVisible)
+            #expect(!harness.panel.isKeyWindow)
+            #expect(harness.panel.frame.width == 360)
+            #expect(harness.panel.frame.height > 40)
+
+            harness.store.send(.unlocked)  // The first event sets the deadline.
+            harness.time.advance(by: .milliseconds(2400))
+            await wait { !harness.panel.isVisible }
+
+            #expect(!harness.panel.isVisible)
+        }
+
+        // Without a click nothing else shows the panel.
+        // Covers: REQ-HOME-004
+        @Test func aLaterMessageAlsoShowsThePanel() {
+            var state = IslandState()
+            state.hud = Hud(
+                symbol: .done, title: "Added to Shelf", detail: "",
+                until: FakeTime().now.addingTimeInterval(2.4))
+            let harness = Harness(state)
+            defer { harness.stop() }
+            harness.panel.orderOut(nil)
+
+            harness.store.send(.timer(.start(.focus, minutes: 25)))
+            harness.presenter.update()
+
+            #expect(harness.panel.isVisible)
+            #expect(!harness.panel.isKeyWindow)
         }
 
         // Covers: REQ-UI-008

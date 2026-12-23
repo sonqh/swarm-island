@@ -295,15 +295,140 @@ struct ReducerTests {
         }
     }
 
-    // The table has no row for `show`, and none for settings that stay the same.
     // Covers: REQ-UI-001
-    @Test(arguments: [IslandEvent.show(.home), .settingsChanged(IslandSettings())])
-    func anEventWithoutARowChangesNothing(event: IslandEvent) {
+    @Test func settingsThatStayTheSameChangeNothing() {
         for var island in [Island(), Island.open] {
             let before = island.state
 
-            #expect(island.send(event).isEmpty)
+            #expect(island.send(.settingsChanged(IslandSettings())).isEmpty)
             #expect(island.state == before)
         }
+    }
+
+    // Only a control of the open island can choose a screen.
+    // Covers: REQ-UI-001
+    @Test func showChangesTheScreenOfAnOpenIslandOnly() {
+        for var island in [Island(), Island.peeking] {
+            let before = island.state
+            #expect(island.send(.show(.timer), at: 200).isEmpty)
+            #expect(island.state == before)
+        }
+
+        var island = Island.open
+        #expect(island.send(.show(.timer)).isEmpty)
+        #expect(island.state.presentation == .open(.timer))
+    }
+
+    // Covers: REQ-UI-006
+    @Test func backGoesOneScreenUp() {
+        var island = Island.open
+        island.send(.show(.customTimer))
+
+        island.send(.back)
+        #expect(island.state.presentation == .open(.timer))
+        island.send(.back)
+        #expect(island.state.presentation == .open(.home))
+        island.send(.back)
+        #expect(island.state.presentation == .open(.home))
+    }
+
+    // Covers: REQ-TIMER-003
+    @Test func escapeLeavesTheFormFirstAndThenTheIsland() {
+        var island = Island.open
+        island.send(.show(.customTimer))
+
+        #expect(island.send(.escape).isEmpty)
+        #expect(island.state.presentation == .open(.timer))
+        #expect(island.send(.escape) == [.returnKeyboard])
+        #expect(island.state.presentation == .closed)
+    }
+
+    // Covers: REQ-TIMER-003
+    @Test func aStartedCustomTimerLeavesTheForm() {
+        var island = Island.open
+        island.send(.show(.customTimer))
+
+        island.send(.timer(.start(.custom, minutes: 40)))
+
+        #expect(island.state.presentation == .open(.timer))
+    }
+
+    // Covers: SCN-SHELF-002-1
+    @Test func aDragThatLeavesReturnsToThePreviousState() {
+        for var island in [Island(), Island.peeking, Island.open] {
+            let before = island.state
+
+            #expect(island.send(.dragEntered(files: 2), at: 200).isEmpty)
+            #expect(island.state.isDropTarget)
+            #expect(Layout.mode(for: island.state) == .drop)
+            #expect(island.send(.dragExited, at: 300).isEmpty)
+
+            #expect(island.state == before)
+        }
+    }
+
+    // Covers: REQ-SHELF-002
+    @Test func aDragNeverOpensPeek() {
+        var island = Island.hovering
+        island.send(.dragEntered(files: 1), at: 100)
+        #expect(island.deadline == nil)
+        island.send(.pointerEntered, at: 110)
+        #expect(island.deadline == nil)
+        island.send(.dragExited, at: 400)
+
+        #expect(island.state.presentation == .closed)
+    }
+
+    // Covers: REQ-SHELF-002
+    @Test func aLockedScreenHasNoDropTarget() {
+        var island = Island()
+        island.send(.dragEntered(files: 1))
+        island.send(.locked)
+        #expect(!island.state.isDropTarget)
+        island.send(.dragEntered(files: 1))
+
+        #expect(!island.state.isDropTarget)
+    }
+
+    // Covers: REQ-SHELF-004
+    @Test func aSystemPanelKeepsTheIslandOpenAndReturnsTheKeyboard() {
+        var island = Island.open
+
+        #expect(island.send(.promptOpened).isEmpty)
+        #expect(island.send(.lostKeyboard).isEmpty)
+        #expect(island.state.presentation == .open(.home))
+
+        #expect(island.send(.promptClosed(returnsKeyboard: true)) == [.takeKeyboard])
+        #expect(island.send(.lostKeyboard) == [.returnKeyboard])
+        #expect(island.state.presentation == .closed)
+    }
+
+    // A chosen service, such as AirDrop, has its own window.
+    // Covers: REQ-SHELF-004
+    @Test func aChosenServiceClosesTheIsland() {
+        var island = Island.open
+        island.send(.promptOpened)
+
+        island.send(.promptClosed(returnsKeyboard: false))
+
+        #expect(island.state.presentation == .closed)
+        #expect(!island.state.awaitingSystemPrompt)
+    }
+
+    // Covers: REQ-SHELF-004
+    @Test func aLockDuringASystemPanelLeavesNothingWaiting() {
+        var island = Island.open
+        island.send(.promptOpened)
+        #expect(island.send(.locked) == [.cancelPrompt, .returnKeyboard])
+        #expect(!island.state.awaitingSystemPrompt)
+
+        #expect(island.send(.promptClosed(returnsKeyboard: true)).isEmpty)
+        island.send(.unlocked)
+        island.send(.clicked)
+        // The late answer of the old panel does not close the new visit.
+        #expect(island.send(.promptClosed(returnsKeyboard: false)).isEmpty)
+        #expect(island.state.presentation == .open(.home))
+        island.send(.escape)
+        #expect(island.state.presentation == .closed)
     }
 }

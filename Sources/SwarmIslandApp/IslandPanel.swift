@@ -102,7 +102,33 @@ final class IslandPanel: NSPanel, NSWindowDelegate {
 
 /// The app is not active when the user clicks the closed island, so AppKit would swallow the first click.
 final class IslandHostingView<Content: View>: NSHostingView<Content> {
+    var dropTarget: DropTarget? {
+        didSet { registerForDraggedTypes(DropTarget.types) }
+    }
+    private var dragOperation: NSDragOperation = []
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        // Only a drag of this app has a source here.
+        dragOperation =
+            dropTarget?.enter(
+                sender.draggingPasteboard, allowed: sender.draggingSourceOperationMask,
+                isOwnDrag: sender.draggingSource != nil) ?? []
+        return dragOperation
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation { dragOperation }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) { dropTarget?.exit() }
+
+    override func draggingEnded(_ sender: any NSDraggingInfo) { dropTarget?.exit() }
+
+    override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool { dragOperation != [] }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        dropTarget?.drop(sender.draggingPasteboard) ?? false
+    }
 }
 
 /// Owns the tracking area, so that the hover areas of SwiftUI do not reach these methods.

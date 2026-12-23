@@ -30,6 +30,8 @@ Associate every one shot deadline with a pending user action or an in flight ope
 | Tool call with hooks | 007 | The median extra time is at most 50 ms, with the app open and with the app closed. |
 | Eight idle hours | 007 | The median footprint of the last 5 minutes is at most 5 MiB above the first 5 minutes. |
 
+The owner deferred the idle run of change 004 on 2026-12-23, because it takes long and holds up the features. The limits stay. Task 006/2.2 measures it with every feature on. Until then nobody knows the idle cost of the everyday features.
+
 Measure on battery and on power for the idle run. Include sleep, wake, lock and unlock in one run. Low CPU alone does not prove that polling stopped, so read the trace too.
 
 ## Tools

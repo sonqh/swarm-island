@@ -20,7 +20,10 @@ struct PanelContent: View {
 @MainActor
 final class PanelPresenter {
     var onSettings: () -> Void = {}
+    var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
+    let dropTarget: DropTarget
+    let shelfFiles: ShelfFiles
     private let store: IslandStore
     private let panel: IslandPanel
     private let displays: any DisplayReading
@@ -50,16 +53,20 @@ final class PanelPresenter {
     init(
         store: IslandStore, panel: IslandPanel, displays: any DisplayReading,
         anchor: @escaping () -> MenuBarItem.Anchor? = { nil },
-        pointer: @escaping () -> CGPoint = { NSEvent.mouseLocation }, reducesMotion: Bool? = nil
+        pointer: @escaping () -> CGPoint = { NSEvent.mouseLocation }, reducesMotion: Bool? = nil,
+        frontApp: FrontApp = FrontApp()
     ) {
         self.store = store
+        dropTarget = DropTarget(store: store)
+        shelfFiles = ShelfFiles(store: store, dropTarget: dropTarget, frontApp: frontApp)
         self.panel = panel
         self.displays = displays
         self.anchor = anchor
         self.pointer = pointer
         self.reducesMotion = reducesMotion
         view = IslandHostingView(
-            rootView: PanelContent(island: IslandView(presentation: .closed, camera: .zero, screen: .zero)))
+            rootView: PanelContent(island: IslandView(state: IslandState(), camera: .zero, screen: .zero)))
+        view.dropTarget = dropTarget
         panel.host(view)
         panel.send = { [weak self] in self?.receive($0) }
         displaysChanged()
@@ -68,6 +75,8 @@ final class PanelPresenter {
 
     func stop() {
         isStopped = true
+        dropTarget.stop()
+        shelfFiles.stop()
         panel.send = { _ in }
         panel.hide()
         endHover()
@@ -81,8 +90,14 @@ final class PanelPresenter {
             if place != nil { panel.takeKeyboard() }
         case .returnKeyboard:
             if place != nil { panel.returnKeyboard() }
-        case .saveSettings, .announce:
-            break
+        case .cancelPrompt:
+            shelfFiles.cancelPrompt()
+        case .announce(let text):
+            AccessibilityNotification.Announcement(text).post()
+        case .open(let url):
+            openURL(url)
+        case .saveSettings, .askForCalendar, .readCalendar:
+            break  // The app delegate does these.
         }
     }
 
@@ -108,10 +123,7 @@ final class PanelPresenter {
     func update() {
         guard !isStopped else { return }
         guard store.state.settings.placement == placement else { return displaysChanged() }
-        guard
-            store.state.presentation != island.presentation
-                || store.state.settings.largerText != island.largerText
-        else {
+        guard store.state.visible != island.state.visible else {
             // The island opened and closed before this turn, so no motion will end and hide the panel.
             if settledRevision == revision { hideClosedIsland() }
             return
@@ -124,6 +136,8 @@ final class PanelPresenter {
             panel.setFrame(place.frame(for: union), display: true)
         }
         draw()
+        // Below the menu bar a short message comes without a click, so nothing else shows the panel.
+        if let place, !panel.isVisible, !hidesClosedIsland(at: place) { panel.orderFrontRegardless() }
     }
 
     /// A hidden panel gets no exit event, and a pending hover must not open Peek.
@@ -180,7 +194,11 @@ final class PanelPresenter {
     /// Below the menu bar nothing is visible while the island is closed.
     private func hidesClosedIsland(at place: Place) -> Bool {
         guard case .menuBar = place else { return false }
-        return store.state.presentation == .closed
+        return isClosed(store.state)
+    }
+
+    private func isClosed(_ state: IslandState) -> Bool {
+        [.idle, .compact].contains(Layout.mode(for: state))
     }
 
     private func hideClosedIsland() {
@@ -195,7 +213,8 @@ final class PanelPresenter {
         var island = islandView(at: place)
         island.revision = drawing
         island.reducesMotion = reducesMotion
-        island.onClick = { [weak self] in self?.store.send(.clicked) }
+        island.send = { [weak self] in self?.store.send($0) }
+        island.shelfActions = shelfFiles.actions
         island.onSettings = { [weak self] in self?.onSettings() }
         island.onSettled = { [weak self] in self?.settled(drawing) }
         view.rootView = PanelContent(island: island)
@@ -206,10 +225,12 @@ final class PanelPresenter {
         guard !isStopped, drawing == revision, let place else { return }
         settledRevision = drawing
         // The state can be newer than the drawing, so take the size of what the shape shows.
-        if case .menuBar = place, island.presentation == .closed {
+        if case .menuBar = place, isClosed(island.state) {
             return hideClosedIsland()
         }
         let frame = place.frame(for: size(of: island, at: place))
+        // A target that shrinks away from the drag would close and open again without an end.
+        if store.state.isDropTarget, panel.frame.contains(frame) { return }
         guard frame != panel.frame else { return }
         panel.setFrame(frame, display: true)
         checkPointer()
@@ -237,26 +258,25 @@ final class PanelPresenter {
 
     private func islandView(at place: Place?) -> IslandView {
         var island = IslandView(
-            presentation: store.state.presentation, camera: place?.camera ?? .zero,
-            screen: place?.screen ?? .zero, largerText: store.state.settings.largerText)
+            state: store.state, camera: place?.camera ?? .zero, screen: place?.screen ?? .zero)
         if case .menuBar = place { island.isBelowMenuBar = true }
         return island
     }
 
     /// The size of the window for what `island` shows.
     private func size(of island: IslandView, at place: Place) -> CGSize {
-        let mode = Layout.mode(for: island.presentation)
+        let mode = Layout.mode(for: island.state)
         var contentHeight: CGFloat = 0
-        if mode == .peek || mode == .open {
+        if mode != .idle, mode != .compact {
             // A new view, so that the measurement holds none of the closures of the drawn one.
             let measured = IslandView(
-                presentation: island.presentation, camera: place.camera, screen: place.screen,
-                largerText: island.largerText, isBelowMenuBar: island.isBelowMenuBar)
+                state: island.state, camera: place.camera, screen: place.screen,
+                isBelowMenuBar: island.isBelowMenuBar)
             contentHeight = NSHostingView(rootView: measured).fittingSize.height
         }
         var size = Layout.size(
             for: mode, camera: place.camera, screen: place.screen, contentHeight: contentHeight,
-            largerText: island.largerText)
+            largerText: island.state.settings.largerText)
         if !island.isBelowMenuBar { size.width += 2 * Layout.concaveTopRadius(for: mode) }
         return size
     }
