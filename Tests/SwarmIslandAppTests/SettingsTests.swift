@@ -581,7 +581,7 @@ extension WindowTests {
             #expect(store.state.presentation == .closed)
         }
 
-        // On the hosted Mac the question was still in front in 9 of 26 answers.
+        // On the hosted Mac, Home closed after 9 of 26 answers.
         // Covers: REQ-UI-003, REQ-MEET-001
         @Test(arguments: [true, false])
         func theIslandWaitsUntilTheQuestionIsGone(isSameApp: Bool) async throws {
