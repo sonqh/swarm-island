@@ -27,13 +27,15 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
     private let dropTarget: DropTarget
     private var openPanel: NSOpenPanel?
     private var picker: NSSharingServicePicker?
-    /// The app that has the keyboard after the island.
-    private let frontApp = FrontApp()
+    private let frontApp: FrontApp
+    /// The front app when the picker opened.
+    private var pickerApp: NSRunningApplication?
     /// Counts the openings of the Shelf screen. A late answer belongs to its own visit only.
     private var visit = 0
     private var isStopped = false
 
-    init(store: IslandStore, dropTarget: DropTarget) {
+    init(store: IslandStore, dropTarget: DropTarget, frontApp: FrontApp) {
+        self.frontApp = frontApp
         self.store = store
         self.dropTarget = dropTarget
     }
@@ -91,7 +93,7 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
             let picker = NSSharingServicePicker(items: itemsToShare(urls))
             picker.delegate = self
             self.picker = picker
-            frontApp.remember()
+            pickerApp = frontApp.current()
             store.send(.promptOpened)
             picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
         }
@@ -103,7 +105,7 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
         _ sharingServicePicker: NSSharingServicePicker, didChoose service: NSSharingService?
     ) {
         picker = nil
-        let isSameApp = frontApp.current() == frontApp.app
+        let isSameApp = frontApp.current() == pickerApp
         store.send(.promptClosed(returnsKeyboard: service == nil && isSameApp))
     }
 

@@ -227,38 +227,6 @@ extension WindowTests {
         }
 
         // Covers: SCN-RES-001-2
-        // A file that rests on the island for a second makes this app active, on macOS 27.0.1.
-        // Covers: REQ-SHELF-002, REQ-UI-006
-        @Test func aRestingDragLeavesTheOtherAppInFront() async throws {
-            let island = closedIsland()
-            defer { island.presenter.stop() }
-            let other = try #require(NSWorkspace.shared.runningApplications.first { $0 != .current })
-            var isActive = false
-            var activated: [NSRunningApplication] = []
-            let target = island.presenter.dropTarget
-            target.frontApp.current = { other }
-            target.frontApp.isActive = { isActive }
-            target.frontApp.activate = {
-                activated.append($0)
-                isActive = false
-            }
-            func becomeActive() {
-                isActive = true
-                NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
-            }
-
-            _ = target.enter(files(file), allowed: .every, isOwnDrag: false)
-            #expect(activated.isEmpty)
-            becomeActive()
-            #expect(activated == [other])
-
-            #expect(target.drop(files(file)))
-            #expect(activated == [other])
-            // Later the app has its own reasons, for example Settings.
-            becomeActive()
-            #expect(activated == [other])
-        }
-
         // Stopped: DropTarget
         @Test func aStoppedTargetNoLongerAnswers() async {
             let island = closedIsland()

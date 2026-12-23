@@ -53,11 +53,12 @@ final class PanelPresenter {
     init(
         store: IslandStore, panel: IslandPanel, displays: any DisplayReading,
         anchor: @escaping () -> MenuBarItem.Anchor? = { nil },
-        pointer: @escaping () -> CGPoint = { NSEvent.mouseLocation }, reducesMotion: Bool? = nil
+        pointer: @escaping () -> CGPoint = { NSEvent.mouseLocation }, reducesMotion: Bool? = nil,
+        frontApp: FrontApp = FrontApp()
     ) {
         self.store = store
         dropTarget = DropTarget(store: store)
-        shelfFiles = ShelfFiles(store: store, dropTarget: dropTarget)
+        shelfFiles = ShelfFiles(store: store, dropTarget: dropTarget, frontApp: frontApp)
         self.panel = panel
         self.displays = displays
         self.anchor = anchor

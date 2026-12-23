@@ -36,7 +36,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | A Join button that came later took the keyboard, because `takesFocus` followed the live state. The next Return would open a meeting | 004/4.4 | architecture | `Sources/SwarmIslandApp/ScreenFocus.swift` lets only the user move the keyboard after the first control had it |
 | The privacy test read only the labels of VoiceOver. A row that drew the real file name below a general label passed | 004/5.1 | test | `Tests/SwarmIslandAppTests/PrivacyTests.swift` also compares the pixels of two drawings with different names |
 | A paused timer showed the time that passed. The test looked only for the button Resume, and no one had looked at the number | 004/2.2, found in 004/5.2 | test | `Tests/SwarmIslandAppTests/TimerViewTests.swift` reads the number |
-| A file that rests on the island for a second made the app active, so the next keys did not reach the editor. No test without a real drag can find this | 004/3.3, found in 004/5.2 | test | `Tests/SwarmIslandAppTests/DropTargetTests.swift` sends the notification of macOS during a drag |
+| A file that rests on the island for a second made the app active, so the next keys did not reach the editor. No test without a real drag can find this | 004/3.3, found in 004/5.2 | test | `Tests/SwarmIslandAppTests/FrontAppTests.swift` and `Tests/SwarmIslandAppTests/SettingsTests.swift` send the notification of macOS |
 
 ## How to read a row
 

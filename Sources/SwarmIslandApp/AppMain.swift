@@ -39,9 +39,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }()
     let panel = IslandPanel()
+    let activation = FrontApp()
     private(set) lazy var presenter: PanelPresenter = PanelPresenter(
         store: store, panel: panel, displays: displays,
-        anchor: { [weak self] in self?.menuBarItem.anchor })
+        anchor: { [weak self] in self?.menuBarItem.anchor }, frontApp: activation)
     private(set) lazy var menuBarItem: MenuBarItem = MenuBarItem(
         store: store, onSettings: { [weak self] in self?.openSettings(on: self?.menuBarItem.anchor?.screen) },
         quit: { NSApplication.shared.terminate(nil) })
@@ -91,6 +92,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = menuBarItem
         presenter.onSettings = { [weak self] in self?.openSettings(on: self?.presenter.screen) }
         _ = systemEvents
+        activation.keepsActivation = { [weak self] in
+            guard let self, !store.state.isDropTarget else { return false }
+            return settingsWindow.window.isVisible || store.state.awaitingSystemPrompt
+        }
+        activation.watch(local: notifications)
         shortcut.use(store.state.settings.shortcut)
         store.send(.meetings(.changed))
     }
@@ -98,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func stop() {
         isStopped = true
         systemEvents.stop()
+        activation.stop()
         shortcut.stop()
         presenter.stop()
         menuBarItem.stop()

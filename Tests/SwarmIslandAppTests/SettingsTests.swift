@@ -429,6 +429,38 @@ extension WindowTests {
 
 extension WindowTests {
     @MainActor @Suite(.serialized)
+    struct ActivationTests {
+        // A file that rests on the island for a second makes this app active, on macOS 27.0.1.
+        // Covers: REQ-SHELF-002, REQ-UI-006
+        @Test func onlySettingsAndAPromptKeepTheFrontPlace() throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let app = harness.app
+            var count = 0
+            app.activation.isActive = { false }
+            app.activation.activate = { _ in count += 1 }
+            activated(try #require(NSWorkspace.shared.runningApplications.first { $0 != .current }))
+            func becomeActive() {
+                harness.notifications.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+            }
+
+            becomeActive()
+            #expect(count == 1)
+
+            app.settingsWindow.show()
+            becomeActive()
+            #expect(count == 1)
+
+            // Settings is open behind the app of the user, and the user drags a file.
+            app.store.send(.dragEntered(files: 1))
+            becomeActive()
+            #expect(count == 2)
+        }
+    }
+}
+
+extension WindowTests {
+    @MainActor @Suite(.serialized)
     struct CalendarReaderTests {
         // Covers: SCN-MEET-001-2, REQ-MEET-001
         @Test func theAppAsksOnlyAfterTheClickAndThenReads() async throws {
