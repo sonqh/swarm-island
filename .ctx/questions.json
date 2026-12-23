@@ -68,5 +68,12 @@
     "stage": "design",
     "answer": "Owner agreed on 2026-12-22. The app itself never asks for these permissions.",
     "resolved_at": "2026-12-22T06:58:57.458Z"
+  },
+  {
+    "n": 8,
+    "asked_at": "2026-12-23T00:54:03.608Z",
+    "task": "none",
+    "text": "Deferred by the owner on 2026-12-23, not a blocker: measure 30 idle minutes with the features of change 004 on, with the limits of docs/performance.md. Task 006/2.2 can do it. When?",
+    "status": "open"
   }
 ]
