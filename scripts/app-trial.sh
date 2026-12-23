@@ -47,17 +47,26 @@ press() { # app, text
     hand click $point
     sleep 0.8
 }
-panel() { drive doctor | grep -q ' panel ('; }
 close_island() {
     for _ in 1 2 3 4; do
         drive key escape 2>/dev/null || break
         sleep 0.6
     done
 }
+# The event of the shortcut leaves Option pressed for the next events, and a drag with Option copies.
+shortcut() {
+    drive key shortcut
+    hand key 58
+    sleep 0.8
+}
 home() {
     close_island
-    drive key shortcut
-    sleep 0.8
+    for _ in 1 2 3; do
+        shortcut
+        shows Settings && return
+    done
+    echo "error: Home did not open" >&2
+    return 1
 }
 screen() { home && press "$me" "$1*"; }
 texts() { hand tree "$me"; }
@@ -65,12 +74,19 @@ shows() { texts | grep -qF -- "$1"; }
 front() { hand front; }
 # The keys reach the editor. Only the real text field proves it.
 types() { drive type "$1" >/dev/null; }
-private_mode() {
+is_private() {
+    defaults export "$me" - | plutil -extract 'settings\.v1' raw - 2>/dev/null | base64 -d | grep -q '"privateMode":true'
+}
+private_mode() { # on or off
     close_island
-    # shellcheck disable=SC2046
-    hand menu $(hand at "$me" SwarmIsland)
-    sleep 0.8
-    press "$me" "Private mode"
+    for _ in 1 2 3; do
+        if is_private; then [ "$1" = on ] && return; else [ "$1" = off ] && return; fi
+        # shellcheck disable=SC2046
+        hand menu $(hand at "$me" SwarmIsland)
+        sleep 1
+        press "$me" "Private mode" || hand key 53
+    done
+    echo "error: Private mode is not $1" >&2
 }
 # The closed island is not on this screen, because it has no camera housing. So the shortcut opens it
 # during the drag, and the file comes from a window behind the editor.
@@ -79,10 +95,9 @@ drag_to_island() { # file name
     point=$(hand at com.apple.finder "$1") || return 1
     # shellcheck disable=SC2086
     hand down $point
-    sleep 0.3
     hand move 700 600
-    drive key shortcut
-    sleep 0.8
+    origin=$(front)
+    shortcut
     hand move 750 90
 }
 start_app() {
@@ -123,7 +138,7 @@ drag_to_island alpha.txt
 image drag-over
 hand up 750 90
 sleep 0.8
-check drop-front-app '[ "$(front)" = com.apple.TextEdit ]' "front app after the drop: $(front)"
+check drop-front-app '[ "$(front)" = "$origin" ]' "front app at the start of the drag $origin, after the drop $(front)"
 image dropped
 close_island
 check drop-keys 'types drop' "the editor after a drop and Escape"
@@ -139,13 +154,13 @@ hand move 700 660
 hand up 700 660
 sleep 0.8
 close_island
-check hold-3s-front-app '[ "$during" = com.apple.TextEdit ]' "front app while the file rested: $during"
+check hold-3s-front-app '[ "$during" = "$origin" ]' "front app at the start of the drag $origin, while the file rested $during"
 check hold-3s-keys 'types hold' "the editor after 3 s without a drop"
 home
 check hold-adds-nothing 'shows "1 file"' "Shelf: $(texts | grep -o 'Shelf.*' | head -1)"
 
 close_island
-osascript -e 'tell application "Finder" to select {file "gamma.txt", file "delta.txt"} of folder "Trial" of home' >/dev/null
+osascript -e 'tell application "Finder" to select {file "gamma.txt" of folder "Trial" of home, file "delta.txt" of folder "Trial" of home}' >/dev/null
 sleep 0.5
 drag_to_island gamma.txt
 hand up 750 90
@@ -173,30 +188,33 @@ close_island
 check shelf-drag-keys 'types shelf' "the editor after the drag of a Shelf file"
 
 screen Shelf
-texts | grep -q 'alpha' && press "$me" "Copy"
+press "$me" "alpha.txt,*"
+press "$me" "gamma.txt,*"
+press "$me" "Copy"
 image copied
 close_island
 osascript -e 'tell application "Finder"' -e 'activate' -e "open (POSIX file \"$pasted\" as alias)" -e 'end tell' >/dev/null
 sleep 1
 hand key 9 command
 sleep 2
-check paste-in-finder '[ -n "$(ls "$pasted")" ]' "pasted: $(ls "$pasted" | tr '\n' ' ')"
+check paste-in-finder 'cmp "$files/alpha.txt" "$pasted/alpha.txt" && cmp "$files/gamma.txt" "$pasted/gamma.txt"' "pasted: $(ls "$pasted" | tr '\n' ' ')"
 check originals-unchanged '[ "$(cat "$files"/*.txt | shasum)" = "$before" ]' "$(ls "$files" | wc -l | tr -d ' ') originals"
 osascript -e 'tell application "Finder" to close front window' >/dev/null
 open -a TextEdit
 sleep 1
 
-private_mode
+private_mode on
 screen Shelf
 image shelf-private
 check private-shelf '! shows .txt' "$(texts | grep -c ' file,') general names"
+press "$me" "TXT file*"
 press "$me" "Share…"
 sleep 2
 image share-private
 hand tree any | grep -v 'Finder\|TextEdit' | head -80
 hand key 53
 sleep 0.5
-private_mode
+private_mode off
 
 # MARK: Timer
 
@@ -223,10 +241,15 @@ home
 press "$me" "Show meetings"
 sleep 2
 image calendar-question
+echo "front app during the question: $(front)"
 press any "Don’t Allow" || press any "Don't Allow"
+echo "front app after the answer: $(front)"
 sleep 1
 image calendar-refused
-check calendar-refuse 'shows "Calendar access is off"' "Home after Don't Allow"
+check calendar-refuse-stays-open 'shows Settings' "is Home open after Don't Allow"
+home
+image calendar-refused-again
+check calendar-refuse 'shows "Calendar access is off" && ! shows "Show meetings"' "Home at the next opening"
 pkill -TERM -x SwarmIsland
 sleep 1
 tccutil reset Calendar "$me"
@@ -252,27 +275,32 @@ home
 press "$me" "Show meetings"
 sleep 2
 image calendar-question-2
+echo "front app during the question: $(front)"
 press any "Allow Full Access"
-sleep 2
+echo "front app after the answer: $(front)"
+sleep 1
 image calendar-allowed
-check calendar-allow 'shows "Secret plan"' "$(texts | grep -m1 'Secret plan')"
+check calendar-allow-stays-open 'shows Settings' "is Home open after Allow Full Access"
+home
+image meeting
+check calendar-allow 'shows "Join Secret plan"' "$(texts | grep -m1 Zoom)"
 texts
-old=$(texts | grep -m1 'Secret plan')
+old=$(texts | grep -m1 Zoom)
 calendar -e 'tell calendar "Trial"' -e 'set found to first event whose summary is "Secret plan"' \
     -e 'set end date of found to (current date) + 90 * minutes' -e 'set start date of found to (current date) + 50 * minutes' -e 'end tell'
 sleep 3
 home
-new=$(texts | grep -m1 'Secret plan')
+new=$(texts | grep -m1 Zoom)
 check moved-meeting '[ -n "$new" ] && [ "$new" != "$old" ]' "$old -> $new"
-private_mode
+private_mode on
 home
 image meeting-private
 check private-meeting '! shows Secret && ! shows Hidden && shows "Join Meeting"' "$(texts | grep -m1 Join)"
 press "$me" "Join Meeting"
 sleep 4
 image joined
-address=$(osascript -e 'with timeout of 10 seconds' -e 'tell application "Safari" to get URL of front document' -e 'end timeout' 2>&1)
-check join-opens-link '[[ "$address" == *zoom* ]]' "front app $(front), address $address"
+address=$(hand tree com.apple.Safari | grep -io -m1 'zoom[^ |]*')
+check join-opens-link '[ "$(front)" = com.apple.Safari ] && [ -n "$address" ]' "front app $(front), Safari shows $address"
 
 # MARK: Result
 
