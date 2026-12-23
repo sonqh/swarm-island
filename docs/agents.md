@@ -39,6 +39,8 @@ The workflow `app-trial.yml` starts the real app on a hosted Mac. It uses the po
 2. Run `node scripts/trial.mjs`. It starts the workflow and prints one line for each check.
 3. Open the images in `Benchmarks/local/trial/` and say what you see.
 
+To try the app of another commit, add `app=<full commit>`. To repeat only the calendar question, add `rounds=10`. Compare a defect that comes and goes with the same number of rounds on the old commit.
+
 The owner can also start it on GitHub: Actions, Try the app on a hosted Mac, Run workflow.
 
 A pass is evidence from a virtual Mac. It does not close a task that needs the Mac of the owner, for these reasons:
