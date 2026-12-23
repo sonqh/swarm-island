@@ -7,12 +7,18 @@
 # scripts/trial.mjs starts the workflow, reads these lines and saves the images.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-if [ "${GITHUB_ACTIONS:-}" != true ]; then
+# Not only GITHUB_ACTIONS, because the Mac of a person can be a runner too.
+if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
     echo "error: only for a hosted Mac. On your Mac, use the skill verify-app." >&2
     exit 2
 fi
 
 rounds=${1:-}
+# Bash would run a command inside a number that it did not check.
+case "$rounds" in
+    "" | [1-9] | [1-9][0-9]) ;;
+    *) echo "error: rounds is a number from 1 to 99" >&2; exit 2 ;;
+esac
 me=io.github.sonqh.SwarmIsland
 images=.build/trial
 work=$(mktemp -d)
@@ -52,7 +58,7 @@ press() { # app, text
 # A row of Shelf does not tell the accessibility tree that it has the keyboard, so `drive key` would refuse.
 close_island() {
     for _ in 1 2 3 4; do
-        texts | grep -q AXButton || return
+        shows AXButton || return
         hand key 53
         sleep 0.6
     done
@@ -74,7 +80,9 @@ home() {
 }
 screen() { home && press "$me" "$1*"; }
 texts() { hand tree "$me"; }
-shows() { texts | grep -qF -- "$1"; }
+# Not a pipe: grep -q stops early, and pipefail would turn a match into a failure.
+shows() { grep -qF -- "$1" <<<"$(texts)"; }
+runs() { pgrep -x SwarmIsland >/dev/null; }
 front() { hand front; }
 # The keys reach the editor. Only the real text field proves it.
 types() { drive type "$1" >/dev/null; }
@@ -142,7 +150,7 @@ finish() {
     } >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
     failed=$(grep -cE '^CHECK [^ ]+ Fail' "$results")
     echo "$(wc -l <"$results" | tr -d ' ') checks, $failed failed"
-    [ "$failed" -eq 0 ]
+    [ -s "$results" ] && [ "$failed" -eq 0 ]
 }
 
 # MARK: Prepare
@@ -194,7 +202,7 @@ answer() { # round, key, button
     # Without a click first. The events go to whatever has the keyboard.
     hand key 53
     sleep 0.8
-    check "$2-escape" '! shows Settings' "round $1: does Escape close Home"
+    check "$2-escape" 'runs && ! shows Settings' "round $1: does Escape close Home"
 }
 if [ -n "$rounds" ]; then
     for ((round = 1; round <= rounds; round++)); do
@@ -286,7 +294,7 @@ sleep 1
 private_mode on
 screen Shelf
 image shelf-private
-check private-shelf '! shows .txt' "$(texts | grep -c ' file,') general names"
+check private-shelf 'shows "TXT file" && ! shows .txt' "$(texts | grep -c ' file,') general names"
 share "TXT file*"
 image share-private
 check private-share 'picker_says "TXT file" && ! shows .txt' "title of the picker with Private mode: $(picker_title)"
@@ -345,10 +353,11 @@ home
 press "$me" "Show meetings"
 sleep 2
 image calendar-question
-press any "Don’t Allow" || press any "Don't Allow"
+answered=yes
+press any "Don’t Allow" || answered=no
 sleep 1
 image calendar-refused
-check calendar-refuse-stays-open 'shows Settings' "is Home open after Don't Allow"
+check calendar-refuse-stays-open '[ "$answered" = yes ] && shows Settings' "is Home open after Don't Allow"
 home
 check calendar-refuse 'shows "Calendar access is off" && ! shows "Show meetings"' "Home at the next opening"
 
@@ -368,20 +377,21 @@ home
 press "$me" "Show meetings"
 sleep 2
 image calendar-question-2
-press any "Allow Full Access"
+answered=yes
+press any "Allow Full Access" || answered=no
 sleep 1
 image calendar-allowed
-check calendar-allow-stays-open 'shows Settings' "is Home open after Allow Full Access"
+check calendar-allow-stays-open '[ "$answered" = yes ] && shows Settings' "is Home open after Allow Full Access"
 home
 image meeting
 check calendar-allow 'shows "Join Secret plan"' "$(texts | grep -m1 Zoom)"
-old=$(texts | grep -m1 Zoom)
+old=$(texts | grep -m1 Zoom | sed "s/.*| //")
 calendar -e 'tell calendar "Trial"' -e 'set found to first event whose summary is "Secret plan"' \
     -e 'set end date of found to (current date) + 90 * minutes' -e 'set start date of found to (current date) + 50 * minutes' -e 'end tell'
 sleep 3
 home
-new=$(texts | grep -m1 Zoom)
-check moved-meeting '[ -n "$new" ] && [ "$new" != "$old" ]' "$old -> $new"
+new=$(texts | grep -m1 Zoom | sed "s/.*| //")
+check moved-meeting '[ -n "$old" ] && [ -n "$new" ] && [ "$new" != "$old" ]' "$old -> $new"
 private_mode on
 home
 image meeting-private

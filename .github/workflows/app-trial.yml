@@ -31,6 +31,8 @@ jobs:
           APP: ${{ inputs.app }}
         run: |
           git fetch --depth 1 origin -- "$APP"
+          # Otherwise a file that only this branch has would stay.
+          rm -rf Sources Support
           git checkout FETCH_HEAD -- Sources Support Package.swift
           echo "app of $(git rev-parse FETCH_HEAD)"
       - name: Build the app

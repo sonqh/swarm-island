@@ -33,7 +33,7 @@ The hosted Mac has a virtual screen of 1024 by 768 points and no camera housing.
 
 ### Use the app without a Mac
 
-The workflow `app-trial.yml` starts the real app on a hosted Mac. It uses the pointer and the keyboard, made-up files and a made-up calendar. It runs only when somebody starts it, and needs about three minutes.
+The workflow `app-trial.yml` starts the real app on a hosted Mac. It uses the pointer and the keyboard, made-up files and a made-up calendar. It runs only when somebody starts it, and needs five to seven minutes.
 
 1. Commit and push the branch.
 2. Run `node scripts/trial.mjs`. It starts the workflow and prints one line for each check.

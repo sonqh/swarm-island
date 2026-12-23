@@ -24,7 +24,9 @@ func stop(_ code: Int32, _ message: String) -> Never {
     exit(code)
 }
 
-guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" else {
+// Not only GITHUB_ACTIONS, because the Mac of a person can be a runner too.
+let environment = ProcessInfo.processInfo.environment
+guard environment["GITHUB_ACTIONS"] == "true", environment["RUNNER_ENVIRONMENT"] == "github-hosted" else {
     stop(2, "only for a hosted Mac")
 }
 

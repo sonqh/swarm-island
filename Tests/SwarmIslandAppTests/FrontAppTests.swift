@@ -57,6 +57,17 @@ struct FrontAppTests {
     }
 
     // Covers: REQ-UI-006
+    @Test func theQuestionOfMacOSIsNoAppOfTheUser() throws {
+        let harness = Harness()
+        defer { harness.front.stop() }
+        let first = try #require(apps.first)
+        harness.switchTo(first)
+        harness.switchTo(QuestionApp())
+
+        #expect(harness.front.app == first)
+    }
+
+    // Covers: REQ-UI-006
     @Test func itAsksOnceMoreWhenTheFirstWishDidNothing() async throws {
         let harness = Harness()
         defer { harness.front.stop() }
