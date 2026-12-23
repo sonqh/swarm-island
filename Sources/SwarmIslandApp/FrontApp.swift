@@ -19,6 +19,13 @@ final class FrontApp: NSObject {
     /// The last active app that is not this one.
     private(set) var app: NSRunningApplication?
     private var centers: [NotificationCenter] = []
+    /// Waits until the question of macOS is gone.
+    private var afterQuestion: ((pid_t?) -> Void)?
+
+    /// macOS makes the lock screen and its own questions the active app too. The user does not work in them.
+    static func isUserApp(_ app: NSRunningApplication) -> Bool {
+        !["com.apple.loginwindow", "com.apple.UserNotificationCenter"].contains(app.bundleIdentifier)
+    }
 
     /// Listens until `stop()`.
     func watch(
@@ -38,9 +45,18 @@ final class FrontApp: NSObject {
     func stop() {
         for center in centers { center.removeObserver(self) }
         centers = []
+        afterQuestion = nil
     }
 
     func remember() { remember(current()) }
+
+    /// The answer can arrive while the question is still in front. Then `action` runs when the next app is
+    /// active, and gets that app. Otherwise it runs at once with `front`.
+    func whenQuestionIsGone(front: pid_t?, _ action: @escaping (pid_t?) -> Void) {
+        if let app = current(), !Self.isUserApp(app) { afterQuestion = action } else { action(front) }
+    }
+
+    func forgetQuestion() { afterQuestion = nil }
 
     func giveBack() {
         guard isActive(), let app else { return }
@@ -53,7 +69,13 @@ final class FrontApp: NSObject {
     }
 
     @objc private func appActivated(_ notification: Notification) {
-        remember(notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
+        guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+            Self.isUserApp(app)
+        else { return }
+        remember(app)
+        let action = afterQuestion
+        afterQuestion = nil
+        action?(app.processIdentifier)
     }
 
     @objc private func becameActive(_ notification: Notification) {
@@ -64,8 +86,7 @@ final class FrontApp: NSObject {
     }
 
     private func remember(_ app: NSRunningApplication?) {
-        // macOS makes the lock screen the active app too, and after the unlock it hears no keys.
-        guard let app, app != .current, app.bundleIdentifier != "com.apple.loginwindow" else { return }
+        guard let app, app != .current, Self.isUserApp(app) else { return }
         self.app = app
     }
 }

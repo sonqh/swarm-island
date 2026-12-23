@@ -125,6 +125,12 @@ private final class Harness {
 
 private let lockScreen = "com.apple.loginwindow"
 
+/// The process that shows the questions of macOS.
+final class QuestionApp: NSRunningApplication {
+    override var bundleIdentifier: String? { "com.apple.UserNotificationCenter" }
+    override var processIdentifier: pid_t { -3 }
+}
+
 /// Tells the app that macOS made `app` active.
 @MainActor
 private func activated(_ app: NSRunningApplication) {
@@ -573,6 +579,61 @@ extension WindowTests {
             await wait(until: { !store.state.awaitingSystemPrompt })
 
             #expect(store.state.presentation == .closed)
+        }
+
+        // On the hosted Mac, Home closed after 9 of 26 answers.
+        // Covers: REQ-UI-003, REQ-MEET-001
+        @Test(arguments: [true, false])
+        func theIslandWaitsUntilTheQuestionIsGone(isSameApp: Bool) async throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let store = harness.app.store
+            let other = try #require(
+                NSWorkspace.shared.runningApplications.first {
+                    $0 != .current && $0.bundleIdentifier != lockScreen
+                })
+            harness.front.id = isSameApp ? other.processIdentifier : -2
+            harness.calendar.answersLater.withLock { $0 = true }
+            harness.app.menuBarItem.click(nil)
+            store.send(.meetings(.ask))
+            await wait(until: { harness.calendar.requests.withLock { $0 } == 1 })
+
+            let question = QuestionApp()
+            harness.front.id = -3
+            harness.app.activation.current = { question }
+            harness.calendar.answer()
+            await wait(until: { store.state.calendarAccess == .granted })
+            #expect(store.state.presentation == .open(.home))
+            activated(question)
+            #expect(store.state.awaitingSystemPrompt)
+
+            activated(other)
+
+            #expect(!store.state.awaitingSystemPrompt)
+            #expect(store.state.presentation == (isSameApp ? .open(.home) : .closed))
+        }
+
+        // Covers: REQ-UI-003
+        @Test func anOldQuestionDoesNotEndTheNextPrompt() async throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let store = harness.app.store
+            harness.calendar.answersLater.withLock { $0 = true }
+            harness.app.menuBarItem.click(nil)
+            store.send(.meetings(.ask))
+            await wait(until: { harness.calendar.requests.withLock { $0 } == 1 })
+            let question = QuestionApp()
+            harness.app.activation.current = { question }
+            harness.calendar.answer()
+            await wait(until: { store.state.calendarAccess == .granted })
+
+            store.send(.escape)
+            harness.app.menuBarItem.click(nil)
+            store.send(.promptOpened)
+            activated(try #require(NSWorkspace.shared.runningApplications.first { $0 != .current }))
+
+            #expect(store.state.awaitingSystemPrompt)
+            #expect(store.state.presentation == .open(.home))
         }
 
         // Covers: REQ-MEET-001

@@ -125,6 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .cancelPrompt:
             // macOS keeps its question open, but the island no longer waits for the answer.
             isAskingForCalendar = false
+            activation.forgetQuestion()
         default:
             break
         }
@@ -145,9 +146,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await calendar.requestAccess()
             guard !isStopped else { return }
             if isAskingForCalendar {
-                isAskingForCalendar = false
-                // The user can type in another app while the question is open.
-                store.send(.promptClosed(returnsKeyboard: frontApp() == app))
+                activation.whenQuestionIsGone(front: frontApp()) { [weak self] front in
+                    guard let self else { return }
+                    isAskingForCalendar = false
+                    // The user can type in another app while the question is open.
+                    store.send(.promptClosed(returnsKeyboard: front == app))
+                }
             }
             store.send(.meetings(.changed))
         }
