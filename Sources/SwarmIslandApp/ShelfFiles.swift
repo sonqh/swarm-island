@@ -7,7 +7,9 @@ import SwarmIslandSystem
 /// Uses the files on Shelf. It looks at the selected files again just before each use, and nothing happens
 /// when one of them is not available.
 @MainActor
-final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate, @MainActor NSSharingServiceDelegate {
+final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate,
+    @MainActor NSSharingServiceDelegate
+{
     typealias Look = @Sendable ([ShelfItem]) async -> (items: [ShelfItem], urls: [URL])
 
     /// A test replaces the parts that would touch the real Mac.

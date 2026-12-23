@@ -22,7 +22,8 @@ final class FrontApp: NSObject {
 
     /// Listens until `stop()`.
     func watch(
-        workspace: NotificationCenter = NSWorkspace.shared.notificationCenter, local: NotificationCenter = .default
+        workspace: NotificationCenter = NSWorkspace.shared.notificationCenter,
+        local: NotificationCenter = .default
     ) {
         remember()
         centers = [workspace, local]
@@ -30,7 +31,8 @@ final class FrontApp: NSObject {
             self, selector: #selector(appActivated), name: NSWorkspace.didActivateApplicationNotification,
             object: nil)
         local.addObserver(
-            self, selector: #selector(becameActive), name: NSApplication.didBecomeActiveNotification, object: nil)
+            self, selector: #selector(becameActive), name: NSApplication.didBecomeActiveNotification,
+            object: nil)
     }
 
     func stop() {

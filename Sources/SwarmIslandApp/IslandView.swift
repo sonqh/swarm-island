@@ -177,7 +177,9 @@ struct IslandView: View {
         let takesFocus =
             state.presentation == .open(.today) && state.calendarAccess != .undecided
             && TodayView.firstControl(state) == nil
-        return IslandButton(look: .plain, takesFocus: takesFocus, catchesFocus: state.presentation == .open(.today)) {
+        return IslandButton(
+            look: .plain, takesFocus: takesFocus, catchesFocus: state.presentation == .open(.today)
+        ) {
             send(.back)
         } label: {
             ViewThatFits(in: .horizontal) {
