@@ -1,7 +1,7 @@
 // Covers: REQ-INT-001
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -14,10 +14,25 @@ const secret = 'SECRET-7f3a'
 const fixture = readFileSync(join(folder, 'secret.fixture.json'), 'utf8')
 
 // The probe writes beside its own folder, so a copy keeps the tests out of the real record.
-function copyProbe(t) {
+// `tools` replaces a macOS tool with a shell script and makes the copy believe that it runs on a Mac.
+function copyProbe(t, tools) {
   const root = mkdtempSync(join(tmpdir(), 'swarm island probe-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
-  for (const name of ['probe.mjs', 'record.mjs']) cpSync(join(folder, name), join(root, 'probe', name))
+  mkdirSync(join(root, 'probe'))
+  let source = readFileSync(join(folder, 'probe.mjs'), 'utf8')
+  const replace = (from, to) => {
+    assert.ok(source.includes(from), `probe.mjs no longer contains ${from}`)
+    source = source.replace(from, () => to)
+  }
+  if (tools) replace('process.platform', "'darwin'")
+  for (const [path, body] of Object.entries(tools ?? {})) {
+    const fake = join(root, path.split('/').at(-1))
+    writeFileSync(fake, `#!/bin/sh\n${body}\n`)
+    chmodSync(fake, 0o755)
+    replace(`'${path}'`, JSON.stringify(fake))
+  }
+  writeFileSync(join(root, 'probe', 'probe.mjs'), source)
+  writeFileSync(join(root, 'probe', 'record.mjs'), readFileSync(join(folder, 'record.mjs')))
   const log = join(root, 'local', 'probe.jsonl')
   const text = () => (existsSync(log) ? readFileSync(log, 'utf8') : '')
   return { root, script: join(root, 'probe', 'probe.mjs'), text, lines: () => text().split('\n').filter(Boolean).map(line => JSON.parse(line)) }
@@ -48,6 +63,8 @@ test('one event gives one line and no output', t => {
   assert.ok(line.runMs > 0)
   assert.equal(line.input, 'ok')
   assert.equal(line.inputBytes, Buffer.byteLength(fixture))
+  assert.equal(line.chainState, 'ok')
+  assert.equal(statSync(join(probe.root, 'local', 'probe.jsonl')).mode & 0o777, 0o600)
 })
 
 test('no value and no unknown nested key of the input reaches the record', t => {
@@ -102,7 +119,7 @@ test('a huge input gives a short list that says so', () => {
 })
 
 test('a broken, empty or endless input still gives one line without its text', async t => {
-  for (const [input, state] of [[`{"prompt": "${secret}`, 'invalid'], ['', 'empty'], [`["${secret}"]`, 'invalid']]) {
+  for (const [input, state] of [[`{"prompt": "${secret}`, 'invalid'], ['', 'empty'], [`${secret} not json`, 'invalid'], [`["${secret}"]`, 'invalid']]) {
     const probe = copyProbe(t)
     assertSilent(run(probe, ['codex', 'Stop'], input))
     assert.equal(probe.lines()[0].input, state)
@@ -178,6 +195,54 @@ test('the real chain starts at the probe and leads to its parent', t => {
     assert.match(line.chain[0].path, /node/)
     assert.notEqual(line.chain[0].signature, 'unknown')
   }
+})
+
+test('a very large input leaves only its size', t => {
+  const probe = copyProbe(t)
+  assertSilent(run(probe, ['claude', 'PostToolUse'], JSON.stringify({ prompt: secret + 'x'.repeat(17 * 1024 * 1024) })))
+  assert.equal(probe.lines()[0].input, 'too large')
+  assert.deepEqual(probe.lines()[0].keys, [])
+})
+
+// On a Mac `comm` and `args` can contain a prompt, so the fake ps fails when the probe asks for them.
+const fakePs = 'case "$*" in *args*|*,comm*) exit 1;; esac\necho "$PPID 1 7 7 ttys003 node"\necho "1 0 1 0 ?? launchd"'
+
+test('on a Mac each process gets its signature, and lsof fills a missing path', t => {
+  const probe = copyProbe(t, {
+    '/bin/ps': fakePs,
+    '/usr/bin/codesign': '[ "$2" = +1 ] && { echo "+1: code object is not signed at all" >&2; exit 1; }\nprintf "Executable=/bin/node\\nIdentifier=node\\nTeamIdentifier=ABC\\n" >&2',
+    '/usr/sbin/lsof': 'printf "p1\\nftxt\\nn/sbin/launchd\\n"',
+  })
+  assertSilent(run(probe, ['claude', 'Stop'], '{}'))
+  const { chain } = probe.lines()[0]
+  assert.deepEqual(chain.map(row => [row.name, row.path, row.signature, row.identifier, row.team]), [
+    ['node', '/bin/node', 'signed', 'node', 'ABC'],
+    ['launchd', '/sbin/launchd', 'unsigned', null, null],
+  ])
+})
+
+test('a stuck tool cannot hold the provider', t => {
+  const stuck = "trap '' TERM\nsleep 20 >/dev/null 2>&1"
+  const cases = [
+    [{ '/bin/ps': stuck }, 0],
+    [{ '/bin/ps': fakePs, '/usr/bin/codesign': stuck }, 2],
+  ]
+  for (const [tools, length] of cases) {
+    const probe = copyProbe(t, tools)
+    const start = performance.now()
+    assertSilent(run(probe, ['claude', 'SessionEnd'], '{}'))
+    assert.ok(performance.now() - start < 3000)
+    const [line] = probe.lines()
+    assert.equal(line.chainState, 'stalled')
+    assert.equal(line.chain.length, length)
+    assert.equal(line.input, 'ok')
+  }
+})
+
+test('a failed ps is not an empty finding', t => {
+  const probe = copyProbe(t, { '/bin/ps': 'exit 1' })
+  assertSilent(run(probe, ['claude', 'Stop'], '{}'))
+  assert.equal(probe.lines()[0].chainState, 'failed')
 })
 
 // The columns are pid, ppid, pgid, tpgid, tty and ucomm.

@@ -23,7 +23,7 @@ const maxParents = 10
 
 const typeOf = value => (value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value)
 
-// A size in bytes exists only for text and containers. The size of `true` or of a number would give its value away.
+// Only text and containers get a size in bytes. The size of `true` or of a number would hint at its value.
 function describe(key, value) {
   const type = typeOf(value)
   if (type === 'string') return { key, type, bytes: Buffer.byteLength(value) }

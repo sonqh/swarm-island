@@ -18,6 +18,7 @@ Continue only if all of this is true:
 - The tests pass, and the second command prints nothing.
 - The chain goes from `node` through your shell to `Terminal`.
 - The device of the shell in the chain is the one that `tty` prints.
+- `chainState` is `ok`.
 - Each process has a path, and its `signature` is not `unknown`. A process of the system, such as `login`, may miss both.
 
 The parsers follow the documented output of `ps`, `codesign` and `lsof`. No comparison with a real Mac exists yet, so correct them here before the first turn.
@@ -47,7 +48,7 @@ const names = ['SessionStart', 'UserPromptSubmit', 'PermissionRequest', 'PreTool
   'PostToolUseFailure', 'SubagentStop', 'Stop', 'StopFailure', 'Interrupt', 'SessionEnd']
 const entry = name => ({
   ...(name === 'PreToolUse' && { matcher: 'AskUserQuestion|ExitPlanMode' }),
-  hooks: [{ type: 'command', command: `node "${probe}" claude ${name}`, ...(name.startsWith('PostToolUse') && { async: true }) }],
+  hooks: [{ type: 'command', command: `"${process.execPath}" "${probe}" claude ${name}`, ...(name.startsWith('PostToolUse') && { async: true }) }],
 })
 const hooks = Object.fromEntries(names.map(name => [name, [entry(name)]]))
 for (const project of projects) {
@@ -59,7 +60,9 @@ JS
 
 Start `claude` in `~/swarm-trial/a/website` and work through the table of the trial. Follow the record in a second tab with `tail -f Benchmarks/local/probe.jsonl`.
 
-For `prompt-visible`, add `--hold 30` to the command of `PermissionRequest`. The second line then has the `reason`: `finished` or a signal. A missing second line means that the provider killed the probe with `SIGKILL`.
+For `prompt-visible`, add `--hold 30` to the command of `PermissionRequest`. The second line then has the `reason`: `finished` or a signal. If no second line exists after 35 seconds, the provider probably killed the probe with `SIGKILL`.
+
+For `tool-delay-ms`, ask for the 20 small calls once with the hooks and once without them. For the second run, rename `settings.local.json` in one worktree and start a new session there. Rename it back after that.
 
 ## 4. Read a line
 
@@ -67,11 +70,13 @@ For `prompt-visible`, add `--hold 30` to the command of `PermissionRequest`. The
 - The size of `tool_name` tells the tools apart: `Bash` has 4 bytes, `Read` too, `ExitPlanMode` 12 and `AskUserQuestion` 15. For `parallel-tools`, use two tools with different sizes, such as `Bash` and `WebFetch`.
 - `chain` starts at the probe. A tool can start its hooks without a terminal, so read `tty`, `group` and `foreground` in the row of the provider.
 - `input` is `ok`, `empty`, `invalid`, `stalled` or `too large`.
+- `chainState` is `ok`, `failed` or `stalled`. The last two mean that a tool of macOS gave no answer in time. Do not count such a line as a finding about the provider.
 
 ## 5. Clean up, also after a stop
 
 1. End every session of the trial.
 2. Compare each copied file with its original, for example `diff ~/swarm-trial/before/settings.json ~/.claude/settings.json`. No output means no difference.
-3. Run `trash ~/swarm-trial` after the record is complete.
+3. Claude Code also keeps `~/.claude.json` with the state of each project. Expect entries for the trial folders there, and name them in the record. Do not copy or quote this file, because it holds account data.
+4. After the record is complete, delete `~/swarm-trial`. The copied settings in it can contain a token.
 
 For Codex, task 1.3 puts the same events in `.codex/hooks.json` of the project. Codex runs them only after you trust the project and the hooks. That trust can change `~/.codex/config.toml`, so compare this file too. Its documents allow at most 3 seconds for `Interrupt` and `SessionEnd`.

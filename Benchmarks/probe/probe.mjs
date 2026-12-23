@@ -12,13 +12,14 @@ import { chainOf, keysOf, parseExecutables, parseProcesses, parseSignature } fro
 
 const log = fileURLToPath(new URL('../local/probe.jsonl', import.meta.url))
 const maxInput = 16 * 1024 * 1024
-const inputLimitMs = 2000
-const toolLimitMs = 1000
+// Claude Code gives all hooks of `SessionEnd` 1.5 seconds together, and the provider waits for most other hooks.
+const deadlineMs = 1200
 
 const event = {
   kind: 'event', provider: '(invalid)', event: '(invalid)', at: new Date(performance.timeOrigin).toISOString(), pid: process.pid,
-  runMs: 0, input: 'stalled', inputBytes: 0, keys: [], chain: [],
+  runMs: 0, input: 'stalled', inputBytes: 0, keys: [], chainState: 'stalled', chain: [],
 }
+const children = new Set()
 let isWritten = false
 let holdStart = null
 
@@ -34,6 +35,8 @@ function append(row) {
 function writeEvent() {
   if (isWritten) return
   isWritten = true
+  // SIGKILL, because a stuck tool can ignore SIGTERM.
+  for (const child of children) child.kill('SIGKILL')
   event.runMs = Math.round(performance.now())
   append(event)
 }
@@ -58,14 +61,12 @@ function readArguments(args) {
 function readInput() {
   return new Promise(resolve => {
     const chunks = []
-    const limit = setTimeout(resolve, inputLimitMs, null)
-    const finish = value => { clearTimeout(limit); resolve(value) }
     process.stdin.on('data', chunk => {
       event.inputBytes += chunk.length
       if (event.inputBytes <= maxInput) chunks.push(chunk)
     })
-    process.stdin.on('end', () => finish(Buffer.concat(chunks).toString()))
-    process.stdin.on('error', () => finish(null))
+    process.stdin.on('end', () => resolve(Buffer.concat(chunks).toString()))
+    process.stdin.on('error', () => resolve(null))
   })
 }
 
@@ -87,14 +88,26 @@ function describeInput(text) {
 }
 
 const output = (command, ...args) => new Promise(resolve => {
-  execFile(command, args, { timeout: toolLimitMs, maxBuffer: maxInput }, (_, stdout, stderr) => resolve({ stdout, stderr }))
+  const child = execFile(command, args, { maxBuffer: maxInput }, (_, stdout, stderr) => {
+    children.delete(child)
+    resolve({ stdout, stderr })
+  })
+  children.add(child)
 })
 
 async function readChain() {
   const { stdout } = await output('/bin/ps', '-A', '-o', 'pid=,ppid=,pgid=,tpgid=,tty=,ucomm=')
   const chain = chainOf(parseProcesses(stdout), process.pid)
   event.chain = chain
-  if (process.platform !== 'darwin') return
+  if (chain.length === 0) {
+    event.chainState = 'failed'
+    return
+  }
+  if (process.platform === 'darwin') await addSignatures(chain)
+  event.chainState = 'ok'
+}
+
+async function addSignatures(chain) {
   const signatures = await Promise.all(chain.map(row => output('/usr/bin/codesign', '-dv', `+${row.pid}`)))
   const signed = chain.map((row, index) => ({ ...row, ...parseSignature(signatures[index].stderr, homedir()) }))
   event.chain = signed
@@ -109,7 +122,12 @@ process.on('uncaughtException', () => end('error'))
 for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(signal, () => end(signal))
 
 const holdSeconds = readArguments(process.argv.slice(2))
-await Promise.all([readInput().then(describeInput), readChain()])
+let deadline
+await Promise.race([
+  Promise.all([readInput().then(describeInput), readChain()]),
+  new Promise(resolve => { deadline = setTimeout(resolve, deadlineMs - performance.now()) }),
+])
+clearTimeout(deadline)
 writeEvent()
 if (holdSeconds === 0) end('finished')
 holdStart = performance.now()
