@@ -193,11 +193,11 @@ image shelf-drag
 hand up 750 90
 sleep 0.5
 image shelf-drag-up
-echo "DIAG front $(front)"; drive tree | grep -B12 -A12 'focused" : true'; drive key escape; echo "DIAG escape $?"; sleep 0.6; image shelf-drag-escape; echo "DIAG front $(front)"; drive doctor
+hand key 48; sleep 0.4; image shelf-drag-tab; echo "DIAG tab"; drive tree | grep -B6 -A6 'focused" : true'; hand key 53; sleep 0.8; echo "DIAG raw escape"; drive doctor; drive tree | grep -c AXButton
 check shelf-drag-front-app 'is_finder "$seen"' "front app while a Shelf file rested: $seen"
 close_island
 check shelf-drag-keys finder_hears "Finder after the drag of a Shelf file"
-echo "DIAG heard $heard front $(front)"; image shelf-drag-heard
+echo "DIAG heard $heard"
 
 screen Shelf
 press "$me" "alpha.txt,*"
