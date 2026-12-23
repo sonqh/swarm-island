@@ -30,6 +30,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | The new rule `stop-test` also refused `stop()` in a protocol, which change 005 needs | PR 12 | test | `scripts/lint-rules.test.mjs` |
 | A test took the first running app as the other app. That was the lock screen, and closing the window really activated it. | PR 10 | test | `Tests/SwarmIslandAppTests/SettingsTests.swift` checks that the lock screen never gets the keyboard back |
 | Each commit with only failing tests turned the hosted Mac red, so the owner got an email for each planned failure | 003/3.2, 004/1.1, 004/1.2, 004/2.1, 004/2.2 | test | `scripts/expect-red.sh`, for a commit that starts with `red: ` |
+| A privacy test used a cut JSON text, but the error of Node quotes the input only for other broken text. So a leak of the error passed. | 007/1.1 | test | `Benchmarks/probe/probe.test.mjs` |
 
 ## How to read a row
 
