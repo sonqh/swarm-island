@@ -44,10 +44,10 @@ The owner can also start it on GitHub: Actions, Try the app on a hosted Mac, Run
 A pass is evidence from a virtual Mac. It does not close a task that needs the Mac of the owner, for these reasons:
 
 - The island hangs below the menu bar there, so nothing shows how it looks or opens at the notch.
-- A file that rests on the island never made the app active there. The checks `hold-3s` and `shelf-drag` passed even without the fix, so they prove nothing about it.
+- A file that rests on the island never made the app active there. The checks `hold-3s` and `shelf-drag` passed even without `FrontApp.swift` at work, so they prove nothing about it.
 - Sleep, AirDrop to another device, Mail and accounts are not part of the trial.
 
-Before you trust a new check, take the feature or the fix out once and see the check fail.
+Before you trust a new check, remove the code that it covers once and see the check fail.
 
 ## How much freedom
 
