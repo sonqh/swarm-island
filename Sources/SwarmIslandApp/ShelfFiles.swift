@@ -33,7 +33,8 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate,
     /// The front app when the picker opened.
     private var pickerApp: NSRunningApplication?
     /// True from the choice of a service to its end. AirDrop shows a window of this app in that time.
-    private(set) var isSharing = false
+    var isSharing: Bool { service != nil }
+    private var service: NSSharingService?
     /// Counts the openings of the Shelf screen. A late answer belongs to its own visit only.
     private var visit = 0
     private var isStopped = false
@@ -69,12 +70,14 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate,
         guard !isStopped, !store.state.awaitingSystemPrompt else { return }
         store.send(.promptOpened)
         frontApp.remember()
+        // Settings can be the window that the user works in.
+        let wasActive = frontApp.isActive()
         Task { [weak self] in
             guard let self else { return }
             let urls = if let chooseURLs { await chooseURLs() } else { await chooseInPanel() }
             guard !isStopped else { return }
             // The panel can still have made this app active.
-            frontApp.giveBack()
+            if !wasActive { frontApp.giveBack() }
             if !urls.isEmpty { dropTarget.add(urls) }
             store.send(.promptClosed(returnsKeyboard: true))
         }
@@ -109,7 +112,8 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate,
         _ sharingServicePicker: NSSharingServicePicker, didChoose service: NSSharingService?
     ) {
         picker = nil
-        isSharing = service != nil
+        // A second picker without a choice does not end the first service.
+        if let service { self.service = service }
         let isSameApp = frontApp.current() == pickerApp
         store.send(.promptClosed(returnsKeyboard: service == nil && isSameApp))
     }
@@ -120,13 +124,21 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate,
         self
     }
 
-    func sharingService(_ sharingService: NSSharingService, didShareItems items: [Any]) { isSharing = false }
+    func sharingService(_ sharingService: NSSharingService, didShareItems items: [Any]) {
+        sharingEnded(sharingService)
+    }
 
     /// Also when the user cancels.
     func sharingService(
         _ sharingService: NSSharingService, didFailToShareItems items: [Any], error: any Error
     ) {
-        isSharing = false
+        sharingEnded(sharingService)
+    }
+
+    private func sharingEnded(_ ended: NSSharingService) {
+        guard ended === service else { return }
+        service = nil
+        frontApp.returnUnlessNeeded()
     }
 
     /// The picker shows a title and an icon above the services. In Private mode they are the general ones. The

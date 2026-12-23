@@ -430,43 +430,93 @@ extension WindowTests {
 extension WindowTests {
     @MainActor @Suite(.serialized)
     struct ActivationTests {
+        private let harness: Harness
+        private var app: AppDelegate { harness.app }
+
+        init() throws {
+            harness = try Harness()
+            app.activation.isActive = { false }
+            let other = NSWorkspace.shared.runningApplications.first {
+                $0 != .current && $0.bundleIdentifier != "com.apple.loginwindow"
+            }
+            activated(try #require(other))
+        }
+
+        /// How often the other app gets the front place when macOS makes this app active.
+        private func returns() -> Int {
+            var count = 0
+            app.activation.activate = { _ in count += 1 }
+            harness.notifications.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+            return count
+        }
+
         // A file that rests on the island for a second makes this app active, on macOS 27.0.1.
         // Covers: REQ-SHELF-002, REQ-UI-006
-        @Test func onlySettingsAndAPromptKeepTheFrontPlace() throws {
-            let harness = try Harness()
+        @Test func onlySettingsKeepsTheFrontPlace() {
             defer { harness.stop() }
-            let app = harness.app
-            var count = 0
-            app.activation.isActive = { false }
-            app.activation.activate = { _ in count += 1 }
-            activated(try #require(NSWorkspace.shared.runningApplications.first { $0 != .current }))
-            func becomeActive() {
-                harness.notifications.post(name: NSApplication.didBecomeActiveNotification, object: nil)
-            }
+            #expect(returns() == 1)
 
-            becomeActive()
-            #expect(count == 1)
+            app.settingsWindow.show()
+            #expect(returns() == 0)
 
-            // The window of AirDrop belongs to this app.
+            // Settings is open behind the app of the user, and the user drags a file.
+            app.store.send(.dragEntered(files: 1))
+            #expect(returns() == 1)
+        }
+
+        // Covers: REQ-SHELF-004, REQ-UI-006
+        @Test func aPromptKeepsTheFrontPlaceUntilItCloses() {
+            defer { harness.stop() }
+            app.menuBarItem.click(nil)
+            app.store.send(.promptOpened)
+            #expect(returns() == 0)
+
+            app.store.send(.promptClosed(returnsKeyboard: true))
+            #expect(returns() == 1)
+        }
+
+        // Covers: REQ-SHELF-004, REQ-UI-006
+        @Test(arguments: [true, false])
+        func theWindowOfAServiceKeepsTheFrontPlaceUntilItEnds(isShared: Bool) {
+            defer { harness.stop() }
             let service = NSSharingService(title: "Test", image: NSImage(), alternateImage: nil) {}
             let picker = NSSharingServicePicker(items: [])
             let files = app.presenter.shelfFiles
             files.sharingServicePicker(picker, didChoose: service)
-            becomeActive()
-            #expect(count == 1)
-            files.sharingService(service, didShareItems: [])
-            becomeActive()
-            #expect(count == 2)
-            count = 1
+            files.sharingServicePicker(picker, didChoose: nil)
+            #expect(returns() == 0)
 
-            app.settingsWindow.show()
-            becomeActive()
+            var count = 0
+            app.activation.activate = { _ in count += 1 }
+            app.activation.isActive = { true }
+            if isShared {
+                files.sharingService(service, didShareItems: [])
+            } else {
+                files.sharingService(service, didFailToShareItems: [], error: CocoaError(.userCancelled))
+            }
             #expect(count == 1)
 
-            // Settings is open behind the app of the user, and the user drags a file.
-            app.store.send(.dragEntered(files: 1))
-            becomeActive()
-            #expect(count == 2)
+            app.activation.isActive = { false }
+            #expect(returns() == 1)
+        }
+
+        // Covers: REQ-SHELF-001, REQ-UI-006
+        @Test(arguments: [true, false])
+        func theOpenPanelGivesBackOnlyWhatItTook(wasActive: Bool) async {
+            defer { harness.stop() }
+            var count = 0
+            app.activation.activate = { _ in count += 1 }
+            app.activation.isActive = { wasActive }
+            app.menuBarItem.click(nil)
+            app.presenter.shelfFiles.chooseURLs = { [app] in
+                app.activation.isActive = { true }
+                return []
+            }
+
+            app.presenter.shelfFiles.choose()
+            await wait { !app.store.state.awaitingSystemPrompt }
+
+            #expect(count == (wasActive ? 0 : 1))
         }
     }
 }

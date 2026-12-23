@@ -47,6 +47,11 @@ final class FrontApp: NSObject {
         activate(app)
     }
 
+    /// macOS leaves an app without windows active, and then nobody would hear the keys.
+    func returnUnlessNeeded() {
+        if !keepsActivation() { giveBack() }
+    }
+
     @objc private func appActivated(_ notification: Notification) {
         remember(notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
     }
@@ -55,7 +60,7 @@ final class FrontApp: NSObject {
         guard !keepsActivation(), let app else { return }
         // `isActive` can still have its old value here, so the check comes one turn later.
         activate(app)
-        Task { if !centers.isEmpty, !keepsActivation() { giveBack() } }
+        Task { if !centers.isEmpty { returnUnlessNeeded() } }
     }
 
     private func remember(_ app: NSRunningApplication?) {
