@@ -107,7 +107,8 @@ finder_hears() {
     osascript -e 'tell application "Finder" to select file "beta.txt" of folder "Trial" of home' >/dev/null
     hand key 2
     sleep 1
-    [ "$(osascript -e 'tell application "Finder" to get name of item 1 of (get selection)')" = delta.txt ]
+    heard=$(osascript -e 'tell application "Finder" to get name of item 1 of (get selection)')
+    [ "$heard" = delta.txt ]
 }
 is_finder() { [ "$1" = com.apple.finder ]; }
 start_app() {
@@ -191,9 +192,12 @@ seen=$(front)
 image shelf-drag
 hand up 750 90
 sleep 0.5
+image shelf-drag-up
+echo "DIAG front $(front)"; drive tree | grep -B12 -A12 'focused" : true'; drive key escape; echo "DIAG escape $?"; sleep 0.6; image shelf-drag-escape; echo "DIAG front $(front)"; drive doctor
 check shelf-drag-front-app 'is_finder "$seen"' "front app while a Shelf file rested: $seen"
 close_island
 check shelf-drag-keys finder_hears "Finder after the drag of a Shelf file"
+echo "DIAG heard $heard front $(front)"; image shelf-drag-heard
 
 screen Shelf
 press "$me" "alpha.txt,*"
@@ -242,7 +246,9 @@ sleep 0.8
 image custom-escape
 check custom-escape-focus 'drive tree | grep -A12 "\"focused\" : true" | grep -q "min\"\|Custom"' "focus: $(drive tree | grep -A12 '"focused" : true' | grep '"label"' | tr -d '\n')"
 press "$me" "Custom…"
-for _ in 1 2 3; do press "$me" "Decrease by 5 minutes"; done
+hand key 0 command # Select all, then 1.
+hand key 18
+sleep 0.3
 press "$me" "Start 1 min"
 started=$SECONDS
 
