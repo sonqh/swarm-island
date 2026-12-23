@@ -128,7 +128,7 @@ struct IslandView: View {
             let shown = drawn ?? state
             if case .open(let screen) = shown.presentation {
                 switch screen {
-                case .home, .today, .timer: ScreenFocusScope { open(screen, shown) }.id(screen)
+                case .home, .today: ScreenFocusScope { open(screen, shown) }.id(screen)
                 default: open(screen, shown)
                 }
             }

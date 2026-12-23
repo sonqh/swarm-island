@@ -54,7 +54,7 @@ struct TimerView: View {
         let isPaused = if case .paused = timer.phase { true } else { false }
         return HStack(spacing: Layout.buttonSpacing) {
             // One button for both, so that it keeps the keyboard.
-            IslandButton(isPaused ? "Resume" : "Pause", look: .primary, takesFocus: true, catchesFocus: true) {
+            IslandButton(isPaused ? "Resume" : "Pause", look: .primary, takesFocus: true) {
                 send(.timer(isPaused ? .resume : .pause))
             }
             Spacer(minLength: 0)
@@ -70,7 +70,7 @@ struct TimerView: View {
     }
 
     @ViewBuilder private var presetButtons: some View {
-        IslandButton(look: .primary, isLarge: true, takesFocus: true, catchesFocus: true) {
+        IslandButton(look: .primary, isLarge: true, takesFocus: true) {
             send(.timer(.start(.focus, minutes: 25)))
         } label: {
             Label("Focus · 25 min", systemImage: "timer")
@@ -124,16 +124,11 @@ struct FinishedTimerRow: View {
             }
         } actions: {
             if timer.kind == .focus {
-                IslandButton(
-                    "Start break", look: .primary, takesFocus: takesFocus, catchesFocus: takesFocus
-                ) {
+                IslandButton("Start break", look: .primary, takesFocus: takesFocus) {
                     send(.timer(.start(.breakTime, minutes: 5)))
                 }
             }
-            IslandButton(
-                "Dismiss", takesFocus: takesFocus && timer.kind != .focus,
-                catchesFocus: takesFocus && timer.kind != .focus
-            ) {
+            IslandButton("Dismiss", takesFocus: takesFocus && timer.kind != .focus) {
                 send(.timer(.dismiss))
             }
         }
