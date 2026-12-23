@@ -4,7 +4,7 @@
 //
 // Usage: swift Benchmarks/hand.swift <command>
 //   tree <app>             Print role, frame, label and value of each element
-//   at <app> <text>        Print the center of the first element with this label or value
+//   at <app> <text>        Print the center of the first element with this label or value. "name*" fits a start
 //   click <x> <y>          Click there
 //   menu <x> <y>           Click there with the right button
 //   down <x> <y>           Press the button and keep it
@@ -137,9 +137,10 @@ case ("tree", 2, _):
     }
 case ("at", 3, _):
     let text = arguments[2]
+    let fits: (String) -> Bool = text.hasSuffix("*") ? { $0.hasPrefix(text.dropLast()) } : { $0 == text }
     guard
         let found = elements(of: arguments[1]).first(where: {
-            ($0.label == text || $0.value == text) && !$0.frame.isEmpty
+            (fits($0.label) || fits($0.value)) && !$0.frame.isEmpty
         })
     else { stop(1, "no element \"\(text)\" in \(arguments[1])") }
     print(Int(found.frame.midX), Int(found.frame.midY))

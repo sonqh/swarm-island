@@ -1,37 +1,286 @@
 #!/bin/bash
-# Probe 2
+# Uses the real app on a hosted Mac: real pointer and key events, made-up files and a made-up calendar.
+# It answers questions of macOS and changes settings, so it refuses to run on the Mac of a person.
+# Usage: bash scripts/app-trial.sh   After bash scripts/app.sh, from .github/workflows/app-trial.yml
+# Each check prints `CHECK <key> <Pass|Fail> <what was seen>`. Exit 1 if one failed.
+# A cloud session cannot download the images, so the log has them too, in lines that start with IMAGE.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-[ "${GITHUB_ACTIONS:-}" = true ] || { echo "only for a hosted Mac" >&2; exit 2; }
-out=$(mktemp -d)
-image() { sips -s format jpeg -s formatOptions 70 "$1" --out "$1.jpg" >/dev/null && base64 -i "$1.jpg" | fold -w 4000 | sed "s/^/IMAGE $(basename "$1") /"; }
-screen() { screencapture -x "$out/$1.png" && image "$out/$1.png"; }
-try() { echo "--- $*"; "$@" 2>&1; echo "exit $?"; }
-drive=$out/drive; hand=$out/hand; me=io.github.sonqh.SwarmIsland
-swiftc Benchmarks/drive.swift -o "$drive" & swiftc Benchmarks/hand.swift -o "$hand" & wait
-press() { echo "--- press $1 / $2"; local p; p=$("$hand" at "$1" "$2") && "$hand" click $p && echo "at $p"; }
-mkdir "$HOME/Trial"; echo alpha > "$HOME/Trial/alpha.txt"; echo beta > "$HOME/Trial/beta.txt"
-open dist/SwarmIsland.app; sleep 2
-: > "$out/note.txt"; open -a TextEdit "$out/note.txt"; sleep 3
-"$drive" type "a"; "$drive" type "b"
-osascript -e 'tell application "Finder"' -e 'set w to make new Finder window to (POSIX file "'$HOME'/Trial" as alias)' -e 'set current view of w to list view' -e 'set bounds of w to {60, 420, 560, 700}' -e 'end tell'
-sleep 2; screen finder; try "$hand" tree com.apple.finder
-osascript -e 'tell application "TextEdit" to activate'; open -a TextEdit; sleep 1
-try "$hand" front
-# drag a file while the shortcut opens the island
-p=$("$hand" at com.apple.finder alpha.txt); echo "alpha at $p"
-"$hand" down $p; sleep 0.3; "$hand" move 500 300; sleep 0.3
-"$drive" key shortcut; sleep 1; screen drag-home; try "$drive" doctor
-"$hand" move 750 100; sleep 1.5; screen drag-over; try "$hand" front
-"$hand" up 750 100; sleep 0.5; screen dropped; try "$hand" front; try "$drive" type "c"; sleep 3
-"$drive" key shortcut; sleep 1; try "$hand" tree $me; screen home2
-press $me "Shelf, 1 file" || press $me Shelf; sleep 1; try "$hand" tree $me; screen shelf
-"$drive" key escape; sleep 1
-"$drive" key shortcut; sleep 1; press $me "Timer, Off" || press $me Timer; sleep 1; try "$hand" tree $me; screen timer
-press $me "Custom…"; sleep 1; try "$hand" tree $me
-"$drive" key escape; sleep 1
-p=$("$hand" at $me SwarmIsland); "$hand" menu $p; sleep 1; screen menu; try "$hand" tree $me
-"$hand" key 53; sleep 1
-osascript -e 'with timeout of 40 seconds' -e 'tell application "Calendar" to make new calendar with properties {name:"Trial"}' -e 'end timeout' 2>&1 & 
-sleep 4; press any Allow; wait; sleep 2; screen calendar-app; try "$hand" tree com.apple.iCal | head -40
-osascript -e 'tell application "Calendar" to get name of calendars' 2>&1
+if [ "${GITHUB_ACTIONS:-}" != true ]; then
+    echo "error: only for a hosted Mac. On your Mac, use the skill verify-app." >&2
+    exit 2
+fi
+
+me=io.github.sonqh.SwarmIsland
+images=.build/trial
+work=$(mktemp -d)
+files=$HOME/Trial
+pasted=$HOME/Pasted
+results=$work/results
+mkdir -p "$images" "$files" "$pasted"
+touch "$results"
+
+swiftc Benchmarks/drive.swift -o "$work/drive" &
+first=$!
+swiftc Benchmarks/hand.swift -o "$work/hand" || exit 1
+wait "$first" || exit 1
+# `drive` looks for the app beside its own source file, so the place of the program does not matter.
+drive() { "$work/drive" "$@"; }
+hand() { "$work/hand" "$@"; }
+
+# MARK: Helpers
+
+check() { # key, command that decides, what was seen
+    local result=Fail
+    if eval "$2"; then result=Pass; fi
+    echo "CHECK $1 $result $3" | tee -a "$results"
+}
+image() {
+    screencapture -x "$images/$1.png"
+    sips -s format jpeg -s formatOptions 60 "$images/$1.png" --out "$work/$1.jpg" >/dev/null
+    base64 -i "$work/$1.jpg" | fold -w 4000 | sed "s/^/IMAGE $1 /"
+}
+press() { # app, text
+    local point
+    point=$(hand at "$1" "$2") || return 1
+    # shellcheck disable=SC2086
+    hand click $point
+    sleep 0.8
+}
+panel() { drive doctor | grep -q ' panel ('; }
+close_island() {
+    for _ in 1 2 3 4; do
+        drive key escape 2>/dev/null || break
+        sleep 0.6
+    done
+}
+home() {
+    close_island
+    drive key shortcut
+    sleep 0.8
+}
+screen() { home && press "$me" "$1*"; }
+texts() { hand tree "$me"; }
+shows() { texts | grep -qF -- "$1"; }
+front() { hand front; }
+# The keys reach the editor. Only the real text field proves it.
+types() { drive type "$1" >/dev/null; }
+private_mode() {
+    close_island
+    # shellcheck disable=SC2046
+    hand menu $(hand at "$me" SwarmIsland)
+    sleep 0.8
+    press "$me" "Private mode"
+}
+# The closed island is not on this screen, because it has no camera housing. So the shortcut opens it
+# during the drag, and the file comes from a window behind the editor.
+drag_to_island() { # file name
+    local point
+    point=$(hand at com.apple.finder "$1") || return 1
+    # shellcheck disable=SC2086
+    hand down $point
+    sleep 0.3
+    hand move 700 600
+    drive key shortcut
+    sleep 0.8
+    hand move 750 90
+}
+start_app() {
+    open dist/SwarmIsland.app
+    sleep 2
+}
+
+# MARK: Prepare
+
+for name in alpha beta gamma delta; do echo "$name" >"$files/$name.txt"; done
+before=$(cat "$files"/*.txt | shasum)
+for key in NSAutomaticCapitalizationEnabled NSAutomaticSpellingCorrectionEnabled NSAutomaticTextCompletionEnabled; do
+    defaults write -g "$key" -bool false
+done
+osascript >/dev/null <<SCRIPT
+tell application "Finder"
+    set shown to make new Finder window to (POSIX file "$files" as alias)
+    set toolbar visible of shown to false
+    set current view of shown to list view
+    set bounds of shown to {520, 520, 1000, 690}
+end tell
+SCRIPT
+start_app
+touch "$work/note.txt"
+open -a TextEdit "$work/note.txt"
+sleep 3
+image ready
+
+# MARK: Keyboard and files
+
+drive type "begin " >/dev/null
+home
+image home
+close_island
+check keys-return 'types end' "after the shortcut and Escape, front app $(front)"
+
+drag_to_island alpha.txt
+image drag-over
+hand up 750 90
+sleep 0.8
+check drop-front-app '[ "$(front)" = com.apple.TextEdit ]' "front app after the drop: $(front)"
+image dropped
+close_island
+check drop-keys 'types drop' "the editor after a drop and Escape"
+home
+check drop-from-finder 'shows "1 file"' "Shelf: $(texts | grep -o 'Shelf.*' | head -1)"
+
+close_island
+drag_to_island beta.txt
+sleep 3
+image drag-hold
+during=$(front)
+hand move 700 660
+hand up 700 660
+sleep 0.8
+close_island
+check hold-3s-front-app '[ "$during" = com.apple.TextEdit ]' "front app while the file rested: $during"
+check hold-3s-keys 'types hold' "the editor after 3 s without a drop"
+home
+check hold-adds-nothing 'shows "1 file"' "Shelf: $(texts | grep -o 'Shelf.*' | head -1)"
+
+close_island
+osascript -e 'tell application "Finder" to select {file "gamma.txt", file "delta.txt"} of folder "Trial" of home' >/dev/null
+sleep 0.5
+drag_to_island gamma.txt
+hand up 750 90
+sleep 0.8
+screen Shelf
+check drop-two 'shows gamma.txt && shows delta.txt && shows alpha.txt' "$(texts | grep -c '\.txt,') rows on Shelf"
+image shelf
+texts
+
+# MARK: Use the files
+
+point=$(hand at "$me" "alpha.txt,*")
+read -r _ row <<<"$point"
+icon=$(texts | grep -F 'alpha.txt,' | head -1 | sed 's/.*\[\([0-9]*\) .*/\1/')
+hand down $((icon + 45)) "$row"
+sleep 0.4
+hand move 750 90
+sleep 2
+during=$(front)
+image shelf-drag
+hand up 750 90
+sleep 0.5
+check shelf-drag-front-app '[ "$during" = com.apple.TextEdit ]' "front app while a Shelf file rested: $during"
+close_island
+check shelf-drag-keys 'types shelf' "the editor after the drag of a Shelf file"
+
+screen Shelf
+texts | grep -q 'alpha' && press "$me" "Copy"
+image copied
+close_island
+osascript -e 'tell application "Finder"' -e 'activate' -e "open (POSIX file \"$pasted\" as alias)" -e 'end tell' >/dev/null
+sleep 1
+hand key 9 command
+sleep 2
+check paste-in-finder '[ -n "$(ls "$pasted")" ]' "pasted: $(ls "$pasted" | tr '\n' ' ')"
+check originals-unchanged '[ "$(cat "$files"/*.txt | shasum)" = "$before" ]' "$(ls "$files" | wc -l | tr -d ' ') originals"
+osascript -e 'tell application "Finder" to close front window' >/dev/null
+open -a TextEdit
+sleep 1
+
+private_mode
+screen Shelf
+image shelf-private
+check private-shelf '! shows .txt' "$(texts | grep -c ' file,') general names"
+press "$me" "Share…"
+sleep 2
+image share-private
+hand tree any | grep -v 'Finder\|TextEdit' | head -80
+hand key 53
+sleep 0.5
+private_mode
+
+# MARK: Timer
+
+screen Timer
+press "$me" "Focus · 25 min"
+sleep 3
+press "$me" Pause
+paused=$(texts | grep -oE '2[0-9]:[0-9]{2}|0:[0-9]{2}' | head -1)
+image paused
+sleep 3
+later=$(texts | grep -oE '2[0-9]:[0-9]{2}|0:[0-9]{2}' | head -1)
+check pause-shows-rest '[[ "$paused" == 24:5* && "$paused" == "$later" ]]' "paused at $paused, 3 s later $later"
+press "$me" "End timer"
+press "$me" "Custom…"
+drive key escape
+sleep 0.8
+image custom-escape
+check custom-escape-focus 'drive tree | grep -A12 "\"focused\" : true" | grep -q "min\"\|Custom"' "focus: $(drive tree | grep -A12 '"focused" : true' | grep '"label"' | tr -d '\n')"
+texts
+
+# MARK: Calendar
+
+home
+press "$me" "Show meetings"
+sleep 2
+image calendar-question
+press any "Don’t Allow" || press any "Don't Allow"
+sleep 1
+image calendar-refused
+check calendar-refuse 'shows "Calendar access is off"' "Home after Don't Allow"
+pkill -TERM -x SwarmIsland
+sleep 1
+tccutil reset Calendar "$me"
+
+# macOS asks up to three times whether this script may use the Calendar app.
+calendar() { osascript -e 'with timeout of 40 seconds' -e 'tell application "Calendar"' "$@" -e 'end tell' -e 'end timeout'; }
+calendar -e 'make new calendar with properties {name:"Trial"}' &
+maker=$!
+for _ in 1 2 3 4 5 6; do
+    sleep 2
+    press any "Allow Full Access" || press any "Allow"
+    kill -0 "$maker" 2>/dev/null || break
+done 2>/dev/null
+wait "$maker"
+echo "calendar made with status $?"
+calendar -e 'set begin to (current date) + 20 * minutes' \
+    -e 'tell calendar "Trial" to make new event with properties {summary:"Secret plan", location:"Hidden room", start date:begin, end date:begin + 30 * minutes, url:"https://zoom.us/j/0"}'
+image calendar-app
+start_app
+open -a TextEdit
+sleep 1
+home
+press "$me" "Show meetings"
+sleep 2
+image calendar-question-2
+press any "Allow Full Access"
+sleep 2
+image calendar-allowed
+check calendar-allow 'shows "Secret plan"' "$(texts | grep -m1 'Secret plan')"
+texts
+old=$(texts | grep -m1 'Secret plan')
+calendar -e 'tell calendar "Trial"' -e 'set found to first event whose summary is "Secret plan"' \
+    -e 'set end date of found to (current date) + 90 * minutes' -e 'set start date of found to (current date) + 50 * minutes' -e 'end tell'
+sleep 3
+home
+new=$(texts | grep -m1 'Secret plan')
+check moved-meeting '[ -n "$new" ] && [ "$new" != "$old" ]' "$old -> $new"
+private_mode
+home
+image meeting-private
+check private-meeting '! shows Secret && ! shows Hidden && shows "Join Meeting"' "$(texts | grep -m1 Join)"
+press "$me" "Join Meeting"
+sleep 4
+image joined
+address=$(osascript -e 'with timeout of 10 seconds' -e 'tell application "Safari" to get URL of front document' -e 'end timeout' 2>&1)
+check join-opens-link '[[ "$address" == *zoom* ]]' "front app $(front), address $address"
+
+# MARK: Result
+
+{
+    echo "| Key | Result | Seen |"
+    echo "| --- | --- | --- |"
+    sed -E 's/^CHECK ([^ ]+) (Pass|Fail) (.*)$/\1\t\2\t\3/' "$results" | tr '|' '/' | awk -F '\t' '{ print "| `" $1 "` | " $2 " | " $3 " |" }'
+} >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+failed=$(grep -cE '^CHECK [^ ]+ Fail' "$results")
+echo "$(wc -l <"$results" | tr -d ' ') checks, $failed failed"
+[ "$failed" -eq 0 ]
