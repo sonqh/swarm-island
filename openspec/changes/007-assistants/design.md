@@ -14,7 +14,7 @@ Claude Code and Codex start a command for each hook event and pass JSON on stand
 
 ## Decisions
 
-- D1 **Provider process.** `Sources/SwarmIslandAgents/ProviderProcess.swift`. Read the peer of the socket with `getpeereid` and refuse another user. Read its process ID with `getsockopt(SOL_LOCAL, LOCAL_PEERPID)`. Follow at most 10 parents with `sysctl(KERN_PROC, KERN_PROC_PID)`, which gives the parent, the start time, the terminal device and the two process groups that D10 compares. Do this before the reply, because the helper lives only until then. A parent matches a provider if its code signature has the team and the identifier from the trial, checked with `SecCodeCopyGuestWithAttributes` and `SecCodeCheckValidity`. If the trial finds an unsigned install through Node, match the path of the script argument from `KERN_PROCARGS2`. The process ID and the start time together identify the process. Any program of the same user can still copy this, so a match never allows control. Refs: REQ-SES-004, REQ-INT-003
+- D1 **Provider process.** `Sources/SwarmIslandAgents/ProviderProcessReader.swift` has the lookup, and the value below is in Core (D19). Read the peer of the socket with `getpeereid` and refuse another user. Read its process ID with `getsockopt(SOL_LOCAL, LOCAL_PEERPID)`. Follow at most 10 parents with `sysctl(KERN_PROC, KERN_PROC_PID)`, which gives the parent, the start time, the terminal device and the two process groups that D10 compares. Do this before the reply, because the helper lives only until then. A parent matches a provider if its code signature has the team and the identifier from the trial, checked with `SecCodeCopyGuestWithAttributes` and `SecCodeCheckValidity`. If the trial finds an unsigned install through Node, match the path of the script argument from `KERN_PROCARGS2`. The process ID and the start time together identify the process. Any program of the same user can still copy this, so a match never allows control. Refs: REQ-SES-004, REQ-INT-003
   ```swift
   public struct ProviderProcess: Equatable, Sendable {
       public var pid: pid_t
@@ -24,7 +24,7 @@ Claude Code and Codex start a command for each hook event and pass JSON on stand
       public var hostAppPID: pid_t?    // nearest parent that is a running GUI app
   }
   ```
-- D2 **Frame.** `Sources/SwarmIslandAgents/HookFrame.swift`. The helper sends four bytes with the length in network order, then one JSON object of at most 16384 bytes. The reply is one byte: `0` accepted, `1` refused, `2` busy, `3` invalid. Reject an unknown version, a missing field, a field that is too long and extra bytes. Ignore an unknown key. Project is the last component of `cwd`. The full path never leaves the helper. Refs: REQ-SES-003, REQ-RES-002
+- D2 **Frame.** `Sources/SwarmIslandAgents/HookFrameCoder.swift` reads and writes the bytes, and the value below is in Core (D19). The helper sends four bytes with the length in network order, then one JSON object of at most 16384 bytes. The reply is one byte: `0` accepted, `1` refused, `2` busy, `3` invalid. Reject an unknown version, a missing field, a field that is too long and extra bytes. Ignore an unknown key. Project is the last component of `cwd`. The full path never leaves the helper. Refs: REQ-SES-003, REQ-RES-002
   ```swift
   public struct HookFrame: Codable, Equatable, Sendable {
       public enum Kind: String, Codable, Sendable {
@@ -60,7 +60,7 @@ Claude Code and Codex start a command for each hook event and pass JSON on stand
   | `Interrupt` | `interrupted` | none |
   | `SessionEnd` | `sessionEnded` | none |
   `PostToolUse` starts one helper for each tool call. Without it, a request that the user allowed stays open until the end of the turn. Register it with `"async": true`, so that the tool does not wait. If the trial measures more than 50 ms of delay, stop and ask the owner.
-- D4 **Helper.** `Sources/SwarmIslandHook/main.swift` gets the provider and the event as arguments. Read at most 1 MiB from standard input. Use one deadline of 250 ms from the start for the whole run. Map, cut the excerpt at a character boundary, connect, send, wait for the reply and exit with code 0. Print nothing in any case. The consent is one file, `consent.json`, beside the socket. If it is missing, send no text. Link only Foundation and SwarmIslandAgents. Refs: REQ-SES-003
+- D4 **Helper.** `Sources/SwarmIslandHook/main.swift` gets the provider and the event as arguments. Read at most 1 MiB from standard input. Use one deadline of 250 ms from the start for the whole run. Map, cut the excerpt at a character boundary, connect, send, wait for the reply and exit with code 0. Print nothing in any case. The consent is one file, `consent.json`, beside the socket. If it is missing, send no text. Link only Foundation, SwarmIslandAgents and the Core that it imports. Refs: REQ-SES-003
 - D5 **Socket.** `Sources/SwarmIslandAgents/HookServer.swift` listens on `~/Library/Application Support/SwarmIsland/run/hook.sock`. The folder has the mode 0700 and the socket 0600. Refuse to start if the folder is a link or belongs to another user. Remove a socket file only after a connection to it fails, because another copy of the app may run. Accept with a `DispatchSource`. Hold at most 16 connections, each with its deadline of 250 ms from the acceptance. Send the frames to the store through an `AsyncStream` with `.bufferingOldest(128)`. A dropped element gives the reply `2`. Start the server only while at least one provider is connected. Refs: REQ-RES-004, REQ-RES-002
 - D6 **Tasks in the store.** `Sources/SwarmIslandCore/Sessions.swift` adds `state.sessions` to the one store of change 003. There is no second actor, because one human makes a few events per second and [ADR-008](../../../decisions/ADR-008-everyday-first.md) keeps one state owner. Refs: REQ-SES-001, REQ-SES-002, REQ-RES-002
   ```swift
@@ -102,7 +102,7 @@ Claude Code and Codex start a command for each hook event and pass JSON on stand
   | `sessionEnded` | close all requests, phase `ended`. Remove the row unless its result is unread |
   A second `turnFinished` in the phase `finished` changes nothing. A `DispatchSource` of the type process exit watches each provider process and sends `sessionEnded` for its sessions. If the host app of the session is the active app, show no message for a result, because the user probably sees it. The marker still changes.
 - D8 **Closing by connection.** The trial tests if a waiting `PermissionRequest` helper gets a signal when the user answers in the terminal. If it does, a later change can close the request at that moment. Do not build it here, because the helper would have to live longer than 250 ms and REQ-SES-003 forbids that. Refs: REQ-SES-005
-- D9 **Route.** `Sources/SwarmIslandAgents/Route.swift` picks the first row that applies. The label comes from the route. Refs: REQ-INT-003, REQ-INT-005
+- D9 **Route.** `Sources/SwarmIslandCore/Route.swift` picks the first row that applies. The label comes from the route. Refs: REQ-INT-003, REQ-INT-005
   | Condition | Route | Button |
   | --- | --- | --- |
   | a parent is a tmux server | `tmux(pane tty)` | Open terminal |
@@ -119,6 +119,27 @@ Claude Code and Codex start a command for each hook event and pass JSON on stand
 - D16 **List.** `AssistantsView.swift` freezes the groups and the order at opening, as D2 of change 004 does for Next. Arrows move the selection, Return runs the button of the row. A session that arrived later is in the group "New since you opened this list" at the end. A row that changed its group stays in its place with the new text. "How to find it" opens a notice below the row. A result becomes read after 1 second fully in view. Use one deadline for this, set when the row appears. Refs: REQ-UI-002, REQ-UI-004
 - D17 **Settings file.** `Sources/SwarmIslandAgents/HookSettings.swift` edits `~/.claude/settings.json` and `~/.codex/hooks.json`. Parse the file with a small JSON reader that keeps the byte range of each value. Insert our entries at the end of the list of each event, or add the missing keys. Never print the rest of the file again, so that order, spaces and unknown keys stay. An entry of ours is an object whose `command` starts with the quoted path of our helper. Take the SHA-256 of the file at the preview and compare it before the write. Write to a temporary file in the same folder, keep the mode and rename it. Follow a symbolic link to the real file. Keep a copy named `settings.json.swarmisland-backup` before the first write. Refs: REQ-INT-004
 - D18 **Setup screen.** The tab Assistants in Settings has one row for each provider. Its states are: Not installed, Version too old, Not connected, Waiting for the first event, Connected, Managed by your organization, Settings changed by hand. Connect shows the path of the file, the exact lines and the button Add these lines. A separate switch "Show short text" is off, with the sentence "An answer or a command can contain a secret". For Codex it adds that Codex asks to trust the hook. Disconnect removes the lines, the consent and the rows. Find the version with `<tool> --version` only when the tab opens, with a limit of 2 seconds. Refuse setup while the app runs from a disk image or from a translocated path, because the helper path would break. Refs: REQ-UI-005, REQ-INT-004, REQ-INT-002
+- D19 **Parts for parallel work.** Task 2.1 writes the values below first. After that, each part is a new file and only the tasks with `Needs: screen` touch a shared one. Core imports no other target, and a view does not import Agents. So every value that the store or a view reads is in Core. `HookFrame.swift` has `Provider` and D2. `ProviderProcess.swift` has D1 and the protocol. `Session.swift` has D6 and the events. `Sessions` in `Sessions.swift` is the nested state `state.sessions`, and `SessionNews` tells the message what is new. `Message` in `Message.swift` is a value too. It gets the mode, the lock, the timer and the meeting as arguments and never reads `IslandState`. `foreground` in the protocol is the check of D10, also for the tmux client of D11. System gets it as a value of this protocol. Task 2.7 adds `IslandState.sessions`, `IslandEvent.session(SessionEvent)` and the settings key `connectedProviders`, an empty set by default. `AppMain` runs the server while that set is not empty. The server refuses a frame of a provider outside it. Task 5.2 changes the set. Task 3.4 adds `IslandEvent.openSession(SessionKey)` and its effect. `SessionOpener` checks again, opens the route and sends back only a success or the reason for "How to find it". Refs: REQ-SES-001, REQ-INT-002
+  ```swift
+  public enum Provider: String, Codable, Sendable { case claude, codex }
+  public struct Excerpt: Equatable, Sendable { public var text: String; public var isCut: Bool }
+  public protocol ProviderProcessReading: Sendable {
+      func process(above peer: pid_t, of provider: Provider) -> ProviderProcess?
+      /// `startedAt` is nil for a tmux client, whose start time nobody stored.
+      func foreground(_ pid: pid_t, startedAt: TimeInterval?, ttyPath: String) -> Bool
+  }
+  public enum SessionEvent: Equatable, Sendable {
+      case received(HookFrame, ProviderProcess?)
+      case processEnded(ProviderProcess)
+      case disconnected(Provider)
+      case read(SessionKey)
+  }
+  public enum SessionNews: Equatable, Sendable { case request(SessionKey), result(SessionKey), full }
+  public struct Sessions: Equatable, Sendable {
+      public private(set) var all: [Session]
+      public mutating func handle(_ event: SessionEvent, now: Date) -> [SessionNews]
+  }
+  ```
 
 ## Risks / Trade-offs
 

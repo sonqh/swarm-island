@@ -6,6 +6,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | --- | --- | --- | --- |
 | A test command passed although its filter matched no test | PR 2 | test | `scripts/test.sh` |
 | The plan took the same process and terminal device as proof that the assistant has the keyboard, but Ctrl-Z gives it to the shell | 007/D10 | judgment | Before a design sends the user to another program, check who gets the next key in each state of that program |
+| The plan put `Provider`, `ProviderProcess` and `Route` into Agents, but Core and the views need them and cannot import that target. No task connected the music process or the hook server with the app. | 005 and 007 plans | judgment | Before the first task, name the target of each shared value and the task that connects each new part with `AppMain.swift` |
 | A Markdown file with a hard finding reached CI | PR 4 | lint | `.claude/hooks/after-edit.sh` runs the linter after each edit |
 | A guide contained a command that does not run | PR 5 | judgment | Run each command once before you write it in a document |
 | A stacked PR showed a false conflict after its base was merged | PR 5 | judgment | Merge `main` into the stacked branch as soon as its base is merged |
@@ -37,6 +38,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | The privacy test read only the labels of VoiceOver. A row that drew the real file name below a general label passed | 004/5.1 | test | `Tests/SwarmIslandAppTests/PrivacyTests.swift` also compares the pixels of two drawings with different names |
 | A paused timer showed the time that passed. The test looked only for the button Resume, and no one had looked at the number | 004/2.2, found in 004/5.2 | test | `Tests/SwarmIslandAppTests/TimerViewTests.swift` reads the number |
 | A file that rests on the island for a second made the app active, so the next keys did not reach the editor. No test without a real drag can find this | 004/3.3, found in 004/5.2 | test | `Tests/SwarmIslandAppTests/FrontAppTests.swift` and `Tests/SwarmIslandAppTests/SettingsTests.swift` send the notification of macOS |
+| A privacy test used a cut JSON text, but the error of Node quotes the input only for other broken text. So a leak of the error passed. | 007/1.1 | test | `Benchmarks/probe/probe.test.mjs` |
 
 ## How to read a row
 

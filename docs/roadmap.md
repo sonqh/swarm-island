@@ -1,6 +1,6 @@
 # Roadmap
 
-Each step is one change in `openspec/changes/`. The step works alone, and the owner approves its plan before work starts. The plans for 003 and 007 are approved. `spec-ctx next` offers the changes in the order of their numbers.
+Each step is one change in `openspec/changes/`. The step works alone, and the owner approves its plan before work starts. The plans for 003, 004, 005 and 007 are approved. `spec-ctx next` offers the changes in the order of their numbers. [Parallel work](parallel.md) says which tasks of 005 and 007 can run together.
 
 ## First release
 

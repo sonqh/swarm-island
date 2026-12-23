@@ -54,7 +54,7 @@ Private names, helper functions, the split of a view, extra tests, a fix inside 
 ## Things that surprise
 
 - A cloud session has no Swift. Commit and push to a `feat/` or `fix/` branch. Then `scripts/test.sh` waits for the hosted Mac and gives its result for that commit. `docs/agents.md` has the steps and the limits.
-- `spec-ctx next` picks the first folder in `openspec/changes/` by name. Change 090 is deferred. Do not start it.
+- `spec-ctx next` picks the first folder in `openspec/changes/` by name and knows nothing of parallel work. For a task of 005 or 007, read `docs/parallel.md` and name the task. Change 090 is deferred. Do not start it.
 - Most code of a provider hook is untested until the trial 007/1.2. Treat event names as assumptions before that.
 - Every `.md` file goes through a prose linter in CI. A hard finding fails the build. See `docs/writing.md`.
 
