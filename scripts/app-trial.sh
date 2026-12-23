@@ -129,6 +129,12 @@ before=$(cat "$files"/*.txt | shasum)
 for key in NSAutomaticCapitalizationEnabled NSAutomaticSpellingCorrectionEnabled NSAutomaticTextCompletionEnabled; do
     defaults write -g "$key" -bool false
 done
+# With spring loading, macOS makes an app active when a file rests on it.
+defaults read -g com.apple.springing.enabled
+defaults write -g com.apple.springing.enabled -bool true
+defaults write -g com.apple.springing.delay -float 0.5
+killall Finder
+sleep 1
 osascript >/dev/null <<SCRIPT
 tell application "Finder"
     set shown to make new Finder window to (POSIX file "$files" as alias)
@@ -164,7 +170,10 @@ home
 check drop-from-finder 'shows "Shelf, 1 file"' "$(texts | grep -o 'Shelf,.*')"
 
 drag_to_island beta.txt
-sleep 3
+for place in 751 750 751 750 751 750; do
+    hand move "$place" 90
+    sleep 0.4
+done
 image drag-hold
 seen=$(front)
 check hold-3s-target 'shows "Keep in Shelf"' "the drop target after 3 s: $(texts | grep -m1 -o 'Keep.*')"
