@@ -1,6 +1,8 @@
 // Starts the workflow app-trial.yml for the present commit, waits, prints each check and saves the images.
 // Usage: node scripts/trial.mjs            Start a run
 //        node scripts/trial.mjs <run id>   Read a run that exists
+//        node scripts/trial.mjs app=<branch or commit> rounds=<n>
+//                                          Use the app of another commit, or only repeat the calendar question
 // Exit 0 when every check passed, 1 on a failure or without a result.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -23,7 +25,8 @@ const repository = run('git', 'remote', 'get-url', 'origin').trim().match(/([^/:
 const api = path => JSON.parse(run('gh', 'api', `repos/${repository}/${path}`))
 const pause = () => new Promise(done => setTimeout(done, 5000))
 
-let id = process.argv[2]
+const inputs = process.argv.slice(2).filter(text => /^(app|rounds)=/.test(text))
+let id = process.argv.slice(2).find(text => /^\d+$/.test(text))
 if (!id) {
   if (run('git', 'status', '--porcelain').trim()) stop('Commit first. The hosted Mac sees only commits.')
   const head = run('git', 'rev-parse', 'HEAD').trim()
@@ -31,7 +34,8 @@ if (!id) {
   if (run('git', 'ls-remote', 'origin', `refs/heads/${branch}`).split('\t')[0] !== head) stop(`Push ${branch} first.`)
   const list = () => api(`actions/workflows/app-trial.yml/runs?event=workflow_dispatch&head_sha=${head}`).workflow_runs
   const known = new Set(list().map(item => item.id))
-  run('gh', 'api', '-X', 'POST', `repos/${repository}/actions/workflows/app-trial.yml/dispatches`, '-f', `ref=${branch}`)
+  run('gh', 'api', '-X', 'POST', `repos/${repository}/actions/workflows/app-trial.yml/dispatches`, '-f', `ref=${branch}`,
+    ...inputs.flatMap(text => ['-f', text.replace(/^(\w+)=/, 'inputs[$1]=')]))
   for (let tries = 0; !id && tries < 12; tries += 1) {
     await pause()
     id = list().find(item => !known.has(item.id))?.id

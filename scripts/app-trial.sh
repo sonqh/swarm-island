@@ -1,7 +1,7 @@
 #!/bin/bash
 # Uses the real app on a hosted Mac: real pointer and key events, made-up files and a made-up calendar.
 # It answers questions of macOS and changes settings, so it refuses to run on the Mac of a person.
-# Usage: bash scripts/app-trial.sh   After bash scripts/app.sh, from .github/workflows/app-trial.yml
+# Usage: bash scripts/app-trial.sh [rounds]   With a number, it only repeats the calendar question. After bash scripts/app.sh, from .github/workflows/app-trial.yml
 # Each check prints `CHECK <key> <Pass|Fail> <what was seen>`. Exit 1 if one failed.
 # A cloud session cannot download the images, so the log has them too, in lines that start with IMAGE.
 # scripts/trial.mjs starts the workflow, reads these lines and saves the images.
@@ -12,6 +12,7 @@ if [ "${GITHUB_ACTIONS:-}" != true ]; then
     exit 2
 fi
 
+rounds=${1:-}
 me=io.github.sonqh.SwarmIsland
 images=.build/trial
 work=$(mktemp -d)
@@ -133,6 +134,17 @@ start_app() {
     sleep 2
 }
 
+finish() {
+    {
+        echo "| Key | Result | Seen |"
+        echo "| --- | --- | --- |"
+        sed -E 's/^CHECK ([^ ]+) (Pass|Fail) (.*)$/\1\t\2\t\3/' "$results" | tr '|' '/' | awk -F '\t' '{ print "| `" $1 "` | " $2 " | " $3 " |" }'
+    } >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+    failed=$(grep -cE '^CHECK [^ ]+ Fail' "$results")
+    echo "$(wc -l <"$results" | tr -d ' ') checks, $failed failed"
+    [ "$failed" -eq 0 ]
+}
+
 # MARK: Prepare
 
 for name in alpha beta gamma delta; do echo "$name" >"$files/$name.txt"; done
@@ -153,6 +165,45 @@ touch "$work/note.txt"
 open -a TextEdit "$work/note.txt"
 sleep 3
 image ready
+
+# MARK: Only the calendar question, several times
+
+# Answers the real question and follows the front app and the island for about two seconds.
+answer() { # round, key, button
+    local point start open=yes seen=""
+    pkill -TERM -x SwarmIsland
+    sleep 1
+    tccutil reset Calendar "$me" >/dev/null
+    start_app
+    open -a TextEdit
+    sleep 1
+    home
+    press "$me" "Show meetings"
+    sleep 1.5
+    point=$(hand at any "$3") || { check "$2-question" false "round $1: no question"; return; }
+    # shellcheck disable=SC2086
+    hand click $point
+    start=$(perl -MTime::HiRes=time -e 'printf "%.3f", time')
+    for _ in 1 2 3 4 5 6 7 8; do
+        shows Settings || open=no
+        seen+=" $(perl -MTime::HiRes=time -e 'printf "%.2f", time - shift' "$start")s:$(front):$open"
+        sleep 0.1
+    done
+    check "$2-stays-open" "[ $open = yes ]" "round $1:$seen"
+    [ "$open" = yes ] || return
+    # Without a click first. The events go to whatever has the keyboard.
+    hand key 53
+    sleep 0.8
+    check "$2-escape" '! shows Settings' "round $1: does Escape close Home"
+}
+if [ -n "$rounds" ]; then
+    for ((round = 1; round <= rounds; round++)); do
+        answer "$round" calendar-refuse "Don’t Allow"
+        answer "$round" calendar-allow "Allow Full Access"
+    done
+    finish
+    exit
+fi
 
 # MARK: Keyboard and files
 
@@ -341,13 +392,4 @@ image joined
 address=$(hand tree com.apple.Safari | grep -io -m1 'zoom[^ |]*')
 check join-opens-link '[ "$(front)" = com.apple.Safari ] && [ -n "$address" ]' "front app $(front), Safari shows $address"
 
-# MARK: Result
-
-{
-    echo "| Key | Result | Seen |"
-    echo "| --- | --- | --- |"
-    sed -E 's/^CHECK ([^ ]+) (Pass|Fail) (.*)$/\1\t\2\t\3/' "$results" | tr '|' '/' | awk -F '\t' '{ print "| `" $1 "` | " $2 " | " $3 " |" }'
-} >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
-failed=$(grep -cE '^CHECK [^ ]+ Fail' "$results")
-echo "$(wc -l <"$results" | tr -d ' ') checks, $failed failed"
-[ "$failed" -eq 0 ]
+finish
