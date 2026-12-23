@@ -1,11 +1,9 @@
 name: Try the app on a hosted Mac
 
-# Uses the real app with a pointer and a keyboard on a throwaway Mac. docs/agents.md says what that proves.
+# Started by hand, or by scripts/trial.mjs. Uses the real app with a pointer and a keyboard on a throwaway Mac. docs/agents.md
+# says what that proves.
 on:
   workflow_dispatch:
-  # Only until the trial works. GitHub offers a manual start only for a workflow that it already knows.
-  push:
-    branches: [claude/project-thread-jwwlgz]
 
 permissions:
   contents: read

@@ -4,6 +4,7 @@
 # Usage: bash scripts/app-trial.sh   After bash scripts/app.sh, from .github/workflows/app-trial.yml
 # Each check prints `CHECK <key> <Pass|Fail> <what was seen>`. Exit 1 if one failed.
 # A cloud session cannot download the images, so the log has them too, in lines that start with IMAGE.
+# scripts/trial.mjs starts the workflow, reads these lines and saves the images.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 if [ "${GITHUB_ACTIONS:-}" != true ]; then
@@ -47,9 +48,11 @@ press() { # app, text
     hand click $point
     sleep 0.8
 }
+# A row of Shelf does not tell the accessibility tree that it has the keyboard, so `drive key` would refuse.
 close_island() {
     for _ in 1 2 3 4; do
-        drive key escape 2>/dev/null || break
+        texts | grep -q AXButton || return
+        hand key 53
         sleep 0.6
     done
 }
@@ -192,12 +195,9 @@ seen=$(front)
 image shelf-drag
 hand up 750 90
 sleep 0.5
-image shelf-drag-up
-hand key 48; sleep 0.4; image shelf-drag-tab; echo "DIAG tab"; drive tree | grep -B6 -A6 'focused" : true'; hand key 53; sleep 0.8; echo "DIAG raw escape"; drive doctor; drive tree | grep -c AXButton
 check shelf-drag-front-app 'is_finder "$seen"' "front app while a Shelf file rested: $seen"
 close_island
 check shelf-drag-keys finder_hears "Finder after the drag of a Shelf file"
-echo "DIAG heard $heard"
 
 screen Shelf
 press "$me" "alpha.txt,*"
@@ -241,7 +241,7 @@ later=$(texts | grep -oE '2[0-9]:[0-9]{2}|0:[0-9]{2}' | head -1)
 check pause-shows-rest '[[ "$paused" == 24:5* && "$paused" == "$later" ]]' "paused at $paused, 3 s later $later"
 press "$me" "End timer"
 press "$me" "Custom…"
-drive key escape
+hand key 53
 sleep 0.8
 image custom-escape
 check custom-escape-focus 'drive tree | grep -A12 "\"focused\" : true" | grep -q "min\"\|Custom"' "focus: $(drive tree | grep -A12 '"focused" : true' | grep '"label"' | tr -d '\n')"
@@ -284,8 +284,7 @@ left=$((62 - SECONDS + started))
 [ "$left" -gt 0 ] && sleep "$left"
 screen Timer
 image timer-ended
-check timer-ends 'shows "OK" || shows "finished"' "$(texts | grep -m1 AXHeading)"
-texts
+check timer-ends 'shows "Timer finished"' "$(texts | grep -m1 'finished')"
 
 pkill -TERM -x SwarmIsland
 sleep 1
