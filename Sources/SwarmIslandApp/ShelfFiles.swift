@@ -28,7 +28,7 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
     private var openPanel: NSOpenPanel?
     private var picker: NSSharingServicePicker?
     /// The app that has the keyboard after the island.
-    private var frontApp: NSRunningApplication?
+    private let frontApp = FrontApp()
     /// Counts the openings of the Shelf screen. A late answer belongs to its own visit only.
     private var visit = 0
     private var isStopped = false
@@ -62,12 +62,13 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
     func choose() {
         guard !isStopped, !store.state.awaitingSystemPrompt else { return }
         store.send(.promptOpened)
-        frontApp = NSWorkspace.shared.frontmostApplication
+        frontApp.remember()
         Task { [weak self] in
             guard let self else { return }
             let urls = if let chooseURLs { await chooseURLs() } else { await chooseInPanel() }
             guard !isStopped else { return }
-            returnActivation()
+            // The panel can still have made this app active.
+            frontApp.giveBack()
             if !urls.isEmpty { dropTarget.add(urls) }
             store.send(.promptClosed(returnsKeyboard: true))
         }
@@ -87,10 +88,10 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
     func share(from view: NSView) {
         useSelection { [self, weak view] urls in
             guard let view, view.window != nil, !store.state.awaitingSystemPrompt else { return }
-            let picker = NSSharingServicePicker(items: urls)
+            let picker = NSSharingServicePicker(items: itemsToShare(urls))
             picker.delegate = self
             self.picker = picker
-            frontApp = NSWorkspace.shared.frontmostApplication
+            frontApp.remember()
             store.send(.promptOpened)
             picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
         }
@@ -102,8 +103,19 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
         _ sharingServicePicker: NSSharingServicePicker, didChoose service: NSSharingService?
     ) {
         picker = nil
-        let isSameApp = NSWorkspace.shared.frontmostApplication == frontApp
+        let isSameApp = frontApp.current() == frontApp.app
         store.send(.promptClosed(returnsKeyboard: service == nil && isSameApp))
+    }
+
+    /// The picker shows a title and an icon above the services. In Private mode they are the general ones. The
+    /// file that a service gets is the same.
+    func itemsToShare(_ urls: [URL]) -> [Any] {
+        guard store.state.settings.privateMode else { return urls }
+        let titles = store.state.shelf.selected.map { PrivateText.name(of: $0, isPrivate: true) }
+        let icon = NSWorkspace.shared.icon(for: .data)
+        return zip(urls, titles).map { url, title in
+            NSPreviewRepresentingActivityItem(item: url as NSURL, title: title, image: nil, icon: icon)
+        }
     }
 
     func cancelPrompt() {
@@ -157,13 +169,6 @@ final class ShelfFiles: NSObject, @MainActor NSSharingServicePickerDelegate {
         openPanel = panel
         defer { openPanel = nil }
         return await panel.begin() == .OK ? panel.urls : []
-    }
-
-    /// The panel can still have made this app active. The previous app must hear the keys after the island.
-    private func returnActivation() {
-        guard NSRunningApplication.current.isActive, let frontApp, frontApp != .current else { return }
-        NSApp.yieldActivation(to: frontApp)
-        frontApp.activate(from: .current)
     }
 }
 

@@ -128,7 +128,7 @@ struct IslandView: View {
             let shown = drawn ?? state
             if case .open(let screen) = shown.presentation {
                 switch screen {
-                case .home, .today: ScreenFocusScope { open(screen, shown) }.id(screen)
+                case .home, .today, .timer: ScreenFocusScope { open(screen, shown) }.id(screen)
                 default: open(screen, shown)
                 }
             }
@@ -177,7 +177,7 @@ struct IslandView: View {
         let takesFocus =
             state.presentation == .open(.today) && state.calendarAccess != .undecided
             && TodayView.firstControl(state) == nil
-        return IslandButton(look: .plain, takesFocus: takesFocus, catchesFocus: true) {
+        return IslandButton(look: .plain, takesFocus: takesFocus, catchesFocus: state.presentation == .open(.today)) {
             send(.back)
         } label: {
             ViewThatFits(in: .horizontal) {

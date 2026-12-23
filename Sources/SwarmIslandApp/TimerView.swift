@@ -54,7 +54,7 @@ struct TimerView: View {
         let isPaused = if case .paused = timer.phase { true } else { false }
         return HStack(spacing: Layout.buttonSpacing) {
             // One button for both, so that it keeps the keyboard.
-            IslandButton(isPaused ? "Resume" : "Pause", look: .primary, takesFocus: true) {
+            IslandButton(isPaused ? "Resume" : "Pause", look: .primary, takesFocus: true, catchesFocus: true) {
                 send(.timer(isPaused ? .resume : .pause))
             }
             Spacer(minLength: 0)
@@ -70,7 +70,7 @@ struct TimerView: View {
     }
 
     @ViewBuilder private var presetButtons: some View {
-        IslandButton(look: .primary, isLarge: true, takesFocus: true) {
+        IslandButton(look: .primary, isLarge: true, takesFocus: true, catchesFocus: true) {
             send(.timer(.start(.focus, minutes: 25)))
         } label: {
             Label("Focus · 25 min", systemImage: "timer")
@@ -92,22 +92,20 @@ struct TimerView: View {
 private struct RemainingTime: View {
     let timer: FocusTimer
 
+    @Environment(\.clock) private var clock
+
     var body: some View {
         switch timer.phase {
         case .running(let until):
-            countdown(to: until)
+            Text(
+                timerInterval: until.addingTimeInterval(-timer.duration)...until, countsDown: true,
+                showsHours: false)
         case .paused(let remaining):
-            let end = Date(timeIntervalSinceReferenceDate: timer.duration)
-            countdown(to: end, pausedAt: end.addingTimeInterval(-remaining))
+            // With a `pauseTime` the text of SwiftUI shows the time that passed, not the time that is left.
+            Text(clock.minutes(remaining))
         case .finished:
             Text("0:00")
         }
-    }
-
-    private func countdown(to end: Date, pausedAt: Date? = nil) -> Text {
-        Text(
-            timerInterval: end.addingTimeInterval(-timer.duration)...end, pauseTime: pausedAt,
-            countsDown: true, showsHours: false)
     }
 }
 
@@ -126,11 +124,16 @@ struct FinishedTimerRow: View {
             }
         } actions: {
             if timer.kind == .focus {
-                IslandButton("Start break", look: .primary, takesFocus: takesFocus) {
+                IslandButton(
+                    "Start break", look: .primary, takesFocus: takesFocus, catchesFocus: takesFocus
+                ) {
                     send(.timer(.start(.breakTime, minutes: 5)))
                 }
             }
-            IslandButton("Dismiss", takesFocus: takesFocus && timer.kind != .focus) {
+            IslandButton(
+                "Dismiss", takesFocus: takesFocus && timer.kind != .focus,
+                catchesFocus: takesFocus && timer.kind != .focus
+            ) {
                 send(.timer(.dismiss))
             }
         }

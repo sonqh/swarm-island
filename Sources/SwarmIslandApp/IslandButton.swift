@@ -43,9 +43,12 @@ struct IslandButton<Label: View>: View {
 extension IslandButton where Label == Text {
     init(
         _ title: String, look: Look = .bordered, isLarge: Bool = false, takesFocus: Bool = false,
+        catchesFocus: Bool = false,
         action: @escaping () -> Void
     ) {
-        self.init(look: look, isLarge: isLarge, takesFocus: takesFocus, action: action) { Text(title) }
+        self.init(
+            look: look, isLarge: isLarge, takesFocus: takesFocus, catchesFocus: catchesFocus, action: action
+        ) { Text(title) }
     }
 }
 
