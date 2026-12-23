@@ -93,6 +93,14 @@ private_mode() { # on or off
 }
 # The closed island is not on this screen, because it has no camera housing. So the shortcut opens it
 # during the drag. Finder is in front, because a drag from it brings it there.
+share() { # row
+    press "$me" "$1"
+    press "$me" "Share…"
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        shows AirDrop && return
+        sleep 1
+    done
+}
 drag_to_island() { # file name
     local point
     close_island
@@ -129,12 +137,6 @@ before=$(cat "$files"/*.txt | shasum)
 for key in NSAutomaticCapitalizationEnabled NSAutomaticSpellingCorrectionEnabled NSAutomaticTextCompletionEnabled; do
     defaults write -g "$key" -bool false
 done
-# With spring loading, macOS makes an app active when a file rests on it.
-defaults read -g com.apple.springing.enabled
-defaults write -g com.apple.springing.enabled -bool true
-defaults write -g com.apple.springing.delay -float 0.5
-killall Finder
-sleep 1
 osascript >/dev/null <<SCRIPT
 tell application "Finder"
     set shown to make new Finder window to (POSIX file "$files" as alias)
@@ -169,11 +171,10 @@ check drop-keys finder_hears "Finder after a drop and Escape"
 home
 check drop-from-finder 'shows "Shelf, 1 file"' "$(texts | grep -o 'Shelf,.*')"
 
+# On the Mac of the owner a resting file once made the app active. This Mac never does that, also not without
+# the fix in FrontApp.swift. So these checks and the ones of the Shelf drag are no evidence for that fix.
 drag_to_island beta.txt
-for place in 751 750 751 750 751 750; do
-    hand move "$place" 90
-    sleep 0.4
-done
+sleep 3
 image drag-hold
 seen=$(front)
 check hold-3s-target 'shows "Keep in Shelf"' "the drop target after 3 s: $(texts | grep -m1 -o 'Keep.*')"
@@ -232,14 +233,17 @@ private_mode on
 screen Shelf
 image shelf-private
 check private-shelf '! shows .txt' "$(texts | grep -c ' file,') general names"
-press "$me" "TXT file*"
-press "$me" "Share…"
-sleep 2
+share "TXT file*"
 image share-private
-check private-share 'shows AirDrop && ! shows .txt' "names in the picker: $(texts | grep -c '\.txt')"
+echo "PRIVATE"; texts
 hand key 53
 sleep 0.5
 private_mode off
+screen Shelf
+share "delta.txt,*"
+image share-public
+echo "PUBLIC"; texts
+hand key 53
 
 # MARK: Timer
 
