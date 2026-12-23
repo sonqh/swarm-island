@@ -29,7 +29,7 @@ The columns show a good use of three agents. The labels decide, so a task may st
 
 | Step | Starts when | Agent 1 | Agent 2 | Agent 3 |
 | --- | --- | --- | --- | --- |
-| 1 | Now | Rest of 004 | 007/1.1 | |
+| 1 | Now | Rest of 004 | 007/1.1 (closed) | |
 | 2 | The Mac is open | The queue below, one item at a time | | |
 | 3 | The trials passed | 005/2.1 | 007/1.4 | 005/1.2, after 004 is in `main` |
 | 4 | 005/2.1 and 007/1.4 are closed | 005/2.2 | 005/2.3 | 007/2.1 |
