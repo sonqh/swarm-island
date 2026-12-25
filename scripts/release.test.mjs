@@ -16,6 +16,7 @@ const files = [
 const version = readFileSync(join(source, 'Support/Info.plist'), 'utf8')
   .match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)</)[1]
 const archive = `SwarmIsland-${version}.zip`
+const dryArchive = `SwarmIsland-${version}-dry-run.zip`
 const identity = 'Developer ID Application: Test Person (TEAM123456)'
 const macho = String.raw`\317\372\355\376`
 
@@ -30,6 +31,7 @@ case "$*" in
     done
     mkdir -p .build/fake
     printf '${macho}' > .build/fake/SwarmIslandApp
+    eval "\${FAKE_DURING_BUILD:-}" >/dev/null
     echo "$PWD/.build/fake" ;;
   test*) echo "Test run with 3 tests passed"; exit "\${FAKE_TEST_EXIT:-0}" ;;
 esac`,
@@ -43,7 +45,9 @@ case " $* " in
       [ "$previous" = --sign ] && signer=$argument
       previous=$argument
     done
-    if [ -n "\${FAKE_SIGN_FAILS:-}" ] && [ "$signer" != - ]; then echo "$signer: no identity found" >&2; exit 1; fi
+    if matches "\${FAKE_SIGN_FAILS:-}" && [ "$signer" != - ]; then
+      echo "Developer ID Application: Test Person (TEAM123456): no identity found" >&2; exit 1
+    fi
     if [[ "$target" == *.app ]]; then
       echo "$signer" > "$FAKE_STATE/signer"
       rm -f "$FAKE_STATE/runtime" "$FAKE_STATE/entitlements"
@@ -64,6 +68,7 @@ exit 0`,
   // A tar file stands in for the zip file of ditto.
   ditto: `
 if [ "$1" = -c ]; then
+  [[ " $* " == *" --keepParent "* ]] || { echo "ditto: the folder is not in the archive" >&2; exit 1; }
   folder=\${@: -2:1}
   tar -cf "\${@: -1}" -C "$(dirname "$folder")" "$(basename "$folder")"
 else
@@ -95,10 +100,11 @@ function repository(t, { tag = `v${version}` } = {}) {
     mkdirSync(dirname(join(repo, file)), { recursive: true })
     copyFileSync(join(source, file), join(repo, file))
   }
-  for (const [name, body] of Object.entries(tools)) {
+  const fake = (name, body) => {
     writeFileSync(join(root, 'bin', name), `#!/bin/bash\necho "${name} $*" >> "$FAKE_LOG"\n${body}\n`)
     chmodSync(join(root, 'bin', name), 0o755)
   }
+  for (const [name, body] of Object.entries(tools)) fake(name, body)
   const base = {
     ...process.env, PATH: join(root, 'bin') + delimiter + process.env.PATH,
     FAKE_LOG: log, FAKE_STATE: join(root, 'state'),
@@ -123,13 +129,25 @@ function repository(t, { tag = `v${version}` } = {}) {
     return { status: result.status, output: result.stdout + result.stderr }
   }
   return {
-    repo, git, script,
+    repo, git, script, fake,
     release: (args = [version], env) => script('scripts/release.sh', args, env),
     calls: tool => (existsSync(log) ? readFileSync(log, 'utf8') : '').split('\n')
       .filter(line => line && (!tool || line.startsWith(`${tool} `))),
     archives: () => existsSync(join(repo, 'dist')) ? readdirSync(join(repo, 'dist')).filter(name => name.includes('.zip')).sort() : [],
+    read: name => readFileSync(join(repo, 'dist', name), 'utf8'),
+    write: (name, text) => {
+      mkdirSync(join(repo, 'dist'), { recursive: true })
+      writeFileSync(join(repo, 'dist', name), text)
+    },
+    // A fake mktemp, so that a test can see a folder that stays.
+    watchFolders: () => {
+      fake('mktemp', 'folder="$FAKE_STATE/work-$$"\nmkdir "$folder" && echo "$folder"')
+      return () => readdirSync(join(root, 'state')).filter(name => name.startsWith('work-'))
+    },
   }
 }
+
+const real = name => `PATH=\${PATH#*:} exec ${name} "$@"`
 
 function stoppedBeforeTheBuild(repo, result, message) {
   assert.equal(result.status, 1, result.output)
@@ -164,6 +182,39 @@ test('a tag on an older commit stops the release before the build', t => {
   const repo = repository(t)
   repo.git('commit', '--quiet', '--allow-empty', '-m', 'second')
   stoppedBeforeTheBuild(repo, repo.release(), new RegExp(`tag v${version} is not on HEAD`))
+})
+
+// Covers: SCN-REL-003-2
+test('a real run that stops at the start makes no release archive and keeps an earlier one', t => {
+  const repo = repository(t)
+  assert.equal(repo.release([version, '--dry-run']).status, 0)
+  writeFileSync(join(repo.repo, 'New.swift'), '')
+  assert.equal(repo.release().status, 1)
+  assert.ok(!repo.archives().includes(archive), 'an archive has the name of the release')
+
+  repo.write(archive, 'the released archive')
+  assert.equal(repo.release().status, 1)
+  assert.equal(repo.read(archive), 'the released archive')
+})
+
+// Covers: SCN-REL-003-2
+test('a change during the tests or the build stops the release before the signature', t => {
+  const commit = 'git -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m second'
+  for (const [FAKE_DURING_BUILD, message] of [
+    ['echo >> Support/Info.plist', /error: the working tree has a change/],
+    ['touch New.swift', /error: the working tree has a change/],
+    [`git tag -d v${version}`, new RegExp(`error: the tag v${version} is not on HEAD`)],
+    // The tag moves with the new commit, but the tests ran on the old one.
+    [`${commit} && git tag -f v${version}`, /error: HEAD moved/],
+  ]) {
+    const repo = repository(t)
+    const result = repo.release([version], { FAKE_DURING_BUILD })
+    assert.equal(result.status, 1, `${FAKE_DURING_BUILD}\n${result.output}`)
+    assert.match(result.output, message)
+    assert.ok(!repo.calls('codesign').some(line => line.includes(identity)))
+    assert.deepEqual(repo.calls('xcrun'), [])
+    assert.deepEqual(repo.archives(), [])
+  }
 })
 
 // Covers: SCN-REL-003-2
@@ -249,12 +300,53 @@ test('a failure after the upload leaves no archive, also none of an earlier run'
   }
 })
 
-test('a failed signature does not print the identity', t => {
+test('a failed signature names the file and prints no text of codesign', t => {
+  // codesign can print the full certificate name, also if SIGN_IDENTITY is a hash or a part of it.
+  for (const [FAKE_SIGN_FAILS, SIGN_IDENTITY, file] of [
+    ['Helpers/helper', 'A1B2C3D4E5F6', 'dist/SwarmIsland.app/Contents/Helpers/helper'],
+    ['.app', 'Test Person', 'dist/SwarmIsland.app'],
+    ['.app', identity, 'dist/SwarmIsland.app'],
+  ]) {
+    const repo = repository(t)
+    const result = repo.release([version], { FAKE_SIGN_FAILS, SIGN_IDENTITY, FAKE_NESTED: 'Helpers/helper' })
+    assert.equal(result.status, 1, result.output)
+    assert.doesNotMatch(result.output, /Test Person|TEAM123456|A1B2C3|no identity found/)
+    assert.match(result.output, new RegExp(`error: codesign could not sign ${file.replaceAll('.', '\\.')}\\. `))
+    assert.deepEqual(repo.archives(), [])
+  }
+})
+
+test('inside a nested app, the frameworks and helpers are signed before its main binary', t => {
   const repo = repository(t)
-  const result = repo.release([version], { FAKE_SIGN_FAILS: '1' })
+  const nested = 'Helpers/Nested.app/Contents'
+  const inner = [`${nested}/Frameworks/inner.dylib`, `${nested}/Helpers/inner`]
+  const main = `${nested}/MacOS/Nested`
+  const result = repo.release([version], { FAKE_NESTED: [main, ...inner].join(' ') })
+  assert.equal(result.status, 0, result.output)
+  const signed = repo.calls('codesign').filter(line => line.includes(identity)).map(line => line.split('dist/').at(-1))
+  assert.equal(signed.length, 4, signed.join('\n'))
+  for (const part of inner) {
+    assert.ok(signed.indexOf(`SwarmIsland.app/Contents/${part}`) < signed.indexOf(`SwarmIsland.app/Contents/${main}`), signed.join('\n'))
+  }
+  assert.equal(signed.at(-1), 'SwarmIsland.app')
+})
+
+test('a failed move at the end leaves no file of the release', t => {
+  for (const suffix of ['.zip.sha256', '.zip']) {
+    const repo = repository(t)
+    repo.fake('mv', `[[ "\${@: -1}" == *${suffix} ]] && exit 1\n${real('mv')}`)
+    const result = repo.release()
+    assert.notEqual(result.status, 0, result.output)
+    assert.deepEqual(repo.archives(), [], suffix)
+  }
+})
+
+test('a failed SHA-256 stops with an error', t => {
+  const repo = repository(t)
+  repo.fake('shasum', 'exit 1')
+  const result = repo.release()
   assert.equal(result.status, 1, result.output)
-  assert.match(result.output, /no identity found/)
-  assert.doesNotMatch(result.output, /Test Person|TEAM123456/)
+  assert.match(result.output, /error: .*SHA-256/)
   assert.deepEqual(repo.archives(), [])
 })
 
@@ -288,7 +380,8 @@ test('a release signs from inside to outside, gets the ticket and packs the arch
   const order = repo.calls().map(line => line.match(/^(swift test|swift build|xcrun notarytool submit|xcrun stapler|spctl|ditto)/)?.[1]).filter(Boolean)
   assert.deepEqual(order.filter((step, index) => step !== order[index - 1]),
     ['swift test', 'swift build', 'ditto', 'xcrun notarytool submit', 'xcrun stapler', 'spctl', 'ditto'])
-  assert.match(repo.calls('xcrun')[0], /^xcrun notarytool submit \S+ --keychain-profile swarm-island --wait$/)
+  // The folder for temporary files can have a space in its name.
+  assert.match(repo.calls('xcrun')[0], /^xcrun notarytool submit .+\/upload\.zip --keychain-profile swarm-island --wait$/)
   assert.ok(repo.calls('spctl')[0].startsWith('spctl --assess --type execute -vv '))
 })
 
@@ -309,8 +402,9 @@ test('a dry run needs no identity, runs no test and asks Apple nothing', t => {
   const repo = repository(t)
   const result = repo.release([version, '--dry-run'], { SIGN_IDENTITY: undefined, FAKE_NESTED: 'Helpers/helper' })
   assert.equal(result.status, 0, result.output)
-  assert.deepEqual(repo.archives(), [archive, `${archive}.sha256`])
+  assert.deepEqual(repo.archives(), [dryArchive, `${dryArchive}.sha256`])
   assert.match(result.output, /Dry run.*Do not publish/)
+  assert.doesNotMatch(result.output, /gh release create/)
   assert.ok(repo.calls('swift').every(line => line.startsWith('swift build ')))
   assert.deepEqual([...repo.calls('xcrun'), ...repo.calls('spctl'), ...repo.calls('gh')], [])
 
@@ -319,6 +413,19 @@ test('a dry run needs no identity, runs no test and asks Apple nothing', t => {
   // app.sh signs the app once, then release.sh signs the helper and the app again.
   assert.deepEqual(signs.map(line => line.split('dist/').at(-1)),
     ['SwarmIsland.app', 'SwarmIsland.app/Contents/Helpers/helper', 'SwarmIsland.app'])
+})
+
+test('a dry run leaves the archive of a release as it was', t => {
+  const repo = repository(t)
+  repo.write(archive, 'the released archive')
+  repo.write(`${archive}.sha256`, 'its sum')
+  // The second dry run fails after it has removed its own earlier files.
+  for (const [env, status] of [[{}, 0], [{ FAKE_UNSIGNED: 'MacOS/SwarmIsland' }, 1]]) {
+    const result = repo.release([version, '--dry-run'], env)
+    assert.equal(result.status, status, result.output)
+    assert.deepEqual([repo.read(archive), repo.read(`${archive}.sha256`)], ['the released archive', 'its sum'])
+  }
+  assert.deepEqual(repo.archives(), [archive, `${archive}.sha256`])
 })
 
 test('a dry run adds a timestamp for a real identity', t => {
@@ -355,7 +462,7 @@ test('the check of the hosted Mac passes without a tag and leaves none', t => {
   const before = state(repo)
   const result = check(repo)
   assert.equal(result.status, 0, result.output)
-  assert.match(result.output, new RegExp(`${archive}: OK`))
+  assert.match(result.output, new RegExp(`${dryArchive}: OK`))
   assert.deepEqual(state(repo), before)
 })
 
@@ -396,5 +503,33 @@ test('a failed check also leaves the tags and the files as they were', t => {
     assert.notEqual(result.status, 0, `${JSON.stringify(env)}\n${result.output}`)
     assert.match(result.output, /error: /)
     assert.deepEqual(state(repo), before)
+  }
+})
+
+test('the check stops with an error at a wrong SHA-256', t => {
+  const repo = repository(t, { tag: null })
+  repo.fake('shasum', `[[ " $* " == *" -c "* ]] && exit 1\n${real('shasum')}`)
+  const before = state(repo)
+  const result = check(repo)
+  assert.equal(result.status, 1, result.output)
+  assert.match(result.output, /error: .*SHA-256/)
+  assert.deepEqual(state(repo), before)
+})
+
+test('a step of the restore that fails does not stop the next one', t => {
+  for (const [tool, body, message, left] of [
+    ['git', `[[ "$*" == "update-ref -d "* ]] && exit 1\n${real('git')}`, /error: .*tag v/, []],
+    // Only when the files exist, so that the removal at the start of the release script passes.
+    ['rm', `[[ "$*" == *-dry-run.zip* && -f "$2" ]] && exit 1\n${real('rm')}`, /error: .*dry run/, [dryArchive, `${dryArchive}.sha256`]],
+  ]) {
+    const repo = repository(t, { tag: null })
+    const folders = repo.watchFolders()
+    repo.fake(tool, body)
+    const result = check(repo)
+    assert.equal(result.status, 1, result.output)
+    assert.match(result.output, message)
+    assert.equal(repo.git('tag'), tool === 'git' ? `v${version}` : '')
+    assert.deepEqual(repo.archives(), left)
+    assert.deepEqual(folders(), [])
   }
 })
