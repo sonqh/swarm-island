@@ -14,7 +14,7 @@ function run(t, checks) {
   mkdirSync(join(root, 'scripts/checks'), { recursive: true })
   copyFileSync(script, join(root, 'scripts/checks.sh'))
   for (const [name, text] of Object.entries(checks)) writeFileSync(join(root, 'scripts/checks', name), text)
-  const result = spawnSync('bash', [join(root, 'scripts/checks.sh')], { encoding: 'utf8', cwd: tmpdir() })
+  const result = spawnSync('bash', [join(root, 'scripts/checks.sh')], { encoding: 'utf8', cwd: tmpdir(), input: 'typed\n' })
   return { status: result.status, lines: result.stdout.trim().split('\n') }
 }
 
@@ -44,5 +44,6 @@ test('a name can have a space', t => {
 })
 
 test('a check cannot read the input of the runner', t => {
-  assert.equal(run(t, { 'a.sh': 'cat', 'b.sh': 'echo last' }).lines.at(-1), '2 checks passed')
+  const { lines } = run(t, { 'a.sh': 'cat', 'b.sh': 'echo last' })
+  assert.deepEqual(lines, ['== scripts/checks/a.sh', '== scripts/checks/b.sh', 'last', '2 checks passed'])
 })
