@@ -55,18 +55,11 @@
                 let clock = ContinuousClock()
                 return await withCheckedContinuation { continuation in
                     let start = clock.now
-                    var commits = 0
                     committed = {
                         let time = clock.now - start
                         // The drawing has the new state one or more commits before SwiftUI draws its content.
-                        var isDrawn = presenter.island.state.presentation == wanted
-                        if isOpening, isDrawn {
-                            commits += 1
-                            let shows = showsContent()
-                            FileHandle.standardError.write(
-                                Data("PROBE \(commits) at \(time / .milliseconds(1)) ms shows \(shows)\n".utf8))
-                            isDrawn = shows
-                        }
+                        let isDrawn =
+                            presenter.island.state.presentation == wanted && (!isOpening || showsContent())
                         guard isDrawn || time > .seconds(2) else { return }
                         committed = {}
                         continuation.resume(returning: isDrawn ? time / .milliseconds(1) : nil)
@@ -109,7 +102,8 @@
         }
 
         /// True when the committed layers of the panel have something bright between its top and its bottom strip.
-        /// The black shape has nothing there, and a closed island is not higher than the strip.
+        /// The black shape has nothing there, and a closed island is not higher than the strip. Content counts after its
+        /// fade reached an eighth. The drawing of the layers here delays a later commit, so a time is never too short.
         private static func showsContent() -> Bool {
             // Points. Higher than a camera housing, and lower than the first row of Home.
             let strip = 48
