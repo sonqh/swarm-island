@@ -146,8 +146,16 @@ test('a self test needs each value of the suite and compares none with a limit',
   const report = buildReport(small())
   assert.equal(report.result, 'self-test complete')
   assert.equal(report.exitCode, 0)
-  // The counters of a trace stay visible as pending.
+  // The counters of a trace stay visible as pending. So does the count of observers, which macOS does not give.
   assert.ok(report.pending.includes('idle frames'))
+  const uncounted = buildReport(small({
+    bench: benched({
+      clickMs: [1, 1, 1], shortcutMs: [1, 1, 1], cycles: 10, waitSeconds: 1,
+      observersBefore: undefined, observersAfter: undefined,
+    }),
+  }))
+  assert.equal(uncounted.exitCode, 0)
+  assert.ok(uncounted.pending.includes('panel lifecycle, observers added'))
   assert.equal(buildReport(small({ bench: null })).exitCode, 3)
   assert.equal(buildReport(small({ app: null })).exitCode, 3)
 })

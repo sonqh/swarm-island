@@ -1,43 +1,54 @@
 #!/bin/bash
-# Temporary probe: where macOS lists observers that a process registered.
+# The self test of the suite `everyday`: each value of the suite arrives. It also proves that the released binary
+# has no text of Bench.swift (011/D4).
 set -euo pipefail
-dir=$(mktemp -d)
-trap 'rm -rf "$dir"' EXIT
-cat > "$dir/probe.swift" <<'SWIFT'
-import AppKit
-import ObjectiveC
+cd "$(dirname "$0")/../.."
 
-final class Probe: NSObject { @objc func hear(_ n: Notification) {} }
-func count(_ text: String, _ part: String) -> Int { text.components(separatedBy: part).count - 1 }
-func describe(_ label: String) {
-    let cf = CFCopyDescription(CFNotificationCenterGetLocalCenter()) as String
-    let loop = CFCopyDescription(CFRunLoopGetMain()) as String
-    let d = CFCopyDescription(NotificationCenter.default) as String
-    print("\(label): localCF chars \(cf.count) mine \(count(cf, "swarmisland")) | nsDefault chars \(d.count) mine \(count(d, "swarmisland")) | runloop observers \(count(loop, "CFRunLoopObserver 0x"))")
-    for line in cf.split(separator: "\n").prefix(4) { print("CFHEAD \(line.prefix(200))") }
-    for line in cf.split(separator: "\n") where line.contains("swarmisland") { print("CFMINE \(line.prefix(200))") }
+# TEMPORARY probe: does `heap` count the registrations of a notification center?
+probe=$(mktemp -d)
+cat >"$probe/p.swift" <<'SWIFT'
+import AppKit
+final class Hearer: NSObject { @objc func hear(_ n: Notification) {} }
+let count = Int(CommandLine.arguments[1]) ?? 0
+var kept: [Any] = []
+for i in 0..<count {
+    kept.append(NotificationCenter.default.addObserver(forName: .init("block\(i)"), object: nil, queue: nil) { _ in })
+    let hearer = Hearer()
+    NotificationCenter.default.addObserver(hearer, selector: #selector(Hearer.hear), name: .init("selector\(i)"), object: nil)
+    kept.append(hearer)
 }
-_ = NSApplication.shared
-describe("before")
-let probe = Probe()
-let name = Notification.Name("swarmisland-probe-name")
-NotificationCenter.default.addObserver(probe, selector: #selector(Probe.hear), name: name, object: nil)
-let token = NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in }
-let loopObserver = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, 0) { _, _ in }
-CFRunLoopAddObserver(CFRunLoopGetMain(), loopObserver, .commonModes)
-describe("after")
-NotificationCenter.default.removeObserver(probe)
-NotificationCenter.default.removeObserver(token)
-CFRunLoopObserverInvalidate(loopObserver)
-describe("removed")
-for cls in [NotificationCenter.self, object_getClass(NotificationCenter.default)!] as [AnyClass] {
-    var n: UInt32 = 0
-    if let list = class_copyMethodList(cls, &n) {
-        let names = (0..<Int(n)).map { NSStringFromSelector(method_getName(list[$0])) }
-        print("METHODS \(cls): \(names.sorted().joined(separator: " "))")
-        free(list)
-    }
-}
+RunLoop.main.run()
 SWIFT
-swift "$dir/probe.swift"
-exit 1
+if swiftc "$probe/p.swift" -o "$probe/p"; then
+    for count in 0 1000; do
+        "$probe/p" $count &
+        pid=$!
+        sleep 2
+        heap $pid >"$probe/$count.txt" 2>&1 &
+        tool=$!
+        for _ in $(seq 40); do [ -n "$(jobs -r | grep heap || true)" ] || break; sleep 1; done
+        kill $tool 2>/dev/null || true
+        kill $pid
+        wait $pid 2>/dev/null || true
+        echo "PROBE heap with $count registrations of each kind: $(wc -l <"$probe/$count.txt") lines"
+        head -5 "$probe/$count.txt" | sed 's/^/PROBE /'
+        grep -iE "notification|observer|CFX" "$probe/$count.txt" | head -30 | sed 's/^/PROBE /' || true
+    done
+fi
+rm -rf "$probe"
+
+started=$SECONDS
+bash Benchmarks/run.sh --suite everyday --self-test
+echo "the self test took $((SECONDS - started)) s"
+
+marker=swarmisland-bench-report
+# The BENCH binary must have the text, or the search below could not fail.
+if ! grep -qa "$marker" .build/bench/SwarmIsland.app/Contents/MacOS/SwarmIsland; then
+    echo "error: the BENCH binary has no '$marker', so this check proves nothing" >&2
+    exit 1
+fi
+if grep -qa "$marker" dist/SwarmIsland.app/Contents/MacOS/SwarmIsland; then
+    echo "error: the released binary has text of Bench.swift" >&2
+    exit 1
+fi
+echo "the BENCH binary has '$marker' and the released binary does not"
