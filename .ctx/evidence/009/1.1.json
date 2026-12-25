@@ -13,7 +13,7 @@
     "scripts/checks.test.mjs": "617a413d6eef0c65b4d55c896061d0b33b68145021271fb822ca8aa8d03ba77b",
     "scripts/checks/release.sh": "b47ec0bf98d3fdbf6f2afe63f8aebe702e1e530aa7c18f27feb74aa98c07eacc",
     "scripts/release.sh": "8f103870c4d4078407affab36d7ec682efec3d9058e98f128296694e64f46f48",
-    "scripts/release.test.mjs": "faf9bb6d8340851e086f99bb9708a376db876090f1ba9fcbc74fd8f1960da1f8"
+    "scripts/release.test.mjs": "2bae9ac3f713d8e20f22b90043f77b3710605d8f2103d46802b33fb9373fa15c"
   },
   "kind": "command",
   "reqs": [
@@ -22,10 +22,11 @@
   "started_at": "2026-12-25T14:26:00.000Z",
   "task": "009/1.1",
   "tool_version": "0.8.0",
+  "verified_at": "2026-12-25T15:51:28.780Z",
   "verify": {
     "command": "node --test scripts/release.test.mjs",
     "exit": 0,
     "stderr_tail": "",
-    "stdout_sha256": "b4c618cd336f6a55b626781c74f16a29e6fa726b903e095b5ce6108aebc97192"
+    "stdout_sha256": "825250d813ebf9a435f26468c54fa209edfe4e62a640495ae7641a5731e4393a"
   }
 }
