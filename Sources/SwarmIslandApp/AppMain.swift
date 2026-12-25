@@ -174,8 +174,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !isStopped, updateCheck == nil else { return }
         updateCheck = Task {
             let result = await checkRelease()
-            guard !isStopped else { return }
-            show(result)
+            // A modal alert holds its caller. Inside this task it would also hold each other task of the main
+            // actor, so the alert starts from the run loop.
+            RunLoop.main.perform { [weak self] in
+                MainActor.assumeIsolated { self?.show(result) }
+            }
+            // `perform` does not wake a loop that waits for an event.
+            CFRunLoopWakeUp(CFRunLoopGetMain())
         }
     }
 
