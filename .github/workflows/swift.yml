@@ -52,6 +52,9 @@ jobs:
       - name: Check the app
         if: steps.package.outputs.found == 'yes' && hashFiles('scripts/app.sh') != ''
         run: bash scripts/app.sh --check
+      - name: Checks of the epic
+        if: steps.package.outputs.found == 'yes'
+        run: bash scripts/checks.sh
       - name: Keep the images
         if: always() && steps.package.outputs.found == 'yes'
         uses: actions/upload-artifact@v4

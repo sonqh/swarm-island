@@ -1,0 +1,28 @@
+{
+  "at": "2026-12-25T14:25:50.847Z",
+  "bundle_chars": 7599,
+  "diff": [
+    ".github/workflows/swift.yml",
+    "scripts/checks.sh",
+    "scripts/checks.test.mjs"
+  ],
+  "files": {
+    ".github/workflows/swift.yml": "7d9834482fb59194855737c765c447587f1de5e3c8fb9242ecf956021aefc9ee",
+    "scripts/checks.sh": "739303eea294da4c5ad7f5fe124a5325e04d6237c40be4d305cd21ff8513dca0",
+    "scripts/checks.test.mjs": "63c994cb4a1760cbeac01e41ae04c11e055bebc7e27061889c339b6ad90607f5"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-REL-003",
+    "REQ-RES-003"
+  ],
+  "started_at": "2026-12-25T14:25:34.640Z",
+  "task": "008/1.1",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "node --test scripts/checks.test.mjs",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "a15b985093b5ff5da69a392235d18bb7309401c55109f459b8408de365e58ce5"
+  }
+}
