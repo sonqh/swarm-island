@@ -1,5 +1,6 @@
 // Implements: REQ-UI-001
 // Implements: REQ-MEET-001
+// Implements: REQ-REL-002
 import AppKit
 import Carbon.HIToolbox
 import SwarmIslandCore
@@ -28,6 +29,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let calendar: CalendarReader
     private let frontApp: @MainActor () -> pid_t?
     private let notifications: NotificationCenter
+    private let checkRelease: @Sendable () async -> UpdateResult
+    private let showAlert: @MainActor (NSAlert, _ takesKeyboard: Bool) -> NSApplication.ModalResponse
+    private let openPage: @MainActor (URL) -> Bool
+    /// Lives from the click until the alert is closed. Decision 010/D2.
+    private var updateCheck: Task<Void, Never>?
+    private var isShowingUpdate = false
     /// The question of macOS is open and the island still waits for it.
     private var isAskingForCalendar = false
 
@@ -45,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         anchor: { [weak self] in self?.menuBarItem.anchor }, frontApp: activation)
     private(set) lazy var menuBarItem: MenuBarItem = MenuBarItem(
         store: store, onSettings: { [weak self] in self?.openSettings(on: self?.menuBarItem.anchor?.screen) },
+        onCheckForUpdates: { [weak self] in self?.checkForUpdates() },
         quit: { NSApplication.shared.terminate(nil) })
     private lazy var shortcut = Shortcut(registrar: hotKeys) { [weak self] in
         self?.store.send(.shortcut)
@@ -73,7 +81,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         frontApp: @escaping @MainActor () -> pid_t? = {
             NSWorkspace.shared.frontmostApplication?.processIdentifier
         },
-        notifications: NotificationCenter = .default
+        notifications: NotificationCenter = .default,
+        checkForUpdates: @escaping @Sendable () async -> UpdateResult = { await UpdateCheck().run() },
+        showAlert: @escaping @MainActor (NSAlert, _ takesKeyboard: Bool) -> NSApplication.ModalResponse = {
+            UpdateAlert.run($0, takesKeyboard: $1)
+        },
+        openPage: @escaping @MainActor (URL) -> Bool = { NSWorkspace.shared.open($0) }
     ) {
         self.settingsStore = settingsStore
         self.displays = displays
@@ -82,6 +95,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.calendar = calendar
         self.frontApp = frontApp
         self.notifications = notifications
+        checkRelease = checkForUpdates
+        self.showAlert = showAlert
+        self.openPage = openPage
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) { start() }
@@ -95,7 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         activation.keepsActivation = { [weak self] in
             guard let self, !store.state.isDropTarget else { return false }
             return settingsWindow.window.isVisible || store.state.awaitingSystemPrompt
-                || presenter.shelfFiles.isSharing
+                || presenter.shelfFiles.isSharing || isShowingUpdate
         }
         activation.watch(local: notifications)
         shortcut.use(store.state.settings.shortcut)
@@ -104,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func stop() {
         isStopped = true
+        updateCheck?.cancel()
         systemEvents.stop()
         activation.stop()
         shortcut.stop()
@@ -155,6 +172,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             store.send(.meetings(.changed))
         }
+    }
+
+    /// Only the menu item calls this. Decision 010/D3.
+    private func checkForUpdates() {
+        guard !isStopped, updateCheck == nil else { return }
+        let app = frontApp()
+        updateCheck = Task {
+            let result = await checkRelease()
+            // A modal alert holds its caller. Inside this task it would also hold each other task of the main
+            // actor, so the alert starts from the run loop.
+            RunLoop.main.perform { [weak self] in
+                MainActor.assumeIsolated { self?.show(result, clickedIn: app) }
+            }
+            // `perform` does not wake a loop that waits for an event.
+            CFRunLoopWakeUp(CFRunLoopGetMain())
+        }
+    }
+
+    private func show(_ result: UpdateResult, clickedIn app: pid_t?) {
+        guard !isStopped else { return }
+        activation.remember()
+        // Settings can be the window that the user works in.
+        let wasActive = activation.isActive()
+        // The answer can take 10 seconds. A user who types in another app by then keeps the keyboard there.
+        let front = frontApp()
+        let takesKeyboard = front == app || front == ProcessInfo.processInfo.processIdentifier
+        isShowingUpdate = true
+        let answer = showAlert(UpdateAlert.alert(for: result), takesKeyboard)
+        isShowingUpdate = false
+        updateCheck = nil
+        // The app can have stopped while the alert was open.
+        guard !isStopped else { return }
+        // The browser comes to the front by itself.
+        if let page = UpdateAlert.page(of: result, answer: answer), openPage(page) { return }
+        // Without a window this app must not keep the keyboard. A click on an alert that did not take it also
+        // makes the app active.
+        if !wasActive { activation.giveBack() }
     }
 
     private func openSettings(on screen: CGRect?) {
