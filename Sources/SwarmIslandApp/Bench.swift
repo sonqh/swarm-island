@@ -6,9 +6,9 @@
 
     /// Opens and closes Home inside the running app, prints the raw values for `Benchmarks/report.mjs` and quits.
     ///
-    /// The time of one opening starts when the event goes to the store. It ends after Core Animation committed the
-    /// first drawing that shows Home. So it has no delivery of the click or the key by macOS before the store, and no
-    /// time of the display after the commit. The motion of the shape goes on after that first frame.
+    /// The time of one opening starts when the event goes to the store. It ends after the first commit of Core
+    /// Animation whose layers show content of Home. So it has no delivery of the click or the key by macOS before the
+    /// store, and no time of the display after the commit. The motion goes on after that first frame.
     @MainActor
     enum Bench {
         private struct Report: Encodable {
@@ -44,22 +44,31 @@
             CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
             defer { CFRunLoopObserverInvalidate(observer) }
 
-            /// Milliseconds until the commit of the first drawing that shows `wanted`. Nil is a missing value: no such
-            /// drawing in 2 seconds, or the island showed it before the event.
+            /// Milliseconds until the commit of the first frame of `wanted`. Nil is a missing value: no such frame in
+            /// 2 seconds, or the island was not in the other state before the event.
             func frame(_ event: IslandEvent, shows wanted: Presentation) async -> Double? {
-                guard presenter.island.state.presentation != wanted else { return nil }
+                let isOpening = wanted != .closed
+                guard presenter.island.state.presentation == (isOpening ? .closed : .open(.home)) else { return nil }
                 // Its end wakes the run loop, so that the observer also sees the end of the limit.
                 let limit = Task { await pause(2.1) }
                 defer { limit.cancel() }
                 let clock = ContinuousClock()
                 return await withCheckedContinuation { continuation in
                     let start = clock.now
+                    var commits = 0
                     committed = {
                         let time = clock.now - start
-                        let isDrawn = presenter.island.state.presentation == wanted
+                        // The drawing has the new state one or more commits before SwiftUI draws its content.
+                        var isDrawn = presenter.island.state.presentation == wanted
+                        if isOpening, isDrawn {
+                            commits += 1
+                            let shows = showsContent()
+                            FileHandle.standardError.write(
+                                Data("PROBE \(commits) at \(time / .milliseconds(1)) ms shows \(shows)\n".utf8))
+                            isDrawn = shows
+                        }
                         guard isDrawn || time > .seconds(2) else { return }
                         committed = {}
-                        probe("commit, wanted \(wanted), drawn \(isDrawn)")
                         continuation.resume(returning: isDrawn ? time / .milliseconds(1) : nil)
                     }
                     store.send(event)
@@ -70,7 +79,6 @@
             func visit(_ event: IslandEvent) async -> (opened: Double?, closed: Double?) {
                 let opened = await frame(event, shows: .open(.home))
                 await pause(0.25)
-                probe("after the motion")
                 let closed = await frame(.escape, shows: .closed)
                 await pause(0.25)
                 return (opened, closed)
@@ -100,27 +108,27 @@
             NSApplication.shared.terminate(nil)
         }
 
-        private static var probes = 0
-
-        private static func probe(_ label: String) {
-            probes += 1
-            guard probes < 16, let view = NSApp.windows.first(where: { $0 is IslandPanel })?.contentView,
-                let layer = view.layer
-            else { return }
+        /// True when the committed layers of the panel have something bright between its top and its bottom strip.
+        /// The black shape has nothing there, and a closed island is not higher than the strip.
+        private static func showsContent() -> Bool {
+            // Points. Higher than a camera housing, and lower than the first row of Home.
+            let strip = 48
+            guard let view = NSApp.windows.first(where: { $0 is IslandPanel })?.contentView, let layer = view.layer
+            else { return false }
             let width = Int(view.bounds.width)
             let height = Int(view.bounds.height)
-            guard
+            guard height > 2 * strip,
                 let context = CGContext(
                     data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                     space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
                 let data = context.data
-            else { return }
+            else { return false }
             layer.render(in: context)
             let row = context.bytesPerRow
             let bytes = data.bindMemory(to: UInt8.self, capacity: row * height)
-            var bright = 0
-            for y in 0..<height { for x in 0..<width where bytes[y * row + x * 4] > 128 { bright += 1 } }
-            FileHandle.standardError.write(Data("PROBE \(label): \(width)x\(height), bright pixels \(bright)\n".utf8))
+            return (strip..<height - strip).contains { y in
+                (0..<width).contains { x in bytes[y * row + x * 4] > 32 }
+            }
         }
 
         private static func pause(_ seconds: Double) async {

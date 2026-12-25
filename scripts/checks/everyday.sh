@@ -7,12 +7,6 @@ cd "$(dirname "$0")/../.."
 started=$SECONDS
 bash Benchmarks/run.sh --suite everyday --self-test
 echo "the self test took $((SECONDS - started)) s"
-echo "PROBE bash on PATH $(bash -c 'echo $BASH_VERSION'), /bin/bash $(/bin/bash -c 'echo $BASH_VERSION')"
-sleep 120 &
-helper=$!
-/bin/bash Benchmarks/run.sh --suite everyday --self-test --helper sleep || echo "PROBE run with a helper ended with $?"
-kill $helper
-grep -E '"name"|processesSeen|"result"' Benchmarks/local/everyday.json | head -40 | sed 's/^/PROBE /'
 
 marker=swarmisland-bench-report
 # The BENCH binary must have the text, or the search below could not fail.
