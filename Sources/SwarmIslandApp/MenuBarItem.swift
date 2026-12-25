@@ -14,17 +14,19 @@ final class MenuBarItem: NSObject {
     let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let store: IslandStore
     private let onSettings: () -> Void
+    private let onCheckForUpdates: () -> Void
     private let quit: () -> Void
     private let showMenu: ((NSMenu) -> Void)?
     private var isStopped = false
 
     /// `showMenu` replaces the real menu in a test, because an open menu blocks the main thread.
     init(
-        store: IslandStore, onSettings: @escaping () -> Void, quit: @escaping () -> Void,
-        showMenu: ((NSMenu) -> Void)? = nil
+        store: IslandStore, onSettings: @escaping () -> Void, onCheckForUpdates: @escaping () -> Void,
+        quit: @escaping () -> Void, showMenu: ((NSMenu) -> Void)? = nil
     ) {
         self.store = store
         self.onSettings = onSettings
+        self.onCheckForUpdates = onCheckForUpdates
         self.quit = quit
         self.showMenu = showMenu
         super.init()

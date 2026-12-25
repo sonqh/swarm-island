@@ -45,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         anchor: { [weak self] in self?.menuBarItem.anchor }, frontApp: activation)
     private(set) lazy var menuBarItem: MenuBarItem = MenuBarItem(
         store: store, onSettings: { [weak self] in self?.openSettings(on: self?.menuBarItem.anchor?.screen) },
-        quit: { NSApplication.shared.terminate(nil) })
+        onCheckForUpdates: {}, quit: { NSApplication.shared.terminate(nil) })
     private lazy var shortcut = Shortcut(registrar: hotKeys) { [weak self] in
         self?.store.send(.shortcut)
     }
@@ -73,7 +73,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         frontApp: @escaping @MainActor () -> pid_t? = {
             NSWorkspace.shared.frontmostApplication?.processIdentifier
         },
-        notifications: NotificationCenter = .default
+        notifications: NotificationCenter = .default,
+        checkForUpdates: @escaping @Sendable () async -> UpdateResult = { await UpdateCheck().run() },
+        showAlert: @escaping @MainActor (NSAlert) -> NSApplication.ModalResponse = UpdateAlert.run
     ) {
         self.settingsStore = settingsStore
         self.displays = displays
