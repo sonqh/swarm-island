@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 const source = fileURLToPath(new URL('../', import.meta.url))
 const files = [
   '.gitignore', 'Support/Info.plist', 'Support/SwarmIsland.entitlements',
-  'scripts/app.sh', 'scripts/test.sh', 'scripts/release.sh',
+  'scripts/app.sh', 'scripts/test.sh', 'scripts/release.sh', 'scripts/checks/release.sh',
 ]
 const version = readFileSync(join(source, 'Support/Info.plist'), 'utf8')
   .match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)</)[1]
@@ -47,8 +47,8 @@ case " $* " in
     if [[ "$target" == *.app ]]; then
       echo "$signer" > "$FAKE_STATE/signer"
       rm -f "$FAKE_STATE/runtime" "$FAKE_STATE/entitlements"
-      [[ " $* " == *" --options runtime "* ]] && touch "$FAKE_STATE/runtime"
-      [[ " $* " == *" --entitlements "* ]] && cp Support/SwarmIsland.entitlements "$FAKE_STATE/entitlements"
+      [[ " $* " == *" --options runtime "* && -z "\${FAKE_NO_RUNTIME:-}" ]] && touch "$FAKE_STATE/runtime"
+      [[ " $* " == *" --entitlements "* && -z "\${FAKE_NO_ENTITLEMENTS:-}" ]] && cp Support/SwarmIsland.entitlements "$FAKE_STATE/entitlements"
     fi ;;
   *" --verify "*)
     if matches "\${FAKE_UNSIGNED:-}"; then echo "$target: code object is not signed at all" >&2; exit 1; fi ;;
@@ -290,4 +290,111 @@ test('a release signs from inside to outside, gets the ticket and packs the arch
     ['swift test', 'swift build', 'ditto', 'xcrun notarytool submit', 'xcrun stapler', 'spctl', 'ditto'])
   assert.match(repo.calls('xcrun')[0], /^xcrun notarytool submit \S+ --keychain-profile swarm-island --wait$/)
   assert.ok(repo.calls('spctl')[0].startsWith('spctl --assess --type execute -vv '))
+})
+
+// Covers: SCN-REL-003-2
+test('a dry run also stops before the build at a wrong start', t => {
+  for (const [options, args, prepare] of [
+    [{}, [version], repo => writeFileSync(join(repo.repo, 'New.swift'), '')],
+    [{ tag: null }, [version], () => {}],
+    [{ tag: 'v9.9.9' }, ['9.9.9'], () => {}],
+  ]) {
+    const repo = repository(t, options)
+    prepare(repo)
+    stoppedBeforeTheBuild(repo, repo.release([...args, '--dry-run']), /error: /)
+  }
+})
+
+test('a dry run needs no identity, runs no test and asks Apple nothing', t => {
+  const repo = repository(t)
+  const result = repo.release([version, '--dry-run'], { SIGN_IDENTITY: undefined, FAKE_NESTED: 'Helpers/helper' })
+  assert.equal(result.status, 0, result.output)
+  assert.deepEqual(repo.archives(), [archive, `${archive}.sha256`])
+  assert.match(result.output, /Dry run.*Do not publish/)
+  assert.ok(repo.calls('swift').every(line => line.startsWith('swift build ')))
+  assert.deepEqual([...repo.calls('xcrun'), ...repo.calls('spctl'), ...repo.calls('gh')], [])
+
+  const signs = repo.calls('codesign').filter(line => line.includes(' --sign '))
+  assert.ok(signs.every(line => line.includes(' --sign - ') && !line.includes('--timestamp')))
+  // app.sh signs the app once, then release.sh signs the helper and the app again.
+  assert.deepEqual(signs.map(line => line.split('dist/').at(-1)),
+    ['SwarmIsland.app', 'SwarmIsland.app/Contents/Helpers/helper', 'SwarmIsland.app'])
+})
+
+test('a dry run adds a timestamp for a real identity', t => {
+  const repo = repository(t)
+  assert.equal(repo.release([version, '--dry-run']).status, 0)
+  const signs = repo.calls('codesign').filter(line => line.includes(identity))
+  assert.equal(signs.length, 1)
+  assert.match(signs[0], /--options runtime .*--timestamp /)
+})
+
+// Covers: SCN-REL-003-1
+test('a dry run also stops at a nested binary without a valid signature', t => {
+  const repo = repository(t)
+  const env = { SIGN_IDENTITY: undefined, FAKE_NESTED: 'Helpers/helper', FAKE_UNSIGNED: 'Helpers/helper' }
+  const result = repo.release([version, '--dry-run'], env)
+  assert.equal(result.status, 1, result.output)
+  assert.match(result.output, /error: .*Helpers\/helper/)
+  assert.deepEqual(repo.archives(), [])
+})
+
+// The tags and the files that Git sees or that dist/ had. A check must leave them as they were.
+function state(repo) {
+  return {
+    tags: repo.git('for-each-ref', '--format=%(objectname) %(refname)', 'refs/tags'),
+    changes: repo.git('status', '--porcelain', '--untracked-files=all'),
+    archives: repo.archives().map(name => [name, readFileSync(join(repo.repo, 'dist', name), 'utf8')]),
+  }
+}
+
+const check = (repo, env = {}) => repo.script('scripts/checks/release.sh', [], { SIGN_IDENTITY: undefined, ...env })
+
+test('the check of the hosted Mac passes without a tag and leaves none', t => {
+  const repo = repository(t, { tag: null })
+  const before = state(repo)
+  const result = check(repo)
+  assert.equal(result.status, 0, result.output)
+  assert.match(result.output, new RegExp(`${archive}: OK`))
+  assert.deepEqual(state(repo), before)
+})
+
+test('the check leaves a tag and an archive of an earlier release as they were', t => {
+  const repo = repository(t, { tag: null })
+  repo.git('tag', '-a', '-m', 'released', `v${version}`)
+  repo.git('commit', '--quiet', '--allow-empty', '-m', 'second')
+  mkdirSync(join(repo.repo, 'dist'))
+  writeFileSync(join(repo.repo, 'dist', archive), 'the released archive')
+  const before = state(repo)
+  // The check reads no secret, also if the shell of the owner has the identity.
+  const result = check(repo, { SIGN_IDENTITY: identity })
+  assert.equal(result.status, 0, result.output)
+  assert.ok(!repo.calls('codesign').some(line => line.includes(identity)))
+  assert.deepEqual(state(repo), before)
+})
+
+test('the check never pushes', t => {
+  const repo = repository(t, { tag: null })
+  const remote = join(repo.repo, '../remote')
+  repo.git('init', '--quiet', '--bare', remote)
+  repo.git('remote', 'add', 'origin', remote)
+  repo.git('config', 'push.followTags', 'true')
+  assert.equal(check(repo).status, 0)
+  assert.equal(repo.git('ls-remote', 'origin'), '')
+})
+
+test('a failed check also leaves the tags and the files as they were', t => {
+  for (const env of [
+    { FAKE_UNSIGNED: 'MacOS/SwarmIsland' },        // the release script stops
+    { FAKE_UNSIGNED: 'unpacked/SwarmIsland.app' }, // the app in the archive has no valid signature
+    { FAKE_NO_RUNTIME: '1' },
+    { FAKE_NO_ENTITLEMENTS: '1' },
+  ]) {
+    const repo = repository(t, { tag: null })
+    const before = state(repo)
+    const result = check(repo, env)
+    assert.notEqual(result.status, 0, `${JSON.stringify(env)}\n${result.output}`)
+    assert.match(result.output, /error: /)
+    assert.deepEqual(state(repo), before)
+  }
 })
