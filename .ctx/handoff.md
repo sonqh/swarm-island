@@ -23,6 +23,10 @@ reopened:
 open_questions:
 - Q5 Plan for the signed download: a release script, an update check on request, measurements and five workdays of use. Two tasks need a paid Apple Developer account. Approve to start? (task 006-direct-release, 2026-12-22)
 - Q8 Deferred by the owner on 2026-12-23, not a blocker: measure 30 idle minutes with the features of change 004 on, with the limits of docs/performance.md. Task 006/2.2 can do it. When? (task none, 2026-12-23)
+- Q9 One step on the hosted Mac runs each check in scripts/checks. Part of the release epic in 006. Approve to start? (task 008-hosted-checks, 2026-12-25)
+- Q10 A script turns a tag into a checked archive. Part of the release epic in 006. Approve to start? (task 009-release-script, 2026-12-25)
+- Q11 The menu gets Check for Updates, with one request to GitHub after a click. Part of the release epic in 006. Approve to start? (task 010-update-check, 2026-12-25)
+- Q12 A suite measures the release build and fails for a missing value. Part of the release epic in 006. Approve to start? (task 011-everyday-suite, 2026-12-25)
 resolved:
 - Q1 Review the resident session path and budgets before starting implementation. (task 001-resident-sessions, 2026-12-17) answer: Owner approved the resident session path and budgets on 2026-12-20. Provider versions, hook changes and usage budget for the M0 trial still need separate approval.
 - Q2 Plan for the app shell: a SwiftPM package, one store with one deadline, the notch panel, the shortcut, the menu bar, Settings and a local app bundle. It has 12 tasks and adds no dependency. This also accepts points 2 and 3 of ADR-008. Approve to start? (task 003-app-shell, 2026-12-22) answer: Owner approved the plan for change 003 on 2026-12-22, with points 2 and 3 of ADR-008. The plans for 004 to 007 stay open.

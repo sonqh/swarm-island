@@ -1,0 +1,8 @@
+{
+  "n": 9,
+  "asked_at": "2026-12-25T14:20:16.630Z",
+  "task": "008-hosted-checks",
+  "text": "One step on the hosted Mac runs each check in scripts/checks. Part of the release epic in 006. Approve to start?",
+  "status": "open",
+  "stage": "design"
+}

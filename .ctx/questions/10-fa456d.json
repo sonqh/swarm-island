@@ -1,0 +1,8 @@
+{
+  "n": 10,
+  "asked_at": "2026-12-25T14:20:16.804Z",
+  "task": "009-release-script",
+  "text": "A script turns a tag into a checked archive. Part of the release epic in 006. Approve to start?",
+  "status": "open",
+  "stage": "design"
+}

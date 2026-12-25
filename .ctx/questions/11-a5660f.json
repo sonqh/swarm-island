@@ -1,0 +1,8 @@
+{
+  "n": 11,
+  "asked_at": "2026-12-25T14:20:16.991Z",
+  "task": "010-update-check",
+  "text": "The menu gets Check for Updates, with one request to GitHub after a click. Part of the release epic in 006. Approve to start?",
+  "status": "open",
+  "stage": "design"
+}

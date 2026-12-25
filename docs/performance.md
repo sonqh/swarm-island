@@ -36,7 +36,7 @@ Measure on battery and on power for the idle run. Include sleep, wake, lock and 
 
 ## Tools
 
-The [process sampler](development.md#measure-a-process) reads CPU, footprint, wakeups and disk use of any process. `Benchmarks/run.sh` adds the workloads. Task 006/2.1 writes it with the suite `everyday`, and task 007/6.1 adds the suite `assistants`.
+The [process sampler](development.md#measure-a-process) reads CPU, footprint, wakeups and disk use of any process. `Benchmarks/run.sh` adds the workloads. Task 011/1.2 writes it with the suite `everyday`, and task 007/6.1 adds the suite `assistants`.
 
 Each suite exits with an error if a value is missing or over its limit. The report names the commit, the Mac, the build, each run and its unit. A separate build with the flag `BENCH` measures the first frame. The released app contains no measurement code.
 
