@@ -321,3 +321,52 @@ extension WindowTests {
         }
     }
 }
+
+@MainActor
+private final class Probe: NSObject {
+    var ran = false
+    var done = false
+    var name = ""
+
+    @objc func look() {
+        for line in Thread.callStackSymbols.prefix(40) { print("PROBE \(name) | \(line)") }
+        ran = false
+        Task { self.ran = true }
+        var results: [Int32] = []
+        let start = ContinuousClock.now
+        for _ in 0..<50 where !ran {
+            results.append(CFRunLoopRunInMode(.defaultMode, 0.01, false).rawValue)
+        }
+        print("PROBE \(name) ran=\(ran) time=\(ContinuousClock.now - start) results=\(Set(results))")
+        done = true
+    }
+}
+
+extension WindowTests {
+    @MainActor @Suite(.serialized)
+    struct ProbeTests {
+        @Test func probe() async {
+            _ = NSApplication.shared
+            let probe = Probe()
+            probe.name = "direct"
+            probe.look()
+
+            probe.name = "perform"
+            probe.done = false
+            RunLoop.main.perform { MainActor.assumeIsolated { probe.look() } }
+            CFRunLoopWakeUp(CFRunLoopGetMain())
+            await wait { probe.done }
+
+            probe.name = "selector"
+            probe.done = false
+            probe.performSelector(onMainThread: #selector(Probe.look), with: nil, waitUntilDone: false)
+            await wait { probe.done }
+
+            probe.name = "afterDelay"
+            probe.done = false
+            probe.perform(#selector(Probe.look), with: nil, afterDelay: 0.01)
+            await wait { probe.done }
+            #expect(probe.done)
+        }
+    }
+}
