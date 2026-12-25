@@ -74,6 +74,8 @@ test('a complete run within the limits passes and names its commit, Mac, build a
 })
 
 // Covers: SCN-RES-003-1
+// Covers: REQ-RES-003
+// Covers: SCN-RES-003-1
 test('a missing counter is named and withholds the pass', () => {
   const cases = [
     ['idle frames', raw({ trace: { idleTimers: 0, idleHelperStarts: 0 } })],
@@ -115,6 +117,7 @@ test('a run without its commit, Mac or build does not pass', () => {
 })
 
 // Covers: SCN-RES-003-4
+// Covers: SCN-RES-003-4
 test('a p95 above 100 ms fails that input only', () => {
   // The nearest rank of 95 in 100 values is the 95th. Six slow openings reach it, five do not.
   const slow = count => [...Array(100 - count).fill(20), ...Array(count).fill(130)]
@@ -129,6 +132,7 @@ test('a p95 above 100 ms fails that input only', () => {
   assert.equal(buildReport(raw({ bench: benched({ clickMs: slow(5) }) })).result, 'pass')
 })
 
+// Covers: SCN-RES-003-5
 // Covers: SCN-RES-003-5
 test('a helper is added to the app, and 45 MiB plus 9 MiB fail the limit of 50 MiB', () => {
   const report = buildReport(raw({
