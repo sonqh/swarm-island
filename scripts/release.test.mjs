@@ -157,6 +157,8 @@ function stoppedBeforeTheBuild(repo, result, message) {
 }
 
 // Covers: SCN-REL-003-2
+// Covers: REQ-REL-003
+// Covers: SCN-REL-003-2
 test('a changed file stops the release before the build', t => {
   const repo = repository(t)
   writeFileSync(join(repo.repo, 'Support/Info.plist'), '\n', { flag: 'a' })
@@ -177,6 +179,7 @@ test('a missing tag stops the release before the build', t => {
   stoppedBeforeTheBuild(repo, repo.release(), new RegExp(`tag v${version} is not on HEAD`))
 })
 
+// Covers: SCN-REL-003-2
 // Covers: SCN-REL-003-2
 test('a tag on an older commit stops the release before the build', t => {
   const repo = repository(t)
@@ -218,6 +221,7 @@ test('a change during the tests or the build stops the release before the signat
 })
 
 // Covers: SCN-REL-003-2
+// Covers: SCN-REL-003-2
 test('a version that the plist does not have stops the release before the build', t => {
   const repo = repository(t, { tag: 'v9.9.9' })
   stoppedBeforeTheBuild(repo, repo.release(['9.9.9']), new RegExp(`Info.plist has version ${version}`))
@@ -248,6 +252,7 @@ test('a failed test stops the release before the build of the app', t => {
   assert.deepEqual(repo.archives(), [])
 })
 
+// Covers: SCN-REL-003-1
 // Covers: SCN-REL-003-1
 test('one nested binary without a valid signature stops the release and is named', t => {
   const repo = repository(t)
@@ -436,6 +441,7 @@ test('a dry run adds a timestamp for a real identity', t => {
   assert.match(signs[0], /--options runtime .*--timestamp /)
 })
 
+// Covers: SCN-REL-003-1
 // Covers: SCN-REL-003-1
 test('a dry run also stops at a nested binary without a valid signature', t => {
   const repo = repository(t)

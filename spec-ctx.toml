@@ -3,7 +3,7 @@ specs = ["openspec/specs/**/*.md"]
 changes = ["openspec/changes/**/*.md"]
 decisions = ["decisions/*.md"]
 code = ["Sources/**/*.swift", "Benchmarks/**/*.swift"]
-tests = ["Tests/**/*.swift"]
+tests = ["Tests/**/*.swift", "scripts/*.test.mjs"]
 ignore = ["Tests/Fixtures/**", ".build/**"]
 
 [ids]
