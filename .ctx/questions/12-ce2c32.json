@@ -1,0 +1,10 @@
+{
+  "n": 12,
+  "asked_at": "2026-12-25T14:20:17.146Z",
+  "task": "011-everyday-suite",
+  "text": "A suite measures the release build and fails for a missing value. Part of the release epic in 006. Approve to start?",
+  "status": "resolved",
+  "stage": "design",
+  "answer": "Asked without the plan mark by mistake. The plan question of 011-everyday-suite replaces it.",
+  "resolved_at": "2026-12-25T14:24:47.111Z"
+}

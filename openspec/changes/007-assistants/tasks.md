@@ -59,7 +59,7 @@ Start with section 1 on the owner's Mac. The owner approved its scope on 2026-12
 
 ## 6. Acceptance
 
-- [ ] 6.1 Add `--suite assistants` to `Benchmarks/run.sh`. It replays fixtures through the real helper: three sessions, one event per second, five minutes. It compares the shown requests with an independent list. Task 006/2.1 writes to the same script, so the two never run together. Files: `Benchmarks/run.sh`, `Benchmarks/assistants.mjs`. After: 007/2.5, 007/2.7. Needs: nothing. [REQ-RES-005] [REQ-RES-006] Verify: `bash Benchmarks/run.sh --suite assistants --self-test`
+- [ ] 6.1 Add `--suite assistants` to `Benchmarks/run.sh`. It replays fixtures through the real helper: three sessions, one event per second, five minutes. It compares the shown requests with an independent list. Task 011/1.2 writes to the same script, so the two never run together. Files: `Benchmarks/run.sh`, `Benchmarks/assistants.mjs`. After: 007/2.5, 007/2.7. Needs: nothing. [REQ-RES-005] [REQ-RES-006] Verify: `bash Benchmarks/run.sh --suite assistants --self-test`
 
 - [ ] 6.2 Run the suite on the Mac, try each action and record one row per key. Files: `docs/verification/007-assistants.md`. After: 007/4.6, 007/5.2, 007/6.1. Needs: mac. [REQ-RES-005] [REQ-RES-006] [REQ-INT-003] [REQ-INT-004] [REQ-UI-011] Verify: `node scripts/check-record.mjs docs/verification/007-assistants.md memory-3-tasks request-p95 tool-delay-ms claude-request claude-open-tab codex-request codex-open-tab suspended-tab ended-session private-mode quiet-mode connect disconnect-clean`
 

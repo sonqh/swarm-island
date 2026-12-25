@@ -1,0 +1,11 @@
+{
+  "n": 16,
+  "asked_at": "2026-12-25T14:24:47.896Z",
+  "task": "011-everyday-suite",
+  "text": "Plan 011-everyday-suite, part of the release epic in 006. Approve to start?",
+  "status": "resolved",
+  "stage": "plan",
+  "verdict": "approved",
+  "answer": "Owner approved the release epic (006, 008, 009, 010, 011) on 2026-12-25 on a decision card in the project thread: \"Duyệt, em merge luôn 5 PR\". The agent may merge PR 19 and the four PRs of 008 to 011 when the tests are green and the review is done.",
+  "resolved_at": "2026-12-25T14:24:48.019Z"
+}

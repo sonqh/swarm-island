@@ -1,0 +1,10 @@
+{
+  "n": 11,
+  "asked_at": "2026-12-25T14:20:16.991Z",
+  "task": "010-update-check",
+  "text": "The menu gets Check for Updates, with one request to GitHub after a click. Part of the release epic in 006. Approve to start?",
+  "status": "resolved",
+  "stage": "design",
+  "answer": "Asked without the plan mark by mistake. The plan question of 010-update-check replaces it.",
+  "resolved_at": "2026-12-25T14:24:46.998Z"
+}

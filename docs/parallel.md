@@ -55,7 +55,7 @@ The next task starts from a branch that contains the one before. If the next tas
 
 Logic tasks stay away from these files. They write a nested value in a new file, and one screen task connects it. 005/D10 and 007/D19 have the names and types that both sides use. If one of them must change, change the design first and tell the other agents.
 
-`scripts/app.sh` is the only other shared file: 005/1.2 goes first, then 007/2.5. `Benchmarks/run.sh` belongs to 007/6.1 and 006/2.1, and the plan of 006 is not approved.
+`scripts/app.sh` is the only other shared file: 005/1.2 goes first, then 007/2.5. `Benchmarks/run.sh` belongs to 011/1.2 first, then 007/6.1. The plan of 011 is part of the [release epic](../openspec/changes/006-direct-release/proposal.md).
 
 ## Branches and merges
 

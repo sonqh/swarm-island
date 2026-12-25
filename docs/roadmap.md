@@ -16,7 +16,7 @@ The assistant work is last, because it has the most unknowns and the other parts
 
 Two things can run earlier, because they need only the owner's Mac: the music trial (005/1.1) and the assistant trial (007/1.2). An early result can change a plan before it costs work.
 
-If the paid Apple account is not ready, leave the tasks 006/1.2 and 006/2.3 open and start 007. Name the change in that case: `npx -y spec-ctx@0.8.0 next --change 007-assistants --json`.
+If the paid Apple account is not ready, leave the tasks 006/2.1 and 006/2.3 open and start 007. Name the change in that case: `npx -y spec-ctx@0.8.0 next --change 007-assistants --json`.
 
 ## Later
 
