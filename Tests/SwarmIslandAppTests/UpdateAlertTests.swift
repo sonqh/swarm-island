@@ -62,6 +62,7 @@ private final class FakeAlerts {
     private(set) var buttons: [[String]] = []
     var answer = NSApplication.ModalResponse.alertSecondButtonReturn
     var whileOpen: @MainActor () -> Void = {}
+    /// Set by a task that a test starts while the alert is open.
     var otherTaskRan = false
 
     func show(_ alert: NSAlert) -> NSApplication.ModalResponse {
@@ -301,6 +302,8 @@ extension WindowTests {
             let harness = try Harness()
             defer { harness.stop() }
             let alerts = harness.alerts
+            // Read while the alert is open. A queued task also runs after it closes.
+            var ranWhileOpen = false
             alerts.whileOpen = {
                 Task { alerts.otherTaskRan = true }
                 var turns = 0
@@ -308,12 +311,13 @@ extension WindowTests {
                     turns += 1
                     RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
                 }
+                ranWhileOpen = alerts.otherTaskRan
             }
 
             try await harness.check(answering: .latest)
 
             #expect(alerts.messages.count == 1)
-            #expect(alerts.otherTaskRan)
+            #expect(ranWhileOpen)
         }
     }
 }

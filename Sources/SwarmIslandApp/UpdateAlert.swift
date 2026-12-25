@@ -10,14 +10,16 @@ enum UpdateAlert {
         switch result {
         case .latest:
             alert.messageText = "You have the latest version"
+            alert.addButton(withTitle: "OK")
         case .available(let version, _):
             alert.messageText = "Version \(version) is available"
             alert.addButton(withTitle: "Open Page")
+            // AppKit lets Escape press a button with this title.
+            alert.addButton(withTitle: "Cancel")
         case .failed:
             alert.messageText = "Could not check for updates"
+            alert.addButton(withTitle: "OK")
         }
-        // AppKit lets Escape press a button with the title Cancel.
-        alert.addButton(withTitle: alert.buttons.isEmpty ? "OK" : "Cancel")
         return alert
     }
 
