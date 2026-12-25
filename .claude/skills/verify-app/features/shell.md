@@ -10,7 +10,7 @@ The closed island covers the camera housing. It opens to Peek or to Home. Home h
 | Click the notch or Peek | Home, with the focus on Settings |
 | Press ⌥Space | Home, or close it again |
 | Click the entry in the menu bar | Home |
-| Right click the entry in the menu bar | A menu with Settings, Private mode, Quiet mode and Quit |
+| Right click the entry in the menu bar | A menu with Settings, Check for Updates, Private mode, Quiet mode and Quit |
 | Press Escape, or click another window | Closed |
 
 ## Steps and proof

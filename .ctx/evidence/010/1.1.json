@@ -1,0 +1,23 @@
+{
+  "at": "2026-12-25T15:42:57.624Z",
+  "bundle_chars": 7884,
+  "diff": [],
+  "files": {
+    "Sources/SwarmIslandSystem/UpdateCheck.swift": "b68820b0c93a2c4e8ec57c094c62ae355d67276b8ca4825896de420114ab97c9",
+    "Tests/SwarmIslandSystemTests/UpdateCheckTests.swift": "e2110766f17feb605f4e6449965d57ec33f02bbcfe23bf9dd1c73392ee320dfa",
+    "scripts/test.sh": "c470ce94aecce06bdc88d2b1f921bda54751b907795f63b7385eb3309f20370d"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-REL-002"
+  ],
+  "started_at": "2026-12-25T15:37:42.084Z",
+  "task": "010/1.1",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "bash scripts/test.sh --filter UpdateCheckTests",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "3640a298338f86a43d9ea412b6c6ef9e2df77a22e6d0e5831a916d97aa92ebeb"
+  }
+}

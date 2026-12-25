@@ -19,6 +19,7 @@ private final class Harness {
     let panel: IslandPanel
     var effects: [IslandEffect] = []
     var settings = 0
+    var updateChecks = 0
     var quits = 0
     var menus: [NSMenu] = []
     var anchor: MenuBarItem.Anchor? = MenuBarItem.Anchor(
@@ -35,7 +36,8 @@ private final class Harness {
         store: store, panel: panel, displays: NoCamera(), anchor: { [unowned self] in anchor },
         pointer: { .zero })
     private(set) lazy var item: MenuBarItem = MenuBarItem(
-        store: store, onSettings: { [unowned self] in settings += 1 }, quit: { [unowned self] in quits += 1 },
+        store: store, onSettings: { [unowned self] in settings += 1 },
+        onCheckForUpdates: { [unowned self] in updateChecks += 1 }, quit: { [unowned self] in quits += 1 },
         showMenu: { [unowned self] in menus.append($0) })
 
     init(_ state: IslandState = IslandState()) {
@@ -54,7 +56,10 @@ private final class Harness {
 
     func choose(_ title: String) throws {
         let menu = item.menu()
-        menu.performActionForItem(at: menu.indexOfItem(withTitle: title))
+        let index = menu.indexOfItem(withTitle: title)
+        // AppKit stops the whole test run for an index of -1.
+        try #require(index >= 0)
+        menu.performActionForItem(at: index)
     }
 }
 
@@ -123,14 +128,17 @@ extension WindowTests {
             #expect(harness.store.state.presentation == .open(.home))
         }
 
-        // Covers: REQ-UI-008
-        @Test func theMenuHasTheFourEntries() {
+        // Covers: REQ-UI-008, REQ-REL-002
+        @Test func theMenuHasItsEntriesInOrder() {
             let harness = Harness()
             defer { harness.stop() }
 
             let titles = harness.item.menu().items.filter { !$0.isSeparatorItem }.map(\.title)
 
-            #expect(titles == ["Settings…", "Private mode", "Quiet mode", "Quit SwarmIsland"])
+            #expect(
+                titles == [
+                    "Settings…", "Check for Updates…", "Private mode", "Quiet mode", "Quit SwarmIsland",
+                ])
         }
 
         // Covers: REQ-UI-008
@@ -165,6 +173,21 @@ extension WindowTests {
 
             #expect(harness.settings == 1)
             #expect(harness.quits == 1)
+            #expect(harness.updateChecks == 0)
+        }
+
+        // Covers: SCN-REL-002-3
+        @Test func onlyItsEntryAsksForTheUpdateCheck() throws {
+            let harness = Harness()
+            defer { harness.stop() }
+            _ = harness.item.menu()
+            #expect(harness.updateChecks == 0)
+
+            try harness.choose("Check for Updates…")
+
+            #expect(harness.updateChecks == 1)
+            #expect(harness.settings == 0)
+            #expect(harness.quits == 0)
         }
 
         // Covers: SCN-UI-008-1
@@ -289,12 +312,16 @@ extension WindowTests {
         @Test func aStoppedEntryNoLongerAnswers() throws {
             let harness = Harness()
             let menu = harness.item.menu()
+            let updates = menu.indexOfItem(withTitle: "Check for Updates…")
             harness.stop()
 
             harness.item.click(try click(.leftMouseUp))
             menu.performActionForItem(at: menu.indexOfItem(withTitle: "Private mode"))
+            try #require(updates >= 0)
+            menu.performActionForItem(at: updates)
 
             #expect(harness.store.state == IslandState())
+            #expect(harness.updateChecks == 0)
             #expect(harness.item.anchor == nil)
         }
     }

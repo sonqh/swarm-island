@@ -15,6 +15,10 @@ The app comes from GitHub and does not update itself. A person needs a simple wa
 
 - `release` gets the update check.
 
+### Modified Capabilities
+
+- `panel` gets the new entry in the list of the menu.
+
 ## Success
 
 Each of the three results shows the right alert. Without a click the app opens no network connection.
