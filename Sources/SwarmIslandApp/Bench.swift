@@ -31,7 +31,9 @@
 
         private static func run(_ store: IslandStore, _ presenter: PanelPresenter) async {
             let environment = ProcessInfo.processInfo.environment
-            func setting(_ name: String, _ standard: Int) -> Int { environment[name].flatMap(Int.init) ?? standard }
+            func setting(_ name: String, _ standard: Int) -> Int {
+                environment[name].flatMap(Int.init) ?? standard
+            }
             let openings = setting("BENCH_OPENINGS", 100)
             let cycles = setting("BENCH_CYCLES", 1000)
             var report = Report()
@@ -39,7 +41,8 @@
 
             // Core Animation commits in an observer of the run loop. The last order runs after it.
             let observer = CFRunLoopObserverCreateWithHandler(
-                nil, CFRunLoopActivity.beforeWaiting.rawValue | CFRunLoopActivity.exit.rawValue, true, CFIndex.max
+                nil, CFRunLoopActivity.beforeWaiting.rawValue | CFRunLoopActivity.exit.rawValue, true,
+                CFIndex.max
             ) { _, _ in MainActor.assumeIsolated { committed() } }
             CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
             defer { CFRunLoopObserverInvalidate(observer) }
@@ -48,7 +51,9 @@
             /// 2 seconds, or the island was not in the other state before the event.
             func frame(_ event: IslandEvent, shows wanted: Presentation) async -> Double? {
                 let isOpening = wanted != .closed
-                guard presenter.island.state.presentation == (isOpening ? .closed : .open(.home)) else { return nil }
+                guard presenter.island.state.presentation == (isOpening ? .closed : .open(.home)) else {
+                    return nil
+                }
                 // Its end wakes the run loop, so that the observer also sees the end of the limit.
                 let limit = Task { await pause(2.1) }
                 defer { limit.cancel() }
@@ -107,14 +112,16 @@
         private static func showsContent() -> Bool {
             // Points. Higher than a camera housing, and lower than the first row of Home.
             let strip = 48
-            guard let view = NSApp.windows.first(where: { $0 is IslandPanel })?.contentView, let layer = view.layer
+            guard let view = NSApp.windows.first(where: { $0 is IslandPanel })?.contentView,
+                let layer = view.layer
             else { return false }
             let width = Int(view.bounds.width)
             let height = Int(view.bounds.height)
             guard height > 2 * strip,
                 let context = CGContext(
                     data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+                    space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
                 let data = context.data
             else { return false }
             layer.render(in: context)

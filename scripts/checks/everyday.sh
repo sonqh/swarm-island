@@ -4,9 +4,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-started=$SECONDS
+# A full report refuses a changed tree, so a run of the suite must not change it.
+before=$(git status --porcelain)
 bash Benchmarks/run.sh --suite everyday --self-test
-echo "the self test took $((SECONDS - started)) s"
+if [ "$(git status --porcelain)" != "$before" ]; then
+    echo "error: the suite changed the working tree" >&2
+    git status --short >&2
+    exit 1
+fi
 
 marker=swarmisland-bench-report
 # The BENCH binary must have the text, or the search below could not fail.
