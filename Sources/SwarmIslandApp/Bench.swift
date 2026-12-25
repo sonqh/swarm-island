@@ -59,6 +59,7 @@
                         let isDrawn = presenter.island.state.presentation == wanted
                         guard isDrawn || time > .seconds(2) else { return }
                         committed = {}
+                        probe("commit, wanted \(wanted), drawn \(isDrawn)")
                         continuation.resume(returning: isDrawn ? time / .milliseconds(1) : nil)
                     }
                     store.send(event)
@@ -69,6 +70,7 @@
             func visit(_ event: IslandEvent) async -> (opened: Double?, closed: Double?) {
                 let opened = await frame(event, shows: .open(.home))
                 await pause(0.25)
+                probe("after the motion")
                 let closed = await frame(.escape, shows: .closed)
                 await pause(0.25)
                 return (opened, closed)
@@ -96,6 +98,29 @@
                 print(line)
             }
             NSApplication.shared.terminate(nil)
+        }
+
+        private static var probes = 0
+
+        private static func probe(_ label: String) {
+            probes += 1
+            guard probes < 16, let view = NSApp.windows.first(where: { $0 is IslandPanel })?.contentView,
+                let layer = view.layer
+            else { return }
+            let width = Int(view.bounds.width)
+            let height = Int(view.bounds.height)
+            guard
+                let context = CGContext(
+                    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+                let data = context.data
+            else { return }
+            layer.render(in: context)
+            let row = context.bytesPerRow
+            let bytes = data.bindMemory(to: UInt8.self, capacity: row * height)
+            var bright = 0
+            for y in 0..<height { for x in 0..<width where bytes[y * row + x * 4] > 128 { bright += 1 } }
+            FileHandle.standardError.write(Data("PROBE \(label): \(width)x\(height), bright pixels \(bright)\n".utf8))
         }
 
         private static func pause(_ seconds: Double) async {
