@@ -43,7 +43,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | Home closed after the answer to the calendar question, because the question itself was still the front app. The test changed only between two apps of the user | 004/4.3, found after 004/5.2 | test | `Tests/SwarmIslandAppTests/SettingsTests.swift` keeps the question in front at the answer |
 | A dry run used the file name of a release, so it could replace a notarized archive | 009/1.2 | test | `scripts/release.test.mjs` |
 | The release looked for a clean tree only before tests that take minutes, so a later edit could reach the archive | 009/1.1 | test | `scripts/release.test.mjs` |
-| A filter removed the exact identity from the output of `codesign`, but the tool also prints it in other forms | 009/1.1 | test | `scripts/release.test.mjs` |
+| A filter hid only the exact identity in the output of `codesign`, but the tool also prints it in other forms | 009/1.1 | test | `scripts/release.test.mjs` |
 | A page of a release was accepted by its prefix, but `..` leaves the path behind the prefix | 010/1.1 | test | `Tests/SwarmIslandSystemTests/UpdateCheckTests.swift` |
 | A modal alert inside a task of the main actor held each other task, also the timer. The first test read its flag after the alert was closed and passed | 010/1.2 | test | `Tests/SwarmIslandAppTests/UpdateAlertTests.swift` |
 | The first timer of the bench stopped before the panel showed anything, and the self test passed with 20 ms instead of 50 ms | 011/1.2 | judgment | Before a frame time counts, look at what that frame shows |
