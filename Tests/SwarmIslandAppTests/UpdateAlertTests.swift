@@ -328,6 +328,10 @@ private final class Probe: NSObject {
     var done = false
     var name = ""
 
+    func schedule() {
+        performSelector(onMainThread: #selector(look), with: nil, waitUntilDone: false)
+    }
+
     @objc func look() {
         for line in Thread.callStackSymbols.prefix(40) { print("PROBE \(name) | \(line)") }
         ran = false
@@ -359,7 +363,7 @@ extension WindowTests {
 
             probe.name = "selector"
             probe.done = false
-            probe.performSelector(onMainThread: #selector(Probe.look), with: nil, waitUntilDone: false)
+            probe.schedule()
             await wait { probe.done }
 
             probe.name = "afterDelay"
