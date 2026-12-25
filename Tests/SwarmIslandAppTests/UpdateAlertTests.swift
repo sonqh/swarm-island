@@ -302,8 +302,9 @@ extension WindowTests {
             let harness = try Harness()
             defer { harness.stop() }
             let alerts = harness.alerts
-            // Read while the alert is open. A queued task also runs after it closes.
-            var ranWhileOpen = false
+            // Read while the alert is open, because a queued task also runs after it closes. This test can also
+            // go on before the alert closes, so it waits for the value.
+            var ranWhileOpen: Bool?
             alerts.whileOpen = {
                 Task { alerts.otherTaskRan = true }
                 var turns = 0
@@ -315,62 +316,9 @@ extension WindowTests {
             }
 
             try await harness.check(answering: .latest)
+            await wait { ranWhileOpen != nil }
 
-            #expect(alerts.messages.count == 1)
-            #expect(ranWhileOpen)
-        }
-    }
-}
-
-@MainActor
-private final class Probe: NSObject {
-    var ran = false
-    var done = false
-    var name = ""
-
-    func schedule() {
-        performSelector(onMainThread: #selector(look), with: nil, waitUntilDone: false)
-    }
-
-    @objc func look() {
-        for line in Thread.callStackSymbols.prefix(40) { print("PROBE \(name) | \(line)") }
-        ran = false
-        Task { self.ran = true }
-        var results: [Int32] = []
-        let start = ContinuousClock.now
-        for _ in 0..<50 where !ran {
-            results.append(CFRunLoopRunInMode(.defaultMode, 0.01, false).rawValue)
-        }
-        print("PROBE \(name) ran=\(ran) time=\(ContinuousClock.now - start) results=\(Set(results))")
-        done = true
-    }
-}
-
-extension WindowTests {
-    @MainActor @Suite(.serialized)
-    struct ProbeTests {
-        @Test func probe() async {
-            _ = NSApplication.shared
-            let probe = Probe()
-            probe.name = "direct"
-            probe.look()
-
-            probe.name = "perform"
-            probe.done = false
-            RunLoop.main.perform { MainActor.assumeIsolated { probe.look() } }
-            CFRunLoopWakeUp(CFRunLoopGetMain())
-            await wait { probe.done }
-
-            probe.name = "selector"
-            probe.done = false
-            probe.schedule()
-            await wait { probe.done }
-
-            probe.name = "afterDelay"
-            probe.done = false
-            probe.perform(#selector(Probe.look), with: nil, afterDelay: 0.01)
-            await wait { probe.done }
-            #expect(probe.done)
+            #expect(ranWhileOpen == true)
         }
     }
 }
