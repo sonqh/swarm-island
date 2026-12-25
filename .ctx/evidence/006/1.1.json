@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-25T16:06:30.978Z",
+  "bundle_chars": 6639,
+  "diff": [],
+  "files": {
+    "docs/lessons.md": "6b0d4dbd776949d782d4c4d7cbf26d74fa9b8502d8e370616b6e74f78086492c",
+    "docs/parallel.md": "6a58f0f04dff1d2db1ec864ab439b1edb73d7470520f0e86b481458cc3a1c233",
+    "docs/roadmap.md": "e67c69439de6ae89a226c008a518b2ed8b67e7d01a779bd9922f7572e6236bab",
+    "scripts/hosted-mac.mjs": "038397ad5e3d763870ba40e0cafe11533d5afcf81bd44afd93783b5d006eb2d5"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-REL-001",
+    "REQ-RES-003"
+  ],
+  "started_at": "2026-12-25T15:59:06.063Z",
+  "task": "006/1.1",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "node scripts/hosted-mac.mjs step \"Checks of the epic\"",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "15a2bce22a4d298582df309b6e470a22a2c0d57ff077d55e6cf8aca000b89497"
+  }
+}
