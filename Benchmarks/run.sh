@@ -3,6 +3,7 @@
 # the first frame and the panel lifecycle in a BENCH build (011/D2).
 # Usage: bash Benchmarks/run.sh --suite everyday [--self-test] [--helper NAME]...
 # The results are in Benchmarks/local/. Exit 0 only when the report passes, or when a self test is complete.
+# A full run asks once for `yes`, when every feature is on and the island is closed again. Then it settles.
 # Set SIGN_IDENTITY as for scripts/app.sh, so that both builds keep the access to the calendar.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -81,11 +82,22 @@ trap 'for pid in $(jobs -pr); do kill "$pid" 2>/dev/null || true; done' EXIT
 
 "$app" </dev/null >/dev/null &
 idle_app=$!
-echo "The app has process ID $idle_app. The idle run of $idle s starts in $settle s."
+echo "The app has process ID $idle_app."
+features=
 if [ -z "$self_test" ]; then
     echo "Now: see that each feature is on, open the island once and close it. Then leave it closed."
     echo "Record an Instruments trace of this process during the idle run. It counts frames, timers and helper starts."
+    echo "If every feature is on and the island is closed, type yes and press Return."
+    # A word and not the Return alone, because a Return typed during the build would confirm before anyone looked.
+    answer=
+    read -r answer || true
+    if [ "$answer" = yes ]; then
+        features=--every-feature-on
+    else
+        echo "Not confirmed. The idle rows of the report stay pending." >&2
+    fi
 fi
+echo "The idle run of $idle s starts in $settle s."
 sleep "$settle"
 
 swift Benchmarks/measure.swift --pid "$idle_app" --seconds "$idle" >"$raw/app.json" &
@@ -113,17 +125,24 @@ for ((second = 0; second < bench_limit; second++)); do
     running "$bench" || break
     sleep 1
 done
+# The numbers of an app that crashed or hung are no evidence, so the report gets them only from a good end.
+numbers=(--bench "$raw/bench.txt")
 if running "$bench"; then
     echo "error: the BENCH app did not end within $bench_limit s" >&2
-    kill "$bench" 2>/dev/null || true
+    # SIGKILL, because an app that hangs may never answer another signal.
+    kill -KILL "$bench" 2>/dev/null || true
+    numbers=()
 fi
-wait "$bench" 2>/dev/null || echo "error: the BENCH app did not end well" >&2
+if ! wait "$bench" 2>/dev/null; then
+    echo "error: the BENCH app did not end well" >&2
+    numbers=()
+fi
 
 signature="ad-hoc signature"
 [ -z "${SIGN_IDENTITY:-}" ] || signature="signed with a certificate"
 status=0
-node Benchmarks/report.mjs --out "$out" $self_test --mac "$(sysctl -n hw.model)" \
-    --build "release, arm64, $signature" "${sources[@]}" --bench "$raw/bench.txt" || status=$?
+node Benchmarks/report.mjs --out "$out" $self_test $features --mac "$(sysctl -n hw.model)" \
+    --build "release, arm64, $signature" "${sources[@]}" ${numbers[@]+"${numbers[@]}"} || status=$?
 
 if [ -z "$self_test" ]; then
     echo "Add the counts of the Instruments trace to this report:"
