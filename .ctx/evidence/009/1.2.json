@@ -1,0 +1,23 @@
+{
+  "at": "2026-12-25T15:42:26.832Z",
+  "bundle_chars": 4457,
+  "diff": [],
+  "files": {
+    "scripts/checks/release.sh": "b47ec0bf98d3fdbf6f2afe63f8aebe702e1e530aa7c18f27feb74aa98c07eacc",
+    "scripts/hosted-mac.mjs": "038397ad5e3d763870ba40e0cafe11533d5afcf81bd44afd93783b5d006eb2d5",
+    "scripts/release.sh": "8f103870c4d4078407affab36d7ec682efec3d9058e98f128296694e64f46f48"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-REL-003"
+  ],
+  "started_at": "2026-12-25T15:37:42.086Z",
+  "task": "009/1.2",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "node scripts/hosted-mac.mjs step \"Checks of the epic\"",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "48fd32b80108d3a540d7880ffa353846bba1823fb75906464aa83cc6987c4439"
+  }
+}
