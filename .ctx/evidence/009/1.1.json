@@ -1,0 +1,31 @@
+{
+  "at": "2026-12-25T15:37:30.877Z",
+  "bundle_chars": 4172,
+  "diff": [
+    "openspec/changes/009-release-script/design.md",
+    "scripts/checks.test.mjs",
+    "scripts/checks/release.sh",
+    "scripts/release.sh",
+    "scripts/release.test.mjs"
+  ],
+  "files": {
+    "openspec/changes/009-release-script/design.md": "e6124d5d78608aac92d76093c7baf3bce06dc8f94b073b9a3cdc74522532d948",
+    "scripts/checks.test.mjs": "617a413d6eef0c65b4d55c896061d0b33b68145021271fb822ca8aa8d03ba77b",
+    "scripts/checks/release.sh": "b47ec0bf98d3fdbf6f2afe63f8aebe702e1e530aa7c18f27feb74aa98c07eacc",
+    "scripts/release.sh": "8f103870c4d4078407affab36d7ec682efec3d9058e98f128296694e64f46f48",
+    "scripts/release.test.mjs": "faf9bb6d8340851e086f99bb9708a376db876090f1ba9fcbc74fd8f1960da1f8"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-REL-003"
+  ],
+  "started_at": "2026-12-25T14:26:00.000Z",
+  "task": "009/1.1",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "node --test scripts/release.test.mjs",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "b4c618cd336f6a55b626781c74f16a29e6fa726b903e095b5ce6108aebc97192"
+  }
+}
