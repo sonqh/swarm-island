@@ -308,6 +308,41 @@ image share-public
 check public-share 'picker_says delta' "title of the picker without Private mode: $(picker_title)"
 hand key 53
 
+# MARK: Update check
+
+# The answer depends on the releases on GitHub, so each of the three texts passes.
+update_says() { texts | grep -oE 'You have the latest version|Version [0-9.]+ is available|Could not check for updates' | head -1; }
+check_for_updates() {
+    close_island
+    # shellcheck disable=SC2046
+    hand menu $(hand at "$me" SwarmIsland)
+    sleep 1
+    press "$me" "Check for Updates…"
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        said=$(update_says)
+        [ -n "$said" ] && return
+        sleep 1
+    done
+}
+drive type "before " >/dev/null
+check_for_updates
+image update-alert
+check update-alert '[ -n "$said" ]' "the alert says: $said"
+check update-keyboard '[ "$(front)" = "$me" ]' "front app while the alert is open: $(front)"
+# Escape is Cancel. An alert with OK alone takes Return.
+if [[ "$said" == *available ]]; then hand key 53; else hand key 36; fi
+sleep 1
+check update-closes '[ -z "$(update_says)" ]' "after the key: $(update_says)"
+check update-keys-return 'types after' "front app after the alert: $(front)"
+check_for_updates
+osascript -e 'with timeout of 5 seconds' -e 'tell application id "io.github.sonqh.SwarmIsland" to quit' -e 'end timeout'
+sleep 2
+check update-quit '[ -n "$said" ] && ! runs' "Quit while the alert is open"
+pkill -TERM -x SwarmIsland
+start_app
+open -a TextEdit
+sleep 1
+
 # MARK: Timer
 
 screen Timer

@@ -13,7 +13,7 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | A log filter lost the compiler error, because the compiler prints colors | PR 7 | test | `scripts/hosted-mac.test.mjs` |
 | Tests of a rule table missed the states that a row leaves out | 003/1.2 | judgment | For each row, send its event also in a state that the row excludes |
 | A test proved the focus with its own help: `NSApp.isActive` is true while the panel is key, and `NSApp.activate` stood in for a click. So Settings got no keyboard after the shortcut. | 003/2.2, 003/3.2 | lint | `scripts/lint-rules.mjs`, rule `test-focus` |
-| A stopped object still answered one of its methods | 003/2.2, 003/3.2 | lint | `scripts/lint-rules.mjs`, rule `stop-test` |
+| A stopped object still answered one of its methods | 003/2.2, 003/3.2, 010/1.2 | lint | `scripts/lint-rules.mjs`, rule `stop-test` |
 | The plan expected macOS to refuse a shortcut of another app, but it refuses only when both apps ask exclusively | 003/2.4 | judgment | Try a claim about macOS between two processes before a design depends on it |
 | Two serialized suites ran at the same time and took the keyboard from each other | 003/2.5 | lint | `scripts/lint-rules.mjs`, rule `window-suite` |
 | A flag in the object hid a callback that stayed registered, so the test of its removal proved nothing | 003/2.4, 003/3.1 | test | `Tests/SwarmIslandSystemTests/ShortcutTests.swift` and `Tests/SwarmIslandSystemTests/SystemEventsTests.swift` see the callback itself |
@@ -34,13 +34,22 @@ This table is the memory of the project for mistakes. An agent reads it before a
 | The drop target waited for the files, and a disk of the network can take forever to answer | 004/3.3 | test | `Tests/SwarmIslandAppTests/DropTargetTests.swift` |
 | Copy still ran when the disk answered after the island was closed, and replaced what the user copied in between | 004/3.4 | test | `Tests/SwarmIslandAppTests/ShelfViewTests.swift` |
 | A flag during a read limits only a burst that comes while the read runs. Quick reads with 20 ms between the changes ran 50 times | 004/4.3 | test | `Tests/SwarmIslandCoreTests/CalendarReaderTests.swift` spreads the 50 changes over one second |
-| A Join button that came later took the keyboard, because `takesFocus` followed the live state. The next Return would open a meeting | 004/4.4 | architecture | `Sources/SwarmIslandApp/ScreenFocus.swift` lets only the user move the keyboard after the first control had it |
+| A Join button that came later took the keyboard, because `takesFocus` followed the live state. The next Return would open a meeting. The alert of the update check did the same up to 10 seconds after the click | 004/4.4, 010/1.2 | architecture | `Tests/SwarmIslandAppTests/UpdateAlertTests.swift` covers the alert. `Sources/SwarmIslandApp/ScreenFocus.swift` lets only the user move the keyboard after the first control had it |
 | The privacy test read only the labels of VoiceOver. A row that drew the real file name below a general label passed | 004/5.1 | test | `Tests/SwarmIslandAppTests/PrivacyTests.swift` also compares the pixels of two drawings with different names |
 | A paused timer showed the time that passed. The test looked only for the button Resume, and no one had looked at the number | 004/2.2, found in 004/5.2 | test | `Tests/SwarmIslandAppTests/TimerViewTests.swift` reads the number |
 | A file that rests on the island for a second made the app active, so the next keys did not reach the editor. No test without a real drag can find this | 004/3.3, found in 004/5.2 | test | `Tests/SwarmIslandAppTests/FrontAppTests.swift` and `Tests/SwarmIslandAppTests/SettingsTests.swift` send the notification of macOS |
 | A privacy test used a cut JSON text, but the error of Node quotes the input only for other broken text. So a leak of the error passed. | 007/1.1 | test | `Benchmarks/probe/probe.test.mjs` |
 | The trial on the hosted Mac passed its check of a resting file, but it also passed without the fix that the check was for | PR 17 | judgment | Take the fix out once and see the new check fail. If it cannot fail there, say so beside the check |
 | Home closed after the answer to the calendar question, because the question itself was still the front app. The test changed only between two apps of the user | 004/4.3, found after 004/5.2 | test | `Tests/SwarmIslandAppTests/SettingsTests.swift` keeps the question in front at the answer |
+| A dry run used the file name of a release, so it could replace a notarized archive | 009/1.2 | test | `scripts/release.test.mjs` |
+| The release looked for a clean tree only before tests that take minutes, so a later edit could reach the archive | 009/1.1 | test | `scripts/release.test.mjs` |
+| A filter removed the exact identity from the output of `codesign`, but the tool also prints it in other forms | 009/1.1 | test | `scripts/release.test.mjs` |
+| A page of a release was accepted by its prefix, but `..` leaves the path behind the prefix | 010/1.1 | test | `Tests/SwarmIslandSystemTests/UpdateCheckTests.swift` |
+| A modal alert inside a task of the main actor held each other task, also the timer. The first test read its flag after the alert was closed and passed | 010/1.2 | test | `Tests/SwarmIslandAppTests/UpdateAlertTests.swift` |
+| The first timer of the bench stopped before the panel showed anything, and the self test passed with 20 ms instead of 50 ms | 011/1.2 | judgment | Before a frame time counts, look at what that frame shows |
+| `run.sh` said that the app had crashed and still ended with 0 | 011/1.2 | test | `scripts/report.test.mjs` |
+| The report rounded a value before it compared it, so 50.0005 MiB passed a limit of 50 | 011/1.1 | test | `scripts/report.test.mjs` |
+| The epic listed the files of each part, but two parts needed the same line in `spec-ctx.toml` for Node tests. CI found it after the code was ready | 009, 011 | test | `spec-ctx.toml` |
 
 ## How to read a row
 
