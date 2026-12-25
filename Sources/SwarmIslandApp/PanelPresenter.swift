@@ -71,6 +71,9 @@ final class PanelPresenter {
         panel.send = { [weak self] in self?.receive($0) }
         displaysChanged()
         observe()
+        #if BENCH
+            Bench.start(store: store, presenter: self)
+        #endif
     }
 
     func stop() {

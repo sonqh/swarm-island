@@ -1,0 +1,38 @@
+{
+  "at": "2026-12-25T15:37:35.082Z",
+  "bundle_chars": 4589,
+  "diff": [
+    "Benchmarks/report.mjs",
+    "Benchmarks/run.sh",
+    "Sources/SwarmIslandApp/Bench.swift",
+    "Sources/SwarmIslandApp/PanelPresenter.swift",
+    "openspec/changes/011-everyday-suite/design.md",
+    "scripts/checks.test.mjs",
+    "scripts/checks/everyday.sh",
+    "scripts/report.test.mjs"
+  ],
+  "files": {
+    "Benchmarks/report.mjs": "9883a35f8628c225ee2f1eace20b3ba8e52095a2e83937b576ff61a16853bbf2",
+    "Benchmarks/run.sh": "25fd5141b7a4300cbe86efe34ef1eeb8f30f9d3b17bc99049db7c6f98317ce47",
+    "Sources/SwarmIslandApp/Bench.swift": "4f4a52faa4bef4331e2e05d702900d0ec4b8715e6da4b2030c1fca664b4f42f4",
+    "Sources/SwarmIslandApp/PanelPresenter.swift": "defef3e3817ed215f802de0421f1434ed812883862e63c451ee26c10a85850e8",
+    "openspec/changes/011-everyday-suite/design.md": "17e53bd224731a96ce873bc4d52e9811601d54f95e6247c13804f352dc2754c1",
+    "scripts/checks.test.mjs": "617a413d6eef0c65b4d55c896061d0b33b68145021271fb822ca8aa8d03ba77b",
+    "scripts/checks/everyday.sh": "7d459860064a433971c70f3c0a2f8e2c36d28b803de5c24d91050a321abebdc2",
+    "scripts/report.test.mjs": "c3e38bae253c0cf0662d04c19cc5b09b30458e44fa8e3bd0d9b8b8b16c835833"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-RES-003"
+  ],
+  "started_at": "2026-12-25T14:26:02.138Z",
+  "task": "011/1.1",
+  "tool_version": "0.8.0",
+  "verified_at": "2026-12-25T15:51:18.099Z",
+  "verify": {
+    "command": "node --test scripts/report.test.mjs",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "ef7df2f21baa5a53e9ff6005fdf2d6435581d21253cefd4e144ed900164a2448"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-25T15:44:43.595Z",
+  "bundle_chars": 5349,
+  "diff": [],
+  "files": {
+    "Benchmarks/run.sh": "25fd5141b7a4300cbe86efe34ef1eeb8f30f9d3b17bc99049db7c6f98317ce47",
+    "Sources/SwarmIslandApp/Bench.swift": "4f4a52faa4bef4331e2e05d702900d0ec4b8715e6da4b2030c1fca664b4f42f4",
+    "Sources/SwarmIslandApp/PanelPresenter.swift": "defef3e3817ed215f802de0421f1434ed812883862e63c451ee26c10a85850e8",
+    "scripts/checks/everyday.sh": "7d459860064a433971c70f3c0a2f8e2c36d28b803de5c24d91050a321abebdc2",
+    "scripts/hosted-mac.mjs": "038397ad5e3d763870ba40e0cafe11533d5afcf81bd44afd93783b5d006eb2d5"
+  },
+  "kind": "command",
+  "reqs": [
+    "REQ-RES-003"
+  ],
+  "started_at": "2026-12-25T15:37:42.087Z",
+  "task": "011/1.2",
+  "tool_version": "0.8.0",
+  "verify": {
+    "command": "node scripts/hosted-mac.mjs step \"Checks of the epic\"",
+    "exit": 0,
+    "stderr_tail": "",
+    "stdout_sha256": "4ab8922c414aa87e387a741b529836095843e01272585bad0ce1d07bc43467b2"
+  }
+}
