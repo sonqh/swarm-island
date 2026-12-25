@@ -1,4 +1,5 @@
 // Implements: REQ-UI-008
+// Implements: REQ-REL-002
 import AppKit
 import SwarmIslandCore
 
@@ -77,6 +78,7 @@ final class MenuBarItem: NSObject {
         let settings = store.state.settings
         let menu = NSMenu()
         menu.addItem(item("Settings…", #selector(openSettings)))
+        menu.addItem(item("Check for Updates…", #selector(checkForUpdates)))
         menu.addItem(.separator())
         menu.addItem(item("Private mode", #selector(switchPrivateMode), isOn: settings.privateMode))
         menu.addItem(item("Quiet mode", #selector(switchQuietMode), isOn: settings.quietMode))
@@ -101,6 +103,7 @@ final class MenuBarItem: NSObject {
 
     @objc private func clicked() { click(NSApplication.shared.currentEvent) }
     @objc private func openSettings() { if !isStopped { onSettings() } }
+    @objc private func checkForUpdates() { if !isStopped { onCheckForUpdates() } }
     @objc private func switchPrivateMode() { change(\.privateMode) }
     @objc private func switchQuietMode() { change(\.quietMode) }
     @objc private func quitApp() { if !isStopped { quit() } }

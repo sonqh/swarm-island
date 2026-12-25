@@ -1,5 +1,6 @@
 // Implements: REQ-UI-001
 // Implements: REQ-MEET-001
+// Implements: REQ-REL-002
 import AppKit
 import Carbon.HIToolbox
 import SwarmIslandCore
@@ -28,6 +29,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let calendar: CalendarReader
     private let frontApp: @MainActor () -> pid_t?
     private let notifications: NotificationCenter
+    private let checkRelease: @Sendable () async -> UpdateResult
+    private let showAlert: @MainActor (NSAlert) -> NSApplication.ModalResponse
+    /// Lives from the click until the alert is closed. Decision 010/D2.
+    private var updateCheck: Task<Void, Never>?
+    private var isShowingUpdate = false
     /// The question of macOS is open and the island still waits for it.
     private var isAskingForCalendar = false
 
@@ -45,7 +51,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         anchor: { [weak self] in self?.menuBarItem.anchor }, frontApp: activation)
     private(set) lazy var menuBarItem: MenuBarItem = MenuBarItem(
         store: store, onSettings: { [weak self] in self?.openSettings(on: self?.menuBarItem.anchor?.screen) },
-        onCheckForUpdates: {}, quit: { NSApplication.shared.terminate(nil) })
+        onCheckForUpdates: { [weak self] in self?.checkForUpdates() },
+        quit: { NSApplication.shared.terminate(nil) })
     private lazy var shortcut = Shortcut(registrar: hotKeys) { [weak self] in
         self?.store.send(.shortcut)
     }
@@ -84,6 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.calendar = calendar
         self.frontApp = frontApp
         self.notifications = notifications
+        checkRelease = checkForUpdates
+        self.showAlert = showAlert
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) { start() }
@@ -97,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         activation.keepsActivation = { [weak self] in
             guard let self, !store.state.isDropTarget else { return false }
             return settingsWindow.window.isVisible || store.state.awaitingSystemPrompt
-                || presenter.shelfFiles.isSharing
+                || presenter.shelfFiles.isSharing || isShowingUpdate
         }
         activation.watch(local: notifications)
         shortcut.use(store.state.settings.shortcut)
@@ -106,6 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func stop() {
         isStopped = true
+        updateCheck?.cancel()
         systemEvents.stop()
         activation.stop()
         shortcut.stop()
@@ -156,6 +166,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             store.send(.meetings(.changed))
+        }
+    }
+
+    /// Only the menu item calls this. Decision 010/D3.
+    private func checkForUpdates() {
+        guard !isStopped, updateCheck == nil else { return }
+        updateCheck = Task {
+            let result = await checkRelease()
+            guard !isStopped else { return }
+            show(result)
+        }
+    }
+
+    private func show(_ result: UpdateResult) {
+        guard !isStopped else { return }
+        activation.remember()
+        // Settings can be the window that the user works in.
+        let wasActive = activation.isActive()
+        isShowingUpdate = true
+        let answer = showAlert(UpdateAlert.alert(for: result))
+        isShowingUpdate = false
+        updateCheck = nil
+        if let page = UpdateAlert.page(of: result, answer: answer) {
+            // The browser comes to the front by itself.
+            presenter.openURL(page)
+        } else if !wasActive {
+            activation.giveBack()
         }
     }
 
