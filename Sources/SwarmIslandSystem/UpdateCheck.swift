@@ -11,7 +11,7 @@ public enum UpdateResult: Equatable, Sendable {
 /// Asks GitHub for the latest release. It sends one request, reads two fields and downloads no file.
 public struct UpdateCheck: Sendable {
     private static let address = "https://api.github.com/repos/sonqh/swarm-island/releases/latest"
-    private static let pages = "https://github.com/sonqh/swarm-island/releases/"
+    private static let pages = "https://github.com/sonqh/swarm-island/releases/tag/"
 
     static var configuration: URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
@@ -47,16 +47,19 @@ public struct UpdateCheck: Sendable {
         var request = URLRequest(url: address)
         request.setValue("SwarmIsland", forHTTPHeaderField: "User-Agent")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        // Without this, URLSession can send the languages of the user.
+        request.setValue("en", forHTTPHeaderField: "Accept-Language")
         let configuration = Self.configuration
         configuration.protocolClasses = protocols + (configuration.protocolClasses ?? [])
         let session = URLSession(configuration: configuration)
         defer { session.finishTasksAndInvalidate() }
 
-        guard let (data, response) = try? await session.data(for: request, delegate: SameHostOnly()),
+        guard let (data, response) = try? await session.data(for: request, delegate: NoRedirects()),
             (response as? HTTPURLResponse)?.statusCode == 200,
             let release = try? JSONDecoder().decode(Release.self, from: data),
             release.tag.hasPrefix("v"), let latest = Self.numbers(release.tag.dropFirst()),
-            release.page.hasPrefix(Self.pages), let page = URL(string: release.page)
+            // Only the page of this tag. A prefix would also accept a path that leaves the releases with `..`.
+            release.page == Self.pages + release.tag, let page = URL(string: release.page)
         else { return .failed }
         guard installed.lexicographicallyPrecedes(latest) else { return .latest }
         return .available(version: String(release.tag.dropFirst()), page: page)
@@ -82,14 +85,12 @@ public struct UpdateCheck: Sendable {
     }
 }
 
-/// Follows a redirect only to the same host with HTTPS, so that no other server gets the request.
-private final class SameHostOnly: NSObject, URLSessionTaskDelegate {
+/// Follows no redirect. Decision 010/D1 allows one request, so the answer with the redirect counts as a failure.
+private final class NoRedirects: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
-        let isSameHost =
-            request.url?.scheme == "https" && request.url?.host() == task.originalRequest?.url?.host()
-        completionHandler(isSameHost ? request : nil)
+        completionHandler(nil)
     }
 }

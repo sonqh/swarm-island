@@ -177,33 +177,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Only the menu item calls this. Decision 010/D3.
     private func checkForUpdates() {
         guard !isStopped, updateCheck == nil else { return }
+        let app = frontApp()
         updateCheck = Task {
             let result = await checkRelease()
             // A modal alert holds its caller. Inside this task it would also hold each other task of the main
             // actor, so the alert starts from the run loop.
             RunLoop.main.perform { [weak self] in
-                MainActor.assumeIsolated { self?.show(result) }
+                MainActor.assumeIsolated { self?.show(result, clickedIn: app) }
             }
             // `perform` does not wake a loop that waits for an event.
             CFRunLoopWakeUp(CFRunLoopGetMain())
         }
     }
 
-    private func show(_ result: UpdateResult) {
+    private func show(_ result: UpdateResult, clickedIn app: pid_t?) {
         guard !isStopped else { return }
         activation.remember()
         // Settings can be the window that the user works in.
         let wasActive = activation.isActive()
+        // The answer can take 10 seconds. A user who types in another app by then keeps the keyboard there.
+        let front = frontApp()
+        let takesKeyboard = front == app || front == ProcessInfo.processInfo.processIdentifier
         isShowingUpdate = true
-        let answer = showAlert(UpdateAlert.alert(for: result), true)
+        let answer = showAlert(UpdateAlert.alert(for: result), takesKeyboard)
         isShowingUpdate = false
         updateCheck = nil
-        if let page = UpdateAlert.page(of: result, answer: answer) {
-            // The browser comes to the front by itself.
-            _ = openPage(page)
-        } else if !wasActive {
-            activation.giveBack()
-        }
+        // The app can have stopped while the alert was open.
+        guard !isStopped else { return }
+        // The browser comes to the front by itself.
+        if let page = UpdateAlert.page(of: result, answer: answer), openPage(page) { return }
+        // Without a window this app must not keep the keyboard. A click on an alert that did not take it also
+        // makes the app active.
+        if !wasActive { activation.giveBack() }
     }
 
     private func openSettings(on screen: CGRect?) {

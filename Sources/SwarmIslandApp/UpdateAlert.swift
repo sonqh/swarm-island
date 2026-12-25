@@ -20,6 +20,8 @@ enum UpdateAlert {
             alert.messageText = "Could not check for updates"
             alert.addButton(withTitle: "OK")
         }
+        // An open alert must not hold back Quit or a logout.
+        alert.window.preventsApplicationTerminationWhenModal = false
         return alert
     }
 
@@ -29,14 +31,21 @@ enum UpdateAlert {
         return page
     }
 
-    /// Shows the real alert and waits for the button. The user asked for it with a click, so it may take the
-    /// keyboard. A click in the menu does not make an app without a Dock icon active.
+    /// Shows the real alert and waits for the button. With `takesKeyboard` the user is still in the app of the
+    /// click, so the alert may take the keyboard. A click in the menu does not make an app without a Dock icon
+    /// active.
     static func run(
         _ alert: NSAlert, takesKeyboard: Bool,
         activate: @MainActor () -> Void = { UpdateAlert.comeToFront() },
         modal: @MainActor (NSAlert) -> NSApplication.ModalResponse = { $0.runModal() }
     ) -> NSApplication.ModalResponse {
-        activate()
+        if takesKeyboard {
+            activate()
+        } else {
+            // The user works in another app now. The alert stays visible above it and waits for a click.
+            alert.window.level = .floating
+            alert.window.hidesOnDeactivate = false
+        }
         return modal(alert)
     }
 
