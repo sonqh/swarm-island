@@ -3,6 +3,8 @@
   "asked_at": "2026-12-25T14:20:16.804Z",
   "task": "009-release-script",
   "text": "A script turns a tag into a checked archive. Part of the release epic in 006. Approve to start?",
-  "status": "open",
-  "stage": "design"
+  "status": "resolved",
+  "stage": "design",
+  "answer": "Asked without the plan mark by mistake. The plan question of 009-release-script replaces it.",
+  "resolved_at": "2026-12-25T14:24:46.891Z"
 }

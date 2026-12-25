@@ -3,6 +3,8 @@
   "asked_at": "2026-12-25T14:20:16.630Z",
   "task": "008-hosted-checks",
   "text": "One step on the hosted Mac runs each check in scripts/checks. Part of the release epic in 006. Approve to start?",
-  "status": "open",
-  "stage": "design"
+  "status": "resolved",
+  "stage": "design",
+  "answer": "Asked without the plan mark by mistake. The plan question of 008-hosted-checks replaces it.",
+  "resolved_at": "2026-12-25T14:24:46.766Z"
 }

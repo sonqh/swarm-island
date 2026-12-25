@@ -48,8 +48,11 @@
     "asked_at": "2026-12-22T06:20:33.429Z",
     "task": "006-direct-release",
     "text": "Plan for the signed download: a release script, an update check on request, measurements and five workdays of use. Two tasks need a paid Apple Developer account. Approve to start?",
-    "status": "open",
-    "stage": "plan"
+    "status": "resolved",
+    "stage": "plan",
+    "verdict": "approved",
+    "answer": "Owner approved the release epic (006, 008, 009, 010, 011) on 2026-12-25 on a decision card in the project thread: \"Duyệt, em merge luôn 5 PR\". This includes the start before 005 and one request to GitHub after a click. The agent may merge PR 19 and the four PRs of 008 to 011 when the tests are green and the review is done.",
+    "resolved_at": "2026-12-25T14:24:28.249Z"
   },
   {
     "n": 6,
