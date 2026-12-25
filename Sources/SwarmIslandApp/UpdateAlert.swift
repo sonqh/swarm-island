@@ -31,11 +31,19 @@ enum UpdateAlert {
 
     /// Shows the real alert and waits for the button. The user asked for it with a click, so it may take the
     /// keyboard. A click in the menu does not make an app without a Dock icon active.
-    static func run(_ alert: NSAlert) -> NSApplication.ModalResponse {
+    static func run(
+        _ alert: NSAlert, takesKeyboard: Bool,
+        activate: @MainActor () -> Void = { UpdateAlert.comeToFront() },
+        modal: @MainActor (NSAlert) -> NSApplication.ModalResponse = { $0.runModal() }
+    ) -> NSApplication.ModalResponse {
+        activate()
+        return modal(alert)
+    }
+
+    static func comeToFront() {
         if let front = NSWorkspace.shared.frontmostApplication, front != .current {
             // The result does not matter. A modal alert stays above other windows in each case.
             _ = NSRunningApplication.current.activate(from: front)
         }
-        return alert.runModal()
     }
 }

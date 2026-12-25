@@ -116,7 +116,7 @@ struct UpdateCheckTests {
         "0.10.0", "V0.10.0", "v0.10", "v0.10.0.1", "v0.10.0-beta", "v0..1", "v0.+10.0", "latest", "",
     ])
     func aTagThatIsNotThreeNumbersFails(tag: String) async {
-        #expect(await check(release(tag, page: releases + "tag/v0.10.0")) == .failed)
+        #expect(await check(release(tag)) == .failed)
         #expect(sent.count == 1)
     }
 
@@ -129,8 +129,15 @@ struct UpdateCheckTests {
         "https://github.com/sonqh/swarm-island/releases-of-others",
         "file:///Applications",
         "",
+        releases + "tag/v0.9.9",
+        releases + "tag/v0.10.0/../../../../../evil/repo",
+        releases + "tag/v0.10.0?next=elsewhere",
+        releases + "../../../evil/repo/releases/tag/v0.10.0",
+        releases + "%2e%2e/%2e%2e/%2e%2e/evil/repo/releases/tag/v0.10.0",
+        releases + "download/v0.10.0/x.zip",
+        "https://user@github.com/sonqh/swarm-island/releases/tag/v0.10.0",
     ])
-    func aPageOutsideTheReleasesOfTheProjectFails(page: String) async {
+    func aPageOtherThanTheOneOfTheTagFails(page: String) async {
         #expect(await check(release("v0.10.0", page: page)) == .failed)
         #expect(sent.count == 1)
     }
@@ -210,7 +217,11 @@ struct UpdateCheckTests {
         #expect(request.httpBody == nil)
         #expect(
             request.allHTTPHeaderFields
-                == ["User-Agent": "SwarmIsland", "Accept": "application/vnd.github+json"])
+                == [
+                    "User-Agent": "SwarmIsland", "Accept": "application/vnd.github+json",
+                    // Without it URLSession can send the languages of the user.
+                    "Accept-Language": "en",
+                ])
     }
 
     // Covers: REQ-REL-002, SCN-REL-002-1
@@ -227,8 +238,11 @@ struct UpdateCheckTests {
     }
 
     // Covers: REQ-REL-002
-    @Test(arguments: ["https://example.com/latest", "http://api.github.com/latest"])
-    func aRedirectToAnotherHostIsNotFollowed(address: String) async {
+    @Test(arguments: [
+        "https://example.com/latest", "http://api.github.com/latest",
+        "https://api.github.com/repositories/1/releases/latest",
+    ])
+    func noRedirectIsFollowed(address: String) async {
         let result = await check(.redirect(to: address), release("v0.10.0"))
 
         #expect(result == .failed)
@@ -237,13 +251,16 @@ struct UpdateCheckTests {
 
     // The control for the test above. It shows that the fake can redirect at all.
     // Covers: REQ-REL-002
-    @Test func aRedirectOnTheSameHostIsFollowed() async {
+    @Test func theFakeCanRedirect() async throws {
         let moved = "https://api.github.com/repositories/1/releases/latest"
+        traffic.withLock { $0 = Traffic(answers: [.redirect(to: moved), release("v0.10.0")]) }
+        let configuration = UpdateCheck.configuration
+        configuration.protocolClasses = [FakeGitHub.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.finishTasksAndInvalidate() }
 
-        let result = await check(.redirect(to: moved), release("v0.10.0"))
+        _ = try await session.data(from: try #require(URL(string: endpoint)))
 
-        let page = URL(string: releases + "tag/v0.10.0")
-        #expect(page.map { result == .available(version: "0.10.0", page: $0) } == true)
         #expect(sent.map { $0.url?.absoluteString } == [endpoint, moved])
     }
 }

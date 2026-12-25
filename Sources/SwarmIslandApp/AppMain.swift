@@ -30,7 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let frontApp: @MainActor () -> pid_t?
     private let notifications: NotificationCenter
     private let checkRelease: @Sendable () async -> UpdateResult
-    private let showAlert: @MainActor (NSAlert) -> NSApplication.ModalResponse
+    private let showAlert: @MainActor (NSAlert, _ takesKeyboard: Bool) -> NSApplication.ModalResponse
+    private let openPage: @MainActor (URL) -> Bool
     /// Lives from the click until the alert is closed. Decision 010/D2.
     private var updateCheck: Task<Void, Never>?
     private var isShowingUpdate = false
@@ -82,7 +83,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         },
         notifications: NotificationCenter = .default,
         checkForUpdates: @escaping @Sendable () async -> UpdateResult = { await UpdateCheck().run() },
-        showAlert: @escaping @MainActor (NSAlert) -> NSApplication.ModalResponse = UpdateAlert.run
+        showAlert: @escaping @MainActor (NSAlert, _ takesKeyboard: Bool) -> NSApplication.ModalResponse = {
+            UpdateAlert.run($0, takesKeyboard: $1)
+        },
+        openPage: @escaping @MainActor (URL) -> Bool = { NSWorkspace.shared.open($0) }
     ) {
         self.settingsStore = settingsStore
         self.displays = displays
@@ -93,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.notifications = notifications
         checkRelease = checkForUpdates
         self.showAlert = showAlert
+        self.openPage = openPage
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) { start() }
@@ -190,12 +195,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Settings can be the window that the user works in.
         let wasActive = activation.isActive()
         isShowingUpdate = true
-        let answer = showAlert(UpdateAlert.alert(for: result))
+        let answer = showAlert(UpdateAlert.alert(for: result), true)
         isShowingUpdate = false
         updateCheck = nil
         if let page = UpdateAlert.page(of: result, answer: answer) {
             // The browser comes to the front by itself.
-            presenter.openURL(page)
+            _ = openPage(page)
         } else if !wasActive {
             activation.giveBack()
         }

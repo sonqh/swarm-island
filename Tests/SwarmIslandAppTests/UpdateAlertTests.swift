@@ -60,16 +60,31 @@ private final class FakeRelease {
 private final class FakeAlerts {
     private(set) var messages: [String] = []
     private(set) var buttons: [[String]] = []
+    private(set) var tookKeyboard: [Bool] = []
     var answer = NSApplication.ModalResponse.alertSecondButtonReturn
     var whileOpen: @MainActor () -> Void = {}
     /// Set by a task that a test starts while the alert is open.
     var otherTaskRan = false
 
-    func show(_ alert: NSAlert) -> NSApplication.ModalResponse {
+    func show(_ alert: NSAlert, takesKeyboard: Bool) -> NSApplication.ModalResponse {
+        tookKeyboard.append(takesKeyboard)
         messages.append(alert.messageText)
         buttons.append(alert.buttons.map(\.title))
         whileOpen()
         return answer
+    }
+}
+
+/// What the app asks of macOS.
+@MainActor
+private final class FakeMac {
+    var front: pid_t? = 1
+    var pageOpens = true
+    var opened: [URL] = []
+
+    func open(_ page: URL) -> Bool {
+        opened.append(page)
+        return pageOpens
     }
 }
 
@@ -80,9 +95,10 @@ private final class Harness {
     private let defaults: UserDefaults
     let release = FakeRelease()
     let alerts = FakeAlerts()
+    let mac = FakeMac()
     let notifications = NotificationCenter()
     let app: AppDelegate
-    var opened: [URL] = []
+    var opened: [URL] { mac.opened }
     /// The apps that got the front place back.
     var givenBack: [NSRunningApplication] = []
     var isActive = false
@@ -94,10 +110,10 @@ private final class Harness {
         app = AppDelegate(
             settingsStore: SettingsStore(defaults: defaults), displays: NoScreen(), hotKeys: NoHotKeys(),
             loginItem: NoLoginItem(), calendar: CalendarReader(source: NoCalendar(), calendar: .current),
-            frontApp: { 1 }, notifications: notifications,
+            frontApp: { [mac] in mac.front }, notifications: notifications,
             checkForUpdates: { [release] in await release.check() },
-            showAlert: { [alerts] in alerts.show($0) })
-        app.presenter.openURL = { [weak self] in self?.opened.append($0) }
+            showAlert: { [alerts] in alerts.show($0, takesKeyboard: $1) },
+            openPage: { [mac] in mac.open($0) })
         app.activation.current = { nil }
         app.activation.isActive = { [weak self] in self?.isActive ?? false }
         app.activation.activate = { [weak self] in self?.givenBack.append($0) }
@@ -117,13 +133,27 @@ private final class Harness {
         menu.performActionForItem(at: index)
     }
 
-    /// Chooses the menu item, answers the request and waits for the alert.
-    func check(answering result: UpdateResult) async throws {
+    /// Chooses the menu item, answers the request and waits for the alert. `meanwhile` runs between the click
+    /// and the answer.
+    func check(answering result: UpdateResult, meanwhile: () -> Void = {}) async throws {
         let (checks, shown) = (release.checks, alerts.messages.count)
         try chooseCheck()
         await wait { self.release.checks > checks }
+        meanwhile()
         release.answer(result)
         await wait { self.alerts.messages.count > shown }
+    }
+
+    /// Another app of the user becomes the last active one.
+    func userWorksInAnotherApp() throws -> NSRunningApplication {
+        let other = try #require(
+            NSWorkspace.shared.runningApplications.first {
+                $0 != .current && $0.bundleIdentifier != "com.apple.loginwindow"
+            })
+        NSWorkspace.shared.notificationCenter.post(
+            name: NSWorkspace.didActivateApplicationNotification, object: nil,
+            userInfo: [NSWorkspace.applicationUserInfoKey: other])
+        return other
     }
 
     /// Time for something that must not happen.
@@ -251,13 +281,7 @@ extension WindowTests {
         func theAlertKeepsTheKeyboardAndThenGivesItBack(wasActive: Bool) async throws {
             let harness = try Harness()
             defer { harness.stop() }
-            let other = try #require(
-                NSWorkspace.shared.runningApplications.first {
-                    $0 != .current && $0.bundleIdentifier != "com.apple.loginwindow"
-                })
-            NSWorkspace.shared.notificationCenter.post(
-                name: NSWorkspace.didActivateApplicationNotification, object: nil,
-                userInfo: [NSWorkspace.applicationUserInfoKey: other])
+            let other = try harness.userWorksInAnotherApp()
             harness.isActive = wasActive
             var givenBackWhileOpen: Int?
             harness.alerts.whileOpen = {
@@ -279,13 +303,7 @@ extension WindowTests {
         @Test func openPageLeavesTheFrontPlaceToTheBrowser() async throws {
             let harness = try Harness()
             defer { harness.stop() }
-            let other = try #require(
-                NSWorkspace.shared.runningApplications.first {
-                    $0 != .current && $0.bundleIdentifier != "com.apple.loginwindow"
-                })
-            NSWorkspace.shared.notificationCenter.post(
-                name: NSWorkspace.didActivateApplicationNotification, object: nil,
-                userInfo: [NSWorkspace.applicationUserInfoKey: other])
+            let other = try harness.userWorksInAnotherApp()
             harness.alerts.answer = .alertFirstButtonReturn
             harness.alerts.whileOpen = { harness.isActive = true }
 
@@ -294,6 +312,108 @@ extension WindowTests {
 
             #expect(harness.opened == [page])
             #expect(harness.givenBack.isEmpty)
+        }
+
+        // The answer can come 10 seconds after the click, while the user types in another app.
+        // Covers: REQ-REL-002, REQ-UI-006
+        @Test(arguments: [
+            (pid_t(1), true), (pid_t(2), false), (ProcessInfo.processInfo.processIdentifier, true),
+        ])
+        func theAlertTakesTheKeyboardOnlyWithoutAnotherApp(front: pid_t, takesKeyboard: Bool) async throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+
+            try await harness.check(answering: .latest) { harness.mac.front = front }
+
+            #expect(harness.alerts.tookKeyboard == [takesKeyboard])
+        }
+
+        // A click on the alert makes this app active, and it has no other window.
+        // Covers: REQ-REL-002, REQ-UI-006
+        @Test(arguments: [true, false])
+        func aQuietAlertGivesTheKeyboardBackOnlyAfterAClick(wasClicked: Bool) async throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let other = try harness.userWorksInAnotherApp()
+            harness.alerts.whileOpen = { harness.isActive = wasClicked }
+
+            try await harness.check(answering: .latest) { harness.mac.front = 2 }
+            await harness.rest()
+
+            #expect(harness.alerts.tookKeyboard == [false])
+            #expect(harness.givenBack == (wasClicked ? [other] : []))
+        }
+
+        // Covers: REQ-REL-002, REQ-UI-006
+        @Test(arguments: [true, false])
+        func onlyAnAlertThatTakesTheKeyboardMakesTheAppActive(takesKeyboard: Bool) {
+            _ = NSApplication.shared  // CI has no running app.
+            var activations = 0
+            var floats: Bool?
+            var hides: Bool?
+
+            _ = UpdateAlert.run(
+                UpdateAlert.alert(for: .latest), takesKeyboard: takesKeyboard,
+                activate: { activations += 1 },
+                modal: {
+                    floats = $0.window.level == .floating
+                    hides = $0.window.hidesOnDeactivate
+                    return .alertFirstButtonReturn
+                })
+
+            #expect(activations == (takesKeyboard ? 1 : 0))
+            // Without the keyboard it stays above the windows of the other app.
+            if !takesKeyboard {
+                #expect(floats == true)
+                #expect(hides == false)
+            }
+        }
+
+        // An alert must not hold back Quit or a logout.
+        // Covers: REQ-REL-002
+        @Test(arguments: [UpdateResult.latest, newer, .failed])
+        func anOpenAlertDoesNotStopTheEndOfTheApp(result: UpdateResult) {
+            _ = NSApplication.shared  // CI has no running app.
+
+            #expect(!UpdateAlert.alert(for: result).window.preventsApplicationTerminationWhenModal)
+        }
+
+        // Covers: SCN-RES-001-2
+        @Test(arguments: [newer, .latest])
+        func anAlertThatEndsAfterStopDoesNothing(result: UpdateResult) async throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            _ = try harness.userWorksInAnotherApp()
+            harness.alerts.answer = .alertFirstButtonReturn
+            harness.alerts.whileOpen = {
+                harness.isActive = true
+                harness.app.stop()
+            }
+
+            try await harness.check(answering: result)
+            await harness.rest()
+
+            #expect(harness.opened.isEmpty)
+            #expect(harness.givenBack.isEmpty)
+        }
+
+        // Without a browser no window comes, and nobody would hear the keys. Settings can still need them.
+        // Covers: REQ-REL-002, REQ-UI-006
+        @Test(arguments: [true, false])
+        func aPageThatDoesNotOpenGivesTheKeyboardBack(wasActive: Bool) async throws {
+            let harness = try Harness()
+            defer { harness.stop() }
+            let other = try harness.userWorksInAnotherApp()
+            harness.mac.pageOpens = false
+            harness.isActive = wasActive
+            harness.alerts.answer = .alertFirstButtonReturn
+            harness.alerts.whileOpen = { harness.isActive = true }
+
+            try await harness.check(answering: newer)
+            await harness.rest()
+
+            #expect(harness.opened == [page])
+            #expect(harness.givenBack == (wasActive ? [] : [other]))
         }
 
         // A real alert holds its caller. A task that holds it would also hold the timer and the island.
