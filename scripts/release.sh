@@ -2,7 +2,8 @@
 # Turns the tag v<version> on HEAD into dist/SwarmIsland-<version>.zip and its SHA-256, and stops at the first
 # failed check. It publishes nothing. openspec/changes/009-release-script/design.md has the steps.
 # Usage: SIGN_IDENTITY="<Developer ID Application identity>" bash scripts/release.sh <version>
-#        bash scripts/release.sh <version> --dry-run    Without tests and Apple, also with an ad hoc signature
+#        bash scripts/release.sh <version> --dry-run    Without tests and Apple, also with an ad hoc signature.
+#                                                      It writes dist/SwarmIsland-<version>-dry-run.zip.
 # The notarization needs the keychain profile `swarm-island` of `xcrun notarytool store-credentials`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -30,13 +31,21 @@ identity=${SIGN_IDENTITY:-}
 unset SIGN_IDENTITY
 
 app=dist/SwarmIsland.app
-archive=dist/SwarmIsland-$version.zip
+# A dry run has its own name, so that its archive never passes for a release.
+archive=dist/SwarmIsland-$version${dry:+-dry-run}.zip
 
-changes=$(git status --porcelain --untracked-files=normal)
-[ -z "$changes" ] || fail "the working tree has a change:
+head=$(git rev-parse HEAD)
+# The tests and the build take minutes, so this check runs again after them.
+check_source() {
+    local changes tagged
+    changes=$(git status --porcelain --untracked-files=normal)
+    [ -z "$changes" ] || fail "the working tree has a change:
 $changes"
-tagged=$(git rev-parse -q --verify "refs/tags/v$version^{commit}" || true)
-[ "$tagged" = "$(git rev-parse HEAD)" ] || fail "the tag v$version is not on HEAD"
+    [ "$(git rev-parse HEAD)" = "$head" ] || fail "HEAD moved during the run"
+    tagged=$(git rev-parse -q --verify "refs/tags/v$version^{commit}" || true)
+    [ "$tagged" = "$head" ] || fail "the tag v$version is not on HEAD"
+}
+check_source
 plist=$(awk '/<key>CFBundleShortVersionString<\/key>/ { getline; gsub(/.*<string>|<\/string>.*/, ""); print; exit }' Support/Info.plist)
 [ "$plist" = "$version" ] || fail "Support/Info.plist has version $plist, not $version"
 if [ -z "$identity" ] || [ "$identity" = - ]; then
@@ -44,18 +53,27 @@ if [ -z "$identity" ] || [ "$identity" = - ]; then
     identity=-
 fi
 
-# From here on, a failure leaves no archive of this version, also none of an earlier run.
+# From here on, a failure leaves no archive of this name, also none of an earlier run.
 rm -f "$archive" "$archive.sha256"
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+finished=
+cleanup() {
+    [ -n "$finished" ] || rm -f "$archive" "$archive.sha256"
+    rm -rf "$work"
+}
+trap cleanup EXIT
 
 # The hosted Mac runs the tests before its dry run.
 [ -n "$dry" ] || bash scripts/test.sh
 bash scripts/app.sh
+check_source
 
-# Each Mach-O file of the bundle, the deepest first. The first four bytes tell the format.
+# Each Mach-O file of the bundle, the deepest first. A file in Contents/MacOS counts at the depth of its
+# bundle, so it comes after the frameworks and helpers beside it. The first four bytes tell the format.
 machos() {
-    find "$app" -type f | awk -F/ '{ print NF "\t" $0 }' | sort -rn | cut -f2- | while IFS= read -r file; do
+    find "$app" -type f |
+        awk -F/ '{ depth = ($(NF - 2) == "Contents" && $(NF - 1) == "MacOS") ? NF - 3 : NF; print depth "\t" $0 }' |
+        sort -rn | cut -f2- | while IFS= read -r file; do
         case $(head -c 4 "$file" | od -An -tx1 | tr -d ' \n') in
             cffaedfe | cefaedfe | feedface | feedfacf | cafebabe | cafebabf) printf '%s\n' "$file" ;;
         esac
@@ -64,16 +82,14 @@ machos() {
 parts=$(machos)
 [ -n "$parts" ] || fail "$app has no Mach-O file"
 
-# Signs one file or the app. An error of codesign can quote the identity.
+# Signs one file or the app. An error of codesign can name the identity, also in another form than
+# SIGN_IDENTITY, so its text stays hidden.
 sign() {
-    local output timestamp=--timestamp
+    local timestamp=--timestamp
     # An ad hoc signature can have no timestamp.
     [ "$identity" != - ] || timestamp=
-    if ! output=$(codesign --force --options runtime $timestamp --sign "$identity" "$@" 2>&1); then
-        [ "$identity" = - ] || output=${output//"$identity"/<identity>}
-        echo "$output" >&2
-        fail "codesign could not sign ${!#}"
-    fi
+    codesign --force --options runtime $timestamp --sign "$identity" "$@" >/dev/null 2>&1 ||
+        fail "codesign could not sign ${!#}. Its message is hidden, because it can name the identity."
 }
 # From inside to outside. The signature of the app covers its main binary.
 while IFS= read -r part; do
@@ -119,15 +135,18 @@ if [ -z "$dry" ]; then
 fi
 
 pack "$work/${archive#dist/}"
-(cd "$work" && shasum -a 256 "${archive#dist/}" >"${archive#dist/}.sha256")
+# bash 3.2 does not stop at a failed group in parentheses.
+(cd "$work" && shasum -a 256 "${archive#dist/}" >"${archive#dist/}.sha256") ||
+    fail "shasum could not write the SHA-256 of $archive"
 mv "$work/${archive#dist/}.sha256" "$archive.sha256"
 mv "$work/${archive#dist/}" "$archive"
+finished=yes
 
 echo "wrote $archive"
 cat "$archive.sha256"
 if [ -n "$dry" ]; then
-    echo "Dry run: Apple did not check this app. Do not publish it. After a real run, this publishes:"
+    echo "Dry run: Apple did not check this app. Do not publish it."
 else
     echo "To publish it, push the tag v$version and run:"
+    echo "  gh release create v$version $archive $archive.sha256 --verify-tag --title \"SwarmIsland $version\" --generate-notes"
 fi
-echo "  gh release create v$version $archive $archive.sha256 --verify-tag --title \"SwarmIsland $version\" --generate-notes"

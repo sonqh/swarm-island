@@ -1,7 +1,8 @@
 #!/bin/bash
 # The check of change 009 on the hosted Mac (009/D3). The dry run of scripts/release.sh makes an archive with
 # its SHA-256, and the app in it still has a valid signature, the hardened runtime and the calendar entitlement.
-# The check sets the local tag of the present version, then puts the tags and the files back. It never pushes.
+# The check sets the local tag of the present version, then removes its own files and puts the tag back.
+# It never pushes.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 unset SIGN_IDENTITY
@@ -12,30 +13,26 @@ fail() {
 }
 
 version=$(awk '/<key>CFBundleShortVersionString<\/key>/ { getline; gsub(/.*<string>|<\/string>.*/, ""); print; exit }' Support/Info.plist)
-name=SwarmIsland-$version.zip
+name=SwarmIsland-$version-dry-run.zip
 tag=refs/tags/v$version
-# A checkout of the owner can have this tag and the archive of a release.
+# A checkout of the owner can have this tag.
 before=$(git rev-parse -q --verify "$tag" || true)
 work=$(mktemp -d)
-mkdir "$work/before"
+# Each step runs, also after a failed one.
 restore() {
-    if [ -n "$before" ]; then git update-ref "$tag" "$before"; else git update-ref -d "$tag"; fi
-    rm -f "dist/$name" "dist/$name.sha256"
-    for file in "$work"/before/*; do
-        [ ! -f "$file" ] || mv "$file" dist/
-    done
-    rm -rf "$work"
+    local status=$?
+    rm -f "dist/$name" "dist/$name.sha256" || { echo "error: could not remove the files of the dry run" >&2; status=1; }
+    if [ -n "$before" ]; then git update-ref "$tag" "$before"; else git update-ref -d "$tag"; fi ||
+        { echo "error: could not put the tag v$version back" >&2; status=1; }
+    rm -rf "$work" || status=1
+    exit "$status"
 }
-for file in "dist/$name" "dist/$name.sha256"; do
-    [ ! -f "$file" ] || cp -p "$file" "$work/before/"
-done
-# Only now, so that a failed copy never ends in the removal of the file.
 trap restore EXIT
 git update-ref "$tag" HEAD
 
 bash scripts/release.sh "$version" --dry-run
 
-(cd dist && shasum -a 256 -c "$name.sha256")
+(cd dist && shasum -a 256 -c "$name.sha256") || fail "the SHA-256 does not match dist/$name"
 ditto -x -k "dist/$name" "$work/unpacked"
 app=$work/unpacked/SwarmIsland.app
 codesign --verify --strict "$app" || fail "the app in the archive has no valid signature"
