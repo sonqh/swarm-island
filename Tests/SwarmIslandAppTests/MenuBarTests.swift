@@ -186,7 +186,8 @@ extension WindowTests {
             try harness.choose("Check for Updates…")
 
             #expect(harness.updateChecks == 1)
-            #expect([harness.settings, harness.quits] == [0, 0])
+            #expect(harness.settings == 0)
+            #expect(harness.quits == 0)
         }
 
         // Covers: SCN-UI-008-1
