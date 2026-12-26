@@ -6,7 +6,7 @@ The lead does group 1 after 009, 010 and 011 are in `main`. Group 2 needs the ow
 
 After: 009, 010, 011
 
-- [ ] 1.1 Prove the merged code as D1 says. Move the lessons and update `docs/lessons.md`, `docs/roadmap.md` and `docs/parallel.md`. [REQ-REL-001] [REQ-RES-003] Verify: `node scripts/hosted-mac.mjs step "Checks of the epic"`
+- [x] 1.1 Prove the merged code as D1 says. Move the lessons and update `docs/lessons.md`, `docs/roadmap.md` and `docs/parallel.md`. [REQ-REL-001] [REQ-RES-003] Verify: `node scripts/hosted-mac.mjs step "Checks of the epic"`
 
 ## 2. On the Mac
 

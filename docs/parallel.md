@@ -41,6 +41,16 @@ In step 6, 007/3.4 waits for 007/3.3. In step 7, 007/4.2 waits for 007/4.1.
 
 If the music trial fails, 005 stops and the owner decides. Change 007 then goes on without it.
 
+## Split a feature into changes
+
+The release epic was the first one with a whole change for each agent. Use this way before you give two tasks of one change to two agents.
+
+1. One agent plans. It answers the questions of the user, of the requirements and of the architecture together.
+2. Look for a file that two parts need. Put it into a small first change. Look also at `spec-ctx.toml`, the workflows and `docs/`.
+3. Each part is a change that works alone, with its own branch, checkout and pull request.
+4. The owner approves the page of the epic once. In the epic of 006 it is the proposal.
+5. Another agent reviews each part before its merge. Lessons stay in the pull request, and the last change moves them to `docs/lessons.md`.
+
 ## Who edits the screen
 
 Most screen tasks edit the same few files: `IslandState.swift`, `IslandReducer.swift`, `Layout.swift`, `AppMain.swift`, `PanelPresenter.swift`, `IslandView.swift`, `HomeView.swift`, `SettingsView.swift` and `Scenes.swift`. So only one task with `Needs: screen` runs at a time, over all changes. They merge in this order:

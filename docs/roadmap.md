@@ -1,6 +1,6 @@
 # Roadmap
 
-Each step is one change in `openspec/changes/`. The step works alone, and the owner approves its plan before work starts. The plans for 003, 004, 005 and 007 are approved. `spec-ctx next` offers the changes in the order of their numbers. [Parallel work](parallel.md) says which tasks of 005 and 007 can run together.
+Each step is one change in `openspec/changes/`. The step works alone, and the owner approves its plan before work starts. The plans for 003 to 011 are approved. `spec-ctx next` offers the changes in the order of their numbers. [Parallel work](parallel.md) says which tasks of 005 and 007 can run together.
 
 ## First release
 
@@ -9,7 +9,7 @@ Each step is one change in `openspec/changes/`. The step works alone, and the ow
 | [003 App shell](../openspec/changes/archive/2026-12-22-003-app-shell/proposal.md) | Open and close a quiet island, with the keyboard or the pointer | Typing returns to the previous app and 30 idle minutes stay in budget |
 | [004 Everyday](../openspec/changes/004-everyday/proposal.md) | Join a meeting, time a focus session, carry files | Each feature passes its check on the Mac with all others on |
 | [005 Now playing](../openspec/changes/005-now-playing/proposal.md) | Pause YouTube in Edge or Chrome from Home | Ten of ten pauses work in both browsers |
-| [006 Direct release](../openspec/changes/006-direct-release/proposal.md) | Download a signed app from GitHub | A second Mac opens it without a warning, and the owner used it for five workdays |
+| [006 Direct release](../openspec/changes/006-direct-release/proposal.md) | Download a signed app from GitHub. The parts 008 to 011 are built, and the rest needs the owner's Mac | A second Mac opens it without a warning, and the owner used it for five workdays |
 | [007 Assistants](../openspec/changes/007-assistants/proposal.md) | See which task needs an answer and open its tab | Five workdays without a missed request or a wrong tab |
 
 The assistant work is last, because it has the most unknowns and the other parts are useful without it. [ADR-008](../decisions/ADR-008-everyday-first.md) records this choice.
