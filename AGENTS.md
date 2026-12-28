@@ -8,15 +8,15 @@ Run all commands from the repository root.
 
 | Purpose | Command |
 | --- | --- |
-| See the next task | `npx -y spec-ctx@0.8.0 next --json` |
-| Read everything a task needs | `npx -y spec-ctx@0.8.0 context 003/1.1` |
+| See the next task | `npx -y spec-ctx@0.9.0 next --json` |
+| Read everything a task needs | `npx -y spec-ctx@0.9.0 context 003/1.1` |
 | Run one test suite | `bash scripts/test.sh --filter ReducerTests` |
 | Run all tests | `bash scripts/test.sh` |
 | Build and check the app | `bash scripts/app.sh --check` |
 | Format Swift in a cloud session | `node scripts/hosted-mac.mjs format` |
 | Use the real app on a hosted Mac | `node scripts/trial.mjs` |
 | Test the project rules | `node scripts/lint-rules.mjs` |
-| Test the plan and the links | `npx -y spec-ctx@0.8.0 gate --strict` |
+| Test the plan and the links | `npx -y spec-ctx@0.9.0 gate --strict` |
 | Test the grammar of the specs | `npx -y @fission-ai/openspec@2.2.0 validate --all --strict` |
 | Check Markdown | `python3 ../ste-humanize-skill/scripts/lint.py <files>` |
 | Test the Mac setup | `node scripts/doctor.mjs` |

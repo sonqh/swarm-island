@@ -17,3 +17,6 @@ adopt-report.md
 .env
 .env.*
 !.env.example
+
+# spec-ctx
+.ctx/handoff.md

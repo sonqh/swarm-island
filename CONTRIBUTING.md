@@ -8,7 +8,7 @@ Use a branch such as `feat/004-focus-timer` or `fix/007-duplicate-event`. Start 
 
 The active plan lives in `openspec/changes/<number>-<slug>/`. The four artifacts are the proposal, capability deltas, design and tasks. Accepted behavior lives in `openspec/specs/` after archive. A proposal can add, revise, rename or remove a requirement. Keep each modified requirement complete. Document a breaking change and its migration path.
 
-Use `npx -y spec-ctx@0.8.0` as the CLI for the following commands. Run from the repository root with a clean working tree. Start a fresh repository with an initial commit of the reviewed design. Configure `origin/main` for the merge base check in CI.
+Use `npx -y spec-ctx@0.9.0` as the CLI for the following commands. Run from the repository root with a clean working tree. Start a fresh repository with an initial commit of the reviewed design. Configure `origin/main` for the merge base check in CI.
 
 1. Run `next --json`. When planning, use `new change <number>-<slug>` and `id new`. Check for duplicate requirements with `query`.
 2. Review the user journey, invariants, alternatives and acceptance tests. Log approval through the plan question after the owner decides.

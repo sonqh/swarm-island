@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 Requested task: $ARGUMENTS
 
-!`npx -y spec-ctx@0.8.0 next --json`
+!`npx -y spec-ctx@0.9.0 next --json`
 
 !`git status --short --branch`
 
