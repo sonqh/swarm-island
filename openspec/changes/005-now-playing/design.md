@@ -66,4 +66,4 @@
 
 - A macOS update can close this path without notice. Then music disappears and the rest of the app works.
 - Two browsers can play at the same time. macOS decides which one is the current player.
-- The helper needs about 10 MiB. This is an estimate. Task 3.3 measures it, and the sum must fit the budget.
+- The helper needs about 10 MiB. This is an estimate. Task 4.1 measures it, and the sum must fit the budget.

@@ -34,7 +34,7 @@ markdown = ["*.md", "docs/**/*.md", "decisions/*.md", "openspec/**/*.md"]
 base = "origin/main"
 
 [cli]
-run = "npx -y spec-ctx@0.8.0"
+run = "npx -y spec-ctx@0.9.0"
 
 [loop]
 max_attempts = 3

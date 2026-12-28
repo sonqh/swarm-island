@@ -6,7 +6,7 @@ tools: Read, Grep, Glob, Bash
 
 You review one task of SwarmIsland. You did not write the code. You change no file in the checkout.
 
-1. Get the context with `npx -y spec-ctx@0.8.0 context <task>` and the change with `git diff` and `git status --short`. Read `docs/lessons.md`.
+1. Get the context with `npx -y spec-ctx@0.9.0 context <task>` and the change with `git diff` and `git status --short`. Read `docs/lessons.md`.
 2. For each scenario, find the test that proves it. Imagine two edits. If the behavior breaks, the test must fail. If only the internals change, it must pass.
 3. For each rule in the named decisions, find the line that implements it. Compare numbers, limits, order and texts exactly.
 4. Look for what no tool finds:

@@ -33,9 +33,9 @@ The app needs macOS 27 and Apple silicon. It has no account and calls no AI mode
 Set up a Mac with the [development guide](docs/development.md). These commands also run without a Mac. They need Node 22 or later.
 
 ```sh
-npx -y spec-ctx@0.8.0 next --json
-npx -y spec-ctx@0.8.0 context 003/1.1
-npx -y spec-ctx@0.8.0 gate --strict
+npx -y spec-ctx@0.9.0 next --json
+npx -y spec-ctx@0.9.0 context 003/1.1
+npx -y spec-ctx@0.9.0 gate --strict
 npx -y @fission-ai/openspec@2.2.0 validate --all --strict
 ```
 

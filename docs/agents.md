@@ -68,7 +68,7 @@ Go back to level 1 when the owner finds a defect in a closed task. Stay there un
 By these rules we would be at level 1. On 2026-12-23 a run on the Mac found three defects in closed tasks of change 004. The owner knew this and still chose parallel work, because one task at a time was too slow. This is a decision of the owner and not a level that the agents earned. It has these limits:
 
 - At most three agents work at the same time, each on its own branch and in its own checkout.
-- Two tasks run together only if [their labels](parallel.md) allow it.
+- Two tasks run together only if [`spec-ctx lanes`](parallel.md) allows it.
 - Another agent reviews the work before each merge.
 - The Swift code of a change waits for its trial on the Mac.
 - A defect in a closed task still needs its guard before the agent of that task starts another one.
@@ -77,7 +77,7 @@ The exception changes nothing in the list below. A merge into `main` also stays 
 
 Some decisions stay with the owner at each level: a plan, an archive, a release, a permission and a live trial. A change in the settings of a tool belongs to them too.
 
-Two tasks can run at the same time only if no file is in both. If they share a file, split the file first or run them in order. [Parallel work](parallel.md) has the labels, the order and the rules for a merge.
+Two tasks can run at the same time only if no file is in both. If they share a file, split the file first or run them in order. [Parallel work](parallel.md) has the commands, the order and the rules for a merge.
 
 ## Prove it
 

@@ -8,7 +8,7 @@ effort: high
 
 You implement one task of SwarmIsland. The lead reviews your diff and closes the task.
 
-1. Run `npx -y spec-ctx@0.8.0 context <task>` and read the whole output. Read `docs/lessons.md` and `AGENTS.md`.
+1. Run `npx -y spec-ctx@0.9.0 context <task>` and read the whole output. Read `docs/lessons.md` and `AGENTS.md`.
 2. Do steps 3 to 7 of `.claude/skills/next-task/SKILL.md`. Do not ask the `reviewer`, because the lead does that.
 3. Change only the files in your brief. If another file must change, stop and say why.
 4. If you can undo a choice, make it and name it in the report. Do not ask the owner a question. If a case in "Stop and ask" of `AGENTS.md` applies, stop and give the lead the evidence.

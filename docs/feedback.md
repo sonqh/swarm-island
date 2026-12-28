@@ -42,8 +42,8 @@ See the [sample proposal for a report filter](examples/spec-ctx-report.md). It s
 Use these commands to inspect the project version and, if useful, the local run history.
 
 ```sh
-npx -y spec-ctx@0.8.0 --version
-npx -y spec-ctx@0.8.0 report
+npx -y spec-ctx@0.9.0 --version
+npx -y spec-ctx@0.9.0 report
 ```
 
 The report may include unrelated runs. Copy only the details needed to reproduce the finding. Exclude private paths, prompts, tokens, session IDs and raw logs. If the journal is empty, use the synthetic reproduction alone.
