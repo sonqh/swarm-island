@@ -1,7 +1,7 @@
 ---
 name: next-task
 description: Do the next task of the SwarmIsland plan, from the context to the evidence. Use it when the user says next task, continue, or names a task such as 004/2.1.
-argument-hint: "[task, for example 004/2.1]"
+argument-hint: "[task or change, for example 004/2.1 or 007-assistants]"
 ---
 
 # Do one task
@@ -16,8 +16,12 @@ Present state:
 
 Do these steps in order. Do one task only.
 
-1. **Pick.** Take the requested task, or the one in the state above. If the state asks for a human, show its question in full and stop. If the working tree has changes of somebody else, stop and ask.
-2. **Read.** Run `npx -y spec-ctx@0.9.0 task start <task>` and read the whole output, then `docs/lessons.md`. Open each file that the task or its decisions name. For a view, open `prototype/README.md` and the matching part of `prototype/app.js`.
+1. **Pick.** Take the requested task, or the one in the state above. For a requested change, run `npx -y spec-ctx@0.9.0 next --change <change> --json` and take its task. Stop in these cases:
+   - The state asks for a human. Show its question in full.
+   - The state is `lanes_busy` or `merge_first`. Show its reason. This is no failure: another agent has the rest, or waits for your work.
+   - You got the task by name, and `npx -y spec-ctx@0.9.0 lanes` shows its section as `waiting`. `task start` does not check the order.
+   - The working tree has changes of somebody else. Ask the owner.
+2. **Read.** Run `npx -y spec-ctx@0.9.0 task start <task>` and read the whole output, then `docs/lessons.md`. If it exits with 1, another agent has this part. Go back to step 1 and never add `--here`. Open each file that the task or its decisions name. For a view, open `prototype/README.md` and the matching part of `prototype/app.js`.
 3. **Plan.** Say the goal of the user in one sentence and the smallest change that reaches it. Name the types first, then the files and one test for each scenario. If two rules contradict each other, stop and ask with both lines.
 4. **Fail first.** Write the tests with their `// Covers: <scenario ID>` tags. Run the `Verify` command. Without Swift on this machine, follow "Without a Mac" in `docs/agents.md` here and in each later step. Each new test must fail because the behavior is missing. A compile error counts only for a new type.
 5. **Build.** Write the smallest code that satisfies every rule in the context, not only the tests. Do not add an option, a setting or an abstraction that no decision names. Do not touch other files.

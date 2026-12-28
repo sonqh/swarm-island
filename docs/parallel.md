@@ -1,49 +1,36 @@
 # Parallel work
 
-Up to three agents can work on the changes 004, 005 and 007 at the same time. This page says which tasks fit together, who may edit the screen, and what waits for the Mac. [Work with agents](agents.md#the-exception-of-2026-12-23) has the decision of the owner and its limits.
+Several agents can work on the changes 005 and 007 at the same time. `spec-ctx` shows which part of a plan is free and what must come first. This page has the commands, and the rules that the tool does not know. [Work with agents](agents.md#the-exception-of-2026-12-23) has the decision of the owner and its limits.
 
-## Read the labels
+## How agents share a plan
 
-Each open task of 005 and 007 names three things in its line in `tasks.md`. The tasks 007/1.1 and 007/1.2 are older and have no labels. They run one after the other, and 007/1.2 needs the Mac.
+A section of `tasks.md` is the work of one agent at a time. `spec-ctx` calls it a lane. A section waits for all sections before it. The line `After:` below its heading replaces that order. For example, `After: 2, 005/1` waits for section 2 of the same change and for section 1 of change 005.
 
-| Label | Meaning |
-| --- | --- |
-| `Files` | The only files of the product that the task may edit |
-| `After` | The tasks that must be closed and merged first |
-| `Needs` | `mac`: the owner's Mac. `screen`: the one place for screen work. `nothing`: any cloud session |
+The owner gives each agent one change, with its own branch and its own checkout. The agent repeats these steps:
+
+1. Run `git fetch`, because `spec-ctx` never does it.
+2. Run `npx -y spec-ctx@0.9.0 next --change 007-assistants --json` with the name of your change. It gives a task of a free section. Take no other task, because `task start` does not check the order.
+3. Run `task start` for that task. If it exits with 1, another agent has the section or one of its files. Then go back to step 1. Only the owner uses `--here`.
+4. After `task done`, commit and push. An agent on another machine sees only pushed commits.
+
+The state `lanes_busy` is no failure. The rest of the change waits for another agent, so show the reason to the owner and stop. The reason can tell you to merge the branch of another change. Do not do that. The owner merges it into `main` first, and then you merge `origin/main` into your branch.
+
+`npx -y spec-ctx@0.9.0 lanes` shows each section and who has it. Its last lines name each file that keeps two sections apart. When you write a plan, put such tasks into one section or add an `After:` line.
+
+`spec-ctx` sees a running task only in the worktrees of one clone. If two agents share a change from two machines, name the section of each agent yourself. `lanes` must show it as `ready`.
+
+## Read a task line
+
+- `Files` names the only files of the product that the task may edit. `spec-ctx` compares them, so two sections with a common file do not run at the same time.
+- `Needs: mac` means that only the owner's Mac can do the task. `spec-ctx` does not know this label.
 
 Every task may also add a row to `docs/lessons.md`, its own evidence and its own checkbox. If a view changed, it may update the feature file of `verify-app`.
 
-Start a task only if all of this is true:
-
-1. Each task in `After` is closed, and your branch contains it.
-2. No running task has one of its `Files`.
-3. No running task holds the same `mac` or `screen`.
-4. Fewer than three agents work.
-
-If you need a file that `Files` does not name, stop and check who has it. Then add it to the line of the task in the same commit. `spec-ctx` prints the labels but does not check them.
-
-## What can run together
-
-The columns show a good use of three agents. The labels decide, so a task may start earlier when they allow it.
-
-| Step | Starts when | Agent 1 | Agent 2 | Agent 3 |
-| --- | --- | --- | --- | --- |
-| 1 | Now | Rest of 004 | 007/1.1 (closed) | |
-| 2 | The Mac is open | The queue below, one item at a time | | |
-| 3 | The trials passed | 005/2.1 | 007/1.4 | 005/1.2, after 004 is in `main` |
-| 4 | 005/2.1 and 007/1.4 are closed | 005/2.2 | 005/2.3 | 007/2.1 |
-| 5 | 007/2.1 is closed | 005/2.4, then 3.1 and 3.2 | 007/2.2, then 2.6 | 007/2.3, then 2.4 |
-| 6 | 005/3.2 is merged | 007/2.7, then 3.4 | 007/2.5, then 5.1 | 007/3.1, then 3.2 and 3.3 |
-| 7 | 007/3.4 is closed | 007/4.2, 4.3, 4.5, 4.6 and 5.2 | 007/4.1, then 4.4 | 007/6.1 |
-
-In step 6, 007/3.4 waits for 007/3.3. In step 7, 007/4.2 waits for 007/4.1.
-
-If the music trial fails, 005 stops and the owner decides. Change 007 then goes on without it.
+If you need a file that `Files` does not name, stop and look with `lanes` who has it. Then add it to the line of the task in the same commit. Each path in a code span counts, also in a sentence that forbids an edit. Write such a name without a code span.
 
 ## Split a feature into changes
 
-The release epic was the first one with a whole change for each agent. Use this way before you give two tasks of one change to two agents.
+The release epic was the first one with a whole change for each agent. Use this way before you give two sections of one change to two agents.
 
 1. One agent plans. It answers the questions of the user, of the requirements and of the architecture together.
 2. Look for a file that two parts need. Put it into a small first change. Look also at `spec-ctx.toml`, the workflows and `docs/`.
@@ -53,28 +40,23 @@ The release epic was the first one with a whole change for each agent. Use this 
 
 ## Who edits the screen
 
-Most screen tasks edit the same few files: `IslandState.swift`, `IslandReducer.swift`, `Layout.swift`, `AppMain.swift`, `PanelPresenter.swift`, `IslandView.swift`, `HomeView.swift`, `SettingsView.swift` and `Scenes.swift`. So only one task with `Needs: screen` runs at a time, over all changes. They merge in this order:
+Most screen tasks edit the same few files: `IslandState.swift`, `IslandReducer.swift`, `Layout.swift`, `AppMain.swift`, `PanelPresenter.swift`, `IslandView.swift`, `HomeView.swift`, `SettingsView.swift` and `Scenes.swift`. So only one agent at a time works on the screen, over all changes:
 
-1. Change 004, with its PR in `main`
-2. 005/2.4, 005/3.1, 005/3.2
-3. 007/2.7, 007/3.4
-4. 007/4.2, 007/4.3, 007/4.5, 007/4.6
-5. 007/5.2
-
-The next task starts from a branch that contains the one before. If the next task in the list is blocked, the one after it may go first when its `After` allows that.
+1. 005/2.4, 005/3.1 and 005/3.2
+2. Section 8 of 007, after the owner merged 005 into `main`
 
 Logic tasks stay away from these files. They write a nested value in a new file, and one screen task connects it. 005/D10 and 007/D19 have the names and types that both sides use. If one of them must change, change the design first and tell the other agents.
 
-`scripts/app.sh` is the only other shared file: 005/1.2 goes first, then 007/2.5. `Benchmarks/run.sh` belongs to 011/1.2 first, then 007/6.1. The plan of 011 is part of the [release epic](../openspec/changes/006-direct-release/proposal.md).
+`scripts/app.sh` is the only other file that both changes edit: 005/1.2 goes first, then 007/7.1. The other sections of 007 need nothing from 005.
+
+If the music trial fails, 005 stops and the owner decides. Then remove `005/1` and `005/3` from the `After:` lines of 007. Otherwise those sections wait forever.
 
 ## Branches and merges
 
-- Each change has one branch, for example `feat/007-assistants`. A parallel task has its own, for example `feat/007-2.3-process`, and merges into the branch of its change after the review.
-- The owner merges the branch of a change into `main`. 005/3.2 must be in `main` before 007/2.7 starts.
+- Each change has one branch, for example `feat/007-assistants`. A second agent in the same change has its own, for example `feat/007-3-routes`. It merges into the branch of the change after the review.
+- The owner merges the branch of a change into `main`.
 - Two branches can each close a task of the same change. The blank line between two tasks keeps their checkboxes apart.
 - In `docs/lessons.md` keep the rows of both branches.
-- `.ctx/handoff.md` can conflict when two branches ask or resolve a question. Merge `.ctx/questions.json` first, then run `npx -y spec-ctx@0.8.0 handoff write`.
-- Two branches that each ask a new question give it the same number. Ask and resolve questions on one branch at a time, and merge that branch before the next question.
 - After a merge, run the full tests on the result. Two green branches do not prove a green merge.
 
 ## What waits for the Mac
@@ -82,13 +64,13 @@ Logic tasks stay away from these files. They write a nested value in a new file,
 There is one Mac, and the tests of a window take its keyboard. While a trial runs, every other agent uses the hosted Mac. The order is:
 
 1. 005/1.1, the music trial
-2. 007/1.2, the trial of Claude Code, after 007/1.1
+2. 007/1.2, the trial of Claude Code
 3. 007/1.3, the trial of Codex, only if 007/1.2 passed
 4. 004/5.2, the rest of the check of the everyday features
-5. 005/3.3, after 005/3.2
+5. 005/4.1, after 005/3.2
 6. 007/6.2, then the five workdays of 007/6.3
 
-The trials come first, because all Swift code of 005 and 007 waits for them. 004/5.2 comes next, because the screen waits for change 004.
+The trials come first, because all Swift code of 005 and 007 waits for them.
 
 These checks can wait and hold up no feature:
 
